@@ -5,7 +5,20 @@ window.DB = (()=>{
  let handoff=null;try{handoff=sessionStorage.getItem(handoffKey);sessionStorage.removeItem(handoffKey)}catch{}
  let key=admin?'lecture-admin-session':(/^[a-f0-9]{64}$/.test(handoff||'')?'lecture-pause-visitor-session':'lecture-visitor-session');
  let session=App.storage.get(key),refreshPromise=null;
- const readerProof=/^[a-f0-9]{64}$/.test(handoff||'')?handoff:Array.from(crypto.getRandomValues(new Uint8Array(32)),n=>n.toString(16).padStart(2,'0')).join('');
+ const rememberedReaderKey='lecture-remembered-reader-v1';
+ const validProof=value=>/^[a-f0-9]{64}$/.test(value||'');
+ const createReaderProof=()=>Array.from(crypto.getRandomValues(new Uint8Array(32)),n=>n.toString(16).padStart(2,'0')).join('');
+ const rememberedReaderProof=()=>admin?null:App.storage.get(rememberedReaderKey);
+ const savedReaderProof=rememberedReaderProof();
+ let readerProof=admin?null:validProof(handoff)?handoff:validProof(savedReaderProof)?savedReaderProof:createReaderProof();
+ function startReaderLogin(){readerProof=createReaderProof()}
+ function rememberReader(){
+  App.storage.set(rememberedReaderKey,readerProof);
+  return rememberedReaderProof()===readerProof;
+ }
+ function forgetReader(){
+  if(rememberedReaderProof()===readerProof)App.storage.del(rememberedReaderKey);
+ }
  function carryReaderProof(){try{sessionStorage.setItem(handoffKey,readerProof);if(sessionStorage.getItem(handoffKey)!==readerProof)throw new Error()}catch{throw new Error('Разрешите хранение данных в браузере и повторите вход.')}}
  let readerDevice=null;
  function browserKey(){if(admin)return null;if(readerDevice)return readerDevice;const name='lecture-reader-device-v1';let value=localStorage.getItem(name);if(!/^[a-f0-9]{64}$/.test(value||'')){value=Array.from(crypto.getRandomValues(new Uint8Array(32)),n=>n.toString(16).padStart(2,'0')).join('');localStorage.setItem(name,value);if(localStorage.getItem(name)!==value)throw new Error('Разрешите сохранение данных сайта.')}readerDevice=value;return value}
@@ -50,6 +63,6 @@ window.DB = (()=>{
  function remove(table,id){return request('/rest/v1/'+table+'?id=eq.'+encodeURIComponent(id),{method:'DELETE',headers:{Prefer:'return=representation'}})}
  async function profile(){if(!session?.user?.id)throw new Error('session_expired');const rows=await select('profiles','select=*&id=eq.'+session.user.id);if(!rows[0])throw new Error('Профиль не найден. Проверьте настройку базы.');return rows[0]}
  window.addEventListener('storage',e=>{if(e.key===key){session=App.storage.get(key);if(!session)window.dispatchEvent(new Event('session-lost'))}});
- return {request,ensureVisitor,login,logout,select,rpc,insert,update,remove,profile,carryReaderProof,usePauseIdentity,get session(){return session}};
+ return {request,ensureVisitor,login,logout,select,rpc,insert,update,remove,profile,carryReaderProof,usePauseIdentity,startReaderLogin,rememberReader,forgetReader,get session(){return session}};
 })();
 

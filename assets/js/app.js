@@ -18,7 +18,7 @@
  }
  const initResolved=resolvePage();
  let page=initResolved.page,params=initResolved.params;let routePath=location.pathname+location.search;
- let subjects=[],weeks=[],lectures=[],profile=null,deviceId=null,currentIp='',selected=params.get('subject')||'',search='',current=null,mode='lecture',poll=null,tracking=null,activity=Date.now(),hiddenAt=0,locked=false,accessReady=false;
+ let subjects=[],weeks=[],lectures=[],profile=null,deviceId=null,currentIp='',selected=params.get('subject')||'',search='',current=null,mode='lecture',poll=null,tracking=null,accessExpiry=null,activity=Date.now(),hiddenAt=0,locked=false,accessReady=false;
  const CATALOG_CACHE='lecture_catalog_v3';
  function getCachedCatalog(){try{const r=sessionStorage.getItem(CATALOG_CACHE);if(!r)return null;const d=JSON.parse(r);if(d&&Array.isArray(d.lectures)&&d.lectures.length&&Date.now()-d.ts<600000)return d}catch{}return null}
  function setCachedCatalog(s,w,l){try{sessionStorage.setItem(CATALOG_CACHE,JSON.stringify({subjects:s,weeks:w,lectures:l,ts:Date.now()}))}catch{}}
@@ -43,7 +43,7 @@
  function shell(){
   const nav=[['library','index.html','grid','Все лекции'],['subjects','subjects.html','book','Предметы'],['saved','saved.html','star','Избранное'],['chats','chats.html','chat','Чаты']];
   const links=nav.map(([id,file,ic,label])=>{const on=page===id||(page==='reader'&&id==='library');return `<a href="${file}" class="${on?'active':''}" ${on?'aria-current="page"':''}>${icon(ic)}<span>${label}</span></a>`}).join('');
-  $('#app').innerHTML=`<a class="skip-link" href="#main">К материалам</a><aside class="sidebar"><a class="side-mark" href="index.html" aria-label="Материалы занятий"><div class="mark">${icon('sparkle')}</div><span>Материалы</span></a><div class="nav-label">БИБЛИОТЕКА</div><nav class="side-nav" aria-label="Основная навигация">${links}</nav><div class="side-bottom"><a href="privacy.html">О сайте ${icon("arrow")}</a></div></aside><div class="shell"><header class="topbar"><div class="crumb"><a class="crumb-root" href="index.html">Материалы</a> ${icon('chevron')} <b>${({library:'Все лекции',subjects:'Предметы',saved:'Избранное',reader:'Чтение',privacy:'О сайте',chats:'Чаты'})[page]}</b></div><div class="top-right"><a class="top-help" href="privacy.html">О сайте</a></div></header><main class="content" id="main" tabindex="-1">${UI.skeleton(page)}</main>${App.footer()}</div><nav class="mobile-nav" aria-label="Основная навигация на телефоне">${links}</nav>`;
+  $('#app').innerHTML=`<a class="skip-link" href="#main">К материалам</a><aside class="sidebar"><a class="side-mark" href="index.html" aria-label="Материалы занятий"><div class="mark">${icon('sparkle')}</div><span>Материалы</span></a><div class="nav-label">БИБЛИОТЕКА</div><nav class="side-nav" aria-label="Основная навигация">${links}</nav><div class="side-bottom"><a href="privacy.html">О сайте ${icon("arrow")}</a></div></aside><div class="shell"><header class="topbar"><div class="crumb"><a class="crumb-root" href="index.html">Материалы</a> ${icon('chevron')} <b>${({library:'Все лекции',subjects:'Предметы',saved:'Избранное',reader:'Чтение',privacy:'О сайте',chats:'Чаты'})[page]}</b></div><div class="top-right"><button class="reader-relogin" type="button" hidden>Ввести логин и пароль</button><a class="top-help" href="privacy.html">О сайте</a></div></header><main class="content" id="main" tabindex="-1">${UI.skeleton(page)}</main>${App.footer()}</div><nav class="mobile-nav" aria-label="Основная навигация на телефоне">${links}</nav>`;
  }
  let catalogLoaded=false;
  async function loadCatalog(){
@@ -102,7 +102,7 @@
   }
  }
  function fail(e){document.documentElement.classList.remove('access-boot');if(window.VisitorAccess&&/visitor_access_status|submit_access_request/.test(e.message))e=new Error(VisitorAccess.error(e));$('#main').innerHTML=empty(e.message==='blocked'?'Доступ ограничен':'Не удалось открыть материалы',errorText(e),`<button class="btn primary" id="retry">Попробовать снова</button>`);$('#retry')?.addEventListener('click',()=>location.reload())}
- function lock(){Chats.close();try{sessionStorage.removeItem(CATALOG_CACHE)}catch{}document.body.classList.add('awaiting-access');locked=true;clearInterval(poll);clearInterval(tracking);lectures=[];current=null;$('#main').innerHTML=empty('Доступ ограничен','Владелец ограничил доступ для этого посетителя.');document.title='Доступ ограничен'}
+ function lock(){clearTimeout(accessExpiry);Chats.close();try{sessionStorage.removeItem(CATALOG_CACHE)}catch{}document.body.classList.add('awaiting-access');locked=true;clearInterval(poll);clearInterval(tracking);lectures=[];current=null;$('#main').innerHTML=empty('Доступ ограничен','Владелец ограничил доступ для этого посетителя.');document.title='Доступ ограничен'}
  function meta(l){const values=[l.lecture_date?new Intl.DateTimeFormat('ru-RU',{day:'numeric',month:'long',year:'numeric'}).format(new Date(l.lecture_date+'T12:00:00')):'Без даты',l.pair_number?`${l.pair_number}-я пара`:'',l.starts_at?l.starts_at.slice(0,5):''].filter(Boolean);return `<div class="lecture-meta" aria-label="Дата и время занятия">${values.map(value=>`<span>${esc(value)}</span>`).join('<span class="sep" aria-hidden="true">·</span>')}</div>`}
  const normalizeSearch=t=>String(t||'').toLocaleLowerCase('ru').replace(/ё/g,'е');
  function cleanText(t){return (t||'').replace(/:::[\w-]*|[#*`~>|_=-]/g,' ').replace(/\s+/g,' ')}
@@ -465,7 +465,7 @@
 
  }
 
- window.addEventListener('site-paused',()=>{Chats.close();locked=true;clearInterval(poll);clearInterval(tracking);lectures=[];current=null});
+ window.addEventListener('site-paused',()=>{Chats.close();locked=true;clearInterval(poll);clearInterval(tracking);clearTimeout(accessExpiry);lectures=[];current=null});
  const availabilityReady=SiteAvailability.start();
 
  shell();
@@ -478,7 +478,22 @@
   await availabilityReady;
   await DB.ensureVisitor();
   await NameGate.ensure();
-  await VisitorAccess.ensure();
+  const readerAccess=await VisitorAccess.ensure();
+  const relogin=$('.reader-relogin');
+  if(!readerAccess.admin){
+   relogin.hidden=false;
+   relogin.onclick=async()=>{
+    relogin.disabled=true;
+    try{
+     await DB.rpc('reader_sign_out');
+     DB.forgetReader();
+     location.reload();
+    }catch(error){
+     toast(errorText(error));
+     relogin.disabled=false;
+    }
+   };
+  }
   profile=await DB.profile();
   if(profile.blocked){lock();return}
   try{await track()}catch(e){if(/blocked|access_denied/.test(e.message)){lock();return}toast('Связь со статистикой временно недоступна.')}
@@ -489,10 +504,35 @@
   // Do not persist lecture text in browser storage.
 
 
-  poll=setInterval(async()=>{
-   if(document.hidden||locked)return;
-   try{const access=await VisitorAccess.status();if(!access?.allowed){try{sessionStorage.removeItem(CATALOG_CACHE)}catch{}location.reload();return}const p=await DB.profile();if(p.blocked){locked=true;clearInterval(poll);clearInterval(tracking);location.reload()}}catch{lock()}
-  },20000);
+  let checkingAccess=false;
+  function reloadForLogin(){
+   locked=true;
+   clearInterval(poll);
+   clearInterval(tracking);
+   clearTimeout(accessExpiry);
+   document.documentElement.classList.add('access-boot');
+   location.reload();
+  }
+  function scheduleExpiry(access){
+   clearTimeout(accessExpiry);
+   if(Number.isFinite(access.remaining_ms)){
+    accessExpiry=setTimeout(reloadForLogin,Math.max(0,access.remaining_ms));
+   }
+  }
+  async function checkReaderAccess(){
+   if(document.hidden||locked||checkingAccess)return;
+   checkingAccess=true;
+   try{
+    const access=await VisitorAccess.status();
+    if(!access?.allowed){reloadForLogin();return}
+    scheduleExpiry(access);
+   }catch{ /* Retry on the next check. The local deadline stays in place. */ }
+   finally{checkingAccess=false}
+  }
+  scheduleExpiry(readerAccess);
+  poll=setInterval(checkReaderAccess,20000);
+  document.addEventListener('visibilitychange',checkReaderAccess);
+  window.addEventListener('online',checkReaderAccess);
 
   if(!cached){
    if(page==='subjects')subjectPage();
@@ -543,7 +583,7 @@
   navigateTo(location.href,{pop:true});
  });
 
- window.addEventListener('session-lost',()=>{Chats.close();try{sessionStorage.removeItem(CATALOG_CACHE)}catch{}document.body.classList.add('awaiting-access');subjects=[];weeks=[];lectures=[];current=null;locked=true;clearInterval(poll);clearInterval(tracking);$('#main').innerHTML=empty('Сессия завершена','Обновите страницу, чтобы снова открыть материалы.','<button class="btn" onclick="location.reload()">Обновить</button>')});
+ window.addEventListener('session-lost',()=>{clearTimeout(accessExpiry);Chats.close();try{sessionStorage.removeItem(CATALOG_CACHE)}catch{}document.body.classList.add('awaiting-access');subjects=[];weeks=[];lectures=[];current=null;locked=true;clearInterval(poll);clearInterval(tracking);$('#main').innerHTML=empty('Сессия завершена','Обновите страницу, чтобы снова открыть материалы.','<button class="btn" onclick="location.reload()">Обновить</button>')});
  window.addEventListener('offline',()=>toast('Нет интернета. Новые материалы пока не загрузятся.'));
 })();
 
