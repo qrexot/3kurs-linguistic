@@ -1210,36 +1210,87 @@ body.awaiting-access{min-height:100svh;background:radial-gradient(ellipse at 50%
 .reader-login #reader-login-error{min-height:32px;line-height:16px}.reader-login #reader-login-error:empty{display:block;visibility:hidden}
 
 .reader-login .reader-remember {
+  position: relative;
   display: flex;
   align-items: center;
+  justify-content: space-between;
   gap: 12px;
-  padding: 12px 14px;
-  border: 1px solid #45403b;
-  border-radius: 12px;
-  background: #1a1918;
+  min-height: 46px;
+  padding: 4px 2px;
   cursor: pointer;
 }
-.reader-login .reader-remember input {
-  appearance: auto;
-  flex: 0 0 18px;
-  width: 18px;
-  height: 18px;
-  margin: 0;
-  padding: 0;
-  accent-color: #d58b6f;
-}
-.reader-remember strong,
-.reader-remember small {
+.reader-remember-copy strong,
+.reader-remember-copy small {
   display: block;
 }
-.reader-remember strong {
+.reader-remember-copy strong {
   color: var(--ink);
   font-size: 13px;
+  font-weight: 600;
+  line-height: 1.4;
 }
-.reader-remember small {
-  margin-top: 3px;
+.reader-remember-copy small {
+  margin-top: 2px;
   color: var(--muted);
   font-size: 12px;
+  line-height: 1.4;
+}
+.reader-login .reader-remember input {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  margin: 0;
+  opacity: 0;
+  cursor: inherit;
+}
+.reader-remember-switch {
+  position: relative;
+  flex: 0 0 38px;
+  height: 22px;
+  box-sizing: border-box;
+  border: 1px solid #54504b;
+  border-radius: 20px;
+  background: #292725;
+  pointer-events: none;
+  transition: background-color .18s ease, border-color .18s ease;
+}
+.reader-remember-switch::before {
+  content: "";
+  position: absolute;
+  top: 3px;
+  left: 3px;
+  width: 14px;
+  height: 14px;
+  border-radius: 50%;
+  background: #c4bcb4;
+  transition: transform .18s ease, background-color .18s ease;
+}
+.reader-remember input:checked + .reader-remember-switch {
+  border-color: #d58b6f;
+  background: #d58b6f;
+}
+.reader-remember input:checked + .reader-remember-switch::before {
+  transform: translateX(16px);
+  background: #241c19;
+}
+.reader-remember input:focus-visible + .reader-remember-switch {
+  outline: 2px solid #d99b82;
+  outline-offset: 3px;
+}
+@media (prefers-reduced-motion: reduce) {
+  .reader-remember-switch::before { transition: none; }
+}
+@media (forced-colors: active) {
+  .reader-remember-switch { border-color: ButtonText; }
+  .reader-remember-switch::before { background: ButtonText; }
+  .reader-remember input:checked + .reader-remember-switch {
+    forced-color-adjust: none;
+    border-color: Highlight;
+    background: Highlight;
+  }
+  .reader-remember input:checked + .reader-remember-switch::before { background: HighlightText; }
+  .reader-remember input:focus-visible + .reader-remember-switch { outline-color: Highlight; }
 }
 .reader-relogin {
   border: 1px solid var(--line);
