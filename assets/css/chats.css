@@ -312,3 +312,22 @@ body[data-page="chats"]:not(.awaiting-access) .content:has(.chats[data-screen=in
   .group-person select { grid-column:2; width:100%; max-width:none; }
   .sheet-actions>* { flex:1; }
 }
+
+.chats :is(.chat-inputrow,.chat-restriction,.group-info)[hidden] { display:none; }
+.chat-restriction {
+  display:grid; grid-template-columns:auto minmax(0,1fr); align-items:start; gap:12px;
+  width:100%; max-width:900px; margin-inline:auto; padding:14px 16px;
+  border:1px solid #59453b; border-radius:14px; background:#2a2420;
+}
+.chat-restriction-icon {
+  display:grid; place-items:center; width:36px; height:36px;
+  border:1px solid #64483c; border-radius:10px; color:#edab8c; background:#392b24;
+}
+.chat-restriction-icon .icon { width:18px; height:18px; }
+.chat-restriction strong { color:#f1e7e1; font-size:.95rem; }
+.chat-restriction p { margin:4px 0 0; color:#c9bcb3; font-size:.85rem; line-height:1.45; overflow-wrap:anywhere; }
+.chat-restriction-term { display:flex; flex-wrap:wrap; align-items:center; gap:4px; margin-top:8px; color:#edab8c; font-size:.8rem; }
+.chat-restriction-term .icon { width:14px; height:14px; margin-right:3px; }
+.chat-restriction-page { width:min(100%,36rem); margin:clamp(24px,8vh,96px) auto; padding-inline:16px; }
+.chat-restriction-page button { margin-top:14px; }
+@media (max-width:480px) { .chat-restriction { gap:9px; padding:12px; } }

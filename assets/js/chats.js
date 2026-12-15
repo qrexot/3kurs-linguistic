@@ -24,6 +24,15 @@ window.Chats = (() => {
   const explain = error => errors[error.message] || App.errorText(error);
   const clock = new Intl.DateTimeFormat('ru', {hour:'2-digit', minute:'2-digit'});
   const calendar = new Intl.DateTimeFormat('ru', {day:'numeric', month:'long', year:'numeric'});
+  const restrictionDate = new Intl.DateTimeFormat('ru', {dateStyle:'long',timeStyle:'short',timeZone:'Europe/Moscow'});
+  function restrictionCard({mode, scope, until}) {
+    const banned = mode === 'ban';
+    const all = scope === 'all';
+    const title = banned ? (all ? 'Доступ к чатам ограничен' : 'Доступ к чату ограничен') : 'Отправка сообщений ограничена';
+    const detail = banned ? 'История сообщений и отправка недоступны.' : 'Сообщения можно читать. Поле ввода появится после снятия ограничения.';
+    const end = until ? `<span class="chat-restriction-term">${icon('clock')} До <time datetime="${esc(until)}">${restrictionDate.format(new Date(until))}</time> по времени Сухума</span>` : '';
+    return `<span class="chat-restriction-icon" aria-hidden="true">${icon('lock')}</span><div><strong>${title}</strong><p>${detail} Подробности — в уведомлениях.</p>${end}</div>`;
+  }
   let dispose;
 
   function close() {
@@ -209,7 +218,7 @@ window.Chats = (() => {
       const peer=initialPeer||null;
       const ready=initial?.peer===peer;
       if(ready){threads=initial.threads;groups=initial.groups;}
-      select(peer,ready?initial.posts:null,false,!ready);
+      select(peer,ready?initial.posts:null,false);
       if (phone.matches && typeof initialPeer !== 'string') root.dataset.pane = 'list';
       timer = setInterval(visible, 4000);
     }
@@ -237,20 +246,20 @@ window.Chats = (() => {
       };
       let rows = threads;
       if (room.peer && !isGroup(room.peer) && !rows.some(t => t.peer === room.peer)) rows = [{peer:room.peer,preview:'Новая переписка'}, ...rows];
-      const html = item(null) + `<div class="chat-group-label"><h3>Группы</h3><button type="button" data-new-group aria-label="Создать группу" title="Создать группу">${icon('plus')} Создать</button></div>` + groups.map(g=>item(g.key,g.preview||rolesLabel(g.role))).join('') + '<h3>Личные сообщения</h3>' + (rows.length ? rows.map(t => item(t.peer,t.preview,t.sent_at)).join('') : `<div class="chat-note"><span class="chat-note-icon" aria-hidden="true">${icon('chat')}</span><p>Введите @юзернейм в поиске, чтобы начать переписку.</p></div>`);
+      const html = item(null) + `<div class="chat-group-label"><h3>Группы</h3><button type="button" data-new-group aria-label="Создать группу" title="Создать группу">${icon('plus')} Создать</button></div>` + groups.map(g=>item(g.key,g.restricted ? 'Доступ ограничен' : g.preview||rolesLabel(g.role))).join('') + '<h3>Личные сообщения</h3>' + (rows.length ? rows.map(t => item(t.peer,t.preview,t.sent_at)).join('') : `<div class="chat-note"><span class="chat-note-icon" aria-hidden="true">${icon('chat')}</span><p>Введите @юзернейм в поиске, чтобы начать переписку.</p></div>`);
       if (lastList !== html) {
         $('.chat-rooms').innerHTML = html;
         lastList = html;
       }
     }
 
-    function select(peer, initial, remember = true, refresh = true) {
+    function select(peer, initial, remember = true) {
       if (phone.matches && remember) {
         const next = {...history.state, chatPeer:peer || ''};
         if (typeof history.state?.chatPeer === 'string') history.replaceState(next, '');
         else history.pushState(next, '');
       }
-      const state = {peer, posts:[], loaded:false, older:false, pending:false, syncing:false};
+      const state = {peer, posts:[], loaded:false, older:false, pending:false, syncing:false, checking:true};
       room = state;
       const group=isGroup(peer);
       const name = group ? groupFor(peer)?.title || 'Группа' : peer ? '@' + peer : 'Глобальный чат';
@@ -258,7 +267,7 @@ window.Chats = (() => {
       $('.chat-thread').innerHTML = `<header class="chat-threadhead"><button class="chat-back" type="button" aria-label="К списку переписок">${icon('back')}</button>
         ${avatar(peer)}<div><h2>${esc(name)}</h2>${peer ? `<small>${group ? 'Групповой чат' : 'Личная переписка'}</small>` : ''}</div>${group?`<button class="group-info" type="button" aria-label="Участники и настройки группы">${icon('users')}<span>Участники</span></button>`:''}</header>
         <div class="chat-log" tabindex="0" aria-label="История сообщений"><button type="button" class="chat-older chat-link" hidden>Предыдущие сообщения</button><div class="chat-posts"></div></div>
-        <form class="chat-compose"><p class="chat-feedback" role="status"></p><div class="chat-inputrow"><textarea rows="1" maxlength="2000" aria-label="Сообщение" placeholder="${group ? 'Сообщение в группу' : peer ? 'Сообщение для @' + esc(peer) : 'Сообщение в глобальный чат'}"></textarea><button type="submit" aria-label="Отправить сообщение" title="Отправить сообщение">${icon('arrow')}</button></div></form>`;
+        <form class="chat-compose"><p class="chat-feedback" role="status"></p><div class="chat-restriction" role="status" hidden></div><div class="chat-inputrow" hidden><textarea disabled rows="1" maxlength="2000" aria-label="Сообщение" placeholder="${group ? 'Сообщение в группу' : peer ? 'Сообщение для @' + esc(peer) : 'Сообщение в глобальный чат'}"></textarea><button type="submit" aria-label="Отправить сообщение" title="Отправить сообщение">${icon('arrow')}</button></div></form>`;
       if(group)$('.group-info').onclick=()=>{const g=groupFor(peer);if(g)controls.people(g);};
       const form = $('.chat-compose'), field = $('textarea');
       form.addEventListener('pointerdown', e => {
@@ -267,7 +276,7 @@ window.Chats = (() => {
       field.value = drafts.get(peer)?.text || '';
       const button = form.querySelector('button');
       const update = () => {
-        button.disabled = !field.value.trim() || state.pending || !!state.muted;
+        button.disabled = !field.value.trim() || state.pending || state.checking || !!state.restriction;
         field.style.height = 'auto';
         if (field.value) field.style.height = Math.min(field.scrollHeight, 120) + 'px';
       };
@@ -279,7 +288,7 @@ window.Chats = (() => {
       form.onsubmit = async e => {
         e.preventDefault();
         const draft = drafts.get(peer);
-        if (!draft?.text.trim() || state.pending || state.muted || state.blocked) return;
+        if (!draft?.text.trim() || state.pending || state.checking || state.restriction) return;
         state.pending = true; update();
         try {
           await DB.rpc('chat_send', {p_peer:peer,p_body:draft.text,p_nonce:draft.nonce});
@@ -288,7 +297,14 @@ window.Chats = (() => {
             if (active && room.peer === peer) { $('textarea').value = ''; if (room !== state) $('.chat-compose button').disabled = true; }
           }
           if (active && room === state) { state.scrollEnd = true; await sync(state); }
-        } catch (err) { if (active && room === state) $('.chat-feedback').textContent = explain(err); }
+        } catch (err) {
+          if (active && room === state) {
+            if (/^(room_banned|chat_banned|room_muted|chat_muted|group_muted)$/.test(err.message)) {
+              applyRestriction(state,{mode:err.message.endsWith('banned')?'ban':'mute',scope:err.message.startsWith('chat_')?'all':'room'});
+              await sync(state);
+            } else $('.chat-feedback').textContent = explain(err);
+          }
+        }
         finally { state.pending = false; update(); }
       };
       $('.chat-back').onclick = backToList;
@@ -299,11 +315,7 @@ window.Chats = (() => {
       };
       list();
       if (initial) receive(state,initial,true);
-      if(refresh)sync(state);
-      else {
-        applyGroupState(state);
-        fetchAvatars(state).catch(()=>{});
-      }
+      sync(state);
     }
 
     function draw(state) {
@@ -347,51 +359,63 @@ window.Chats = (() => {
       finally { button.disabled = false; }
     }
 
-    function applyGroupState(state) {
-      const g=groupFor(state.peer);
-      const heading=$('.chat-threadhead h2');
-      if(g&&heading.textContent!==g.title)heading.textContent=g.title;
-      state.muted=g?.muted_until && new Date(g.muted_until)>new Date();
-      $('.chat-compose button').disabled=!!state.muted || state.pending || !$('textarea').value.trim();
-      const feedback=$('.chat-feedback');
-      const message=state.muted?'Запрет писать до '+new Date(g.muted_until).toLocaleString('ru'):'';
-      if(feedback.textContent!==message)feedback.textContent=message;
+    function applyRestriction(state, status) {
+      const g = groupFor(state.peer);
+      const heading = $('.chat-threadhead h2');
+      if (g && heading.textContent !== g.title) heading.textContent = g.title;
+      const activeRestriction = status.mode ? status : null;
+      const card = $('.chat-restriction'), entry = $('.chat-inputrow'), field = $('textarea');
+      const changed = JSON.stringify(activeRestriction) !== JSON.stringify(state.restriction);
+      state.checking = false;
+      state.restriction = activeRestriction;
+      entry.hidden = field.disabled = Boolean(activeRestriction);
+      entry.querySelector('button').disabled = Boolean(activeRestriction) || state.pending || !field.value.trim();
+      if ($('.group-info')) $('.group-info').hidden = status.mode === 'ban';
+      card.hidden = !activeRestriction;
+      if (changed) {
+        card.innerHTML = activeRestriction ? restrictionCard(activeRestriction) : '';
+        $('.chat-feedback').textContent = '';
+      }
+      if (status.mode === 'ban') {
+        state.loaded = false;
+        state.posts = [];
+        $('.chat-posts').replaceChildren();
+        $('.chat-older').hidden = true;
+      }
     }
 
     async function sync(state) {
       if (state.syncing || !active || room !== state) return;
       state.syncing = true;
       try {
-        const moderated = !state.peer || isGroup(state.peer);
-        let [rows, nextThreads, nextGroups, revision] = await Promise.all([
+        const [feed, nextThreads, nextGroups, access] = await Promise.allSettled([
           DB.rpc('chat_feed',{p_peer:state.peer,p_after:state.loaded ? state.posts.at(-1)?.id || 0 : null}),
           DB.rpc('chat_threads'), DB.rpc('chat_groups_list'),
-          moderated ? DB.rpc('chat_room_revision',{p_peer:state.peer}) : null
+          DB.rpc('chat_display_status',{p_peer:state.peer})
         ]);
         if (!active || room !== state) return;
-        const replaced = moderated && state.loaded && String(revision) !== (state.revision || '0');
-        if (replaced) rows = await DB.rpc('chat_feed',{p_peer:state.peer,p_after:null});
+        if (access.status === 'rejected') throw access.reason;
+        const status = access.value;
+        if (nextThreads.status === 'fulfilled') threads = nextThreads.value;
+        if (nextGroups.status === 'fulfilled') groups = nextGroups.value;
+        list();
+        applyRestriction(state,status);
+        if (status.mode === 'ban') return;
+        if (feed.status === 'rejected') throw feed.reason;
+        const replaced = state.loaded && status.revision !== (state.revision || '0');
+        const rows = replaced ? await DB.rpc('chat_feed',{p_peer:state.peer,p_after:null}) : feed.value;
         if (!active || room !== state) return;
-        state.revision = String(revision);
-        state.blocked = false;
-        $('textarea').disabled = false;
+        state.revision = status.revision;
         receive(state,rows,replaced || !state.loaded);
-        threads = nextThreads; groups=nextGroups; list();
-        applyGroupState(state);
         await fetchAvatars(state);
       } catch (e) {
-        if (!active || state!==room) return;
-        if(e.message==='group_unavailable') {removeGroup(state.peer);return;}
-        if(e.message==='room_banned') {
-          state.blocked = true;
-          state.loaded = false;
-          state.posts = [];
-          $('.chat-posts').replaceChildren();
-          $('.chat-older').hidden = true;
-          $('textarea').disabled = true;
-          $('.chat-compose button').disabled = true;
+        if (!active || state !== room) return;
+        if (e.message === 'group_unavailable') { removeGroup(state.peer); return; }
+        if (e.message === 'access_denied') { open(main); return; }
+        if (/^(room_banned|chat_banned)$/.test(e.message)) {
+          applyRestriction(state,{mode:'ban',scope:e.message==='chat_banned'?'all':'room'});
+          return;
         }
-        if(e.message==='chat_banned' || e.message==='access_denied') {open(main);return;}
         $('.chat-feedback').textContent = explain(e);
       } finally { state.syncing = false; }
     }
@@ -405,6 +429,11 @@ window.Chats = (() => {
       else accountForm(startup.signedIn?'handle':'login');
     } catch (e) {
       if (!active) return;
+      if (e.message === 'chat_banned') {
+        root.innerHTML = `<div class="chat-restriction-page"><h1>Чаты</h1><div class="chat-restriction" role="status">${restrictionCard({mode:'ban',scope:'all'})}</div><button class="btn" type="button">Проверить доступ</button></div>`;
+        $('button').onclick = () => open(main);
+        return;
+      }
       root.innerHTML = `<h1>Чаты</h1><p role="alert">${esc(explain(e))}</p><button class="btn">Попробовать снова</button>`;
       $('button').onclick = () => open(main);
     }
