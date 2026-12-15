@@ -200,13 +200,13 @@ window.Chats = (() => {
     }
     function list() {
       const item = (peer, preview, sentAt) => {
-        const title = isGroup(peer) ? groupFor(peer)?.title || 'Группа' : peer ? '@' + peer : 'Общий чат';
+        const title = isGroup(peer) ? groupFor(peer)?.title || 'Группа' : peer ? '@' + peer : 'Глобальный чат';
         return `<button type="button" data-room="${esc(peer || '')}" class="chat-row" aria-current="${room.peer === peer}">
-          ${avatar(peer)}<span class="chat-row-text"><b>${esc(title)}</b><small>${esc(preview)}</small></span>${sentAt ? `<time datetime="${esc(sentAt)}">${new Date(sentAt).toDateString() === new Date().toDateString() ? clock.format(new Date(sentAt)) : App.date(sentAt)}</time>` : ''}</button>`;
+          ${avatar(peer)}<span class="chat-row-text"><b>${esc(title)}</b>${preview ? `<small>${esc(preview)}</small>` : ''}</span>${sentAt ? `<time datetime="${esc(sentAt)}">${new Date(sentAt).toDateString() === new Date().toDateString() ? clock.format(new Date(sentAt)) : App.date(sentAt)}</time>` : ''}</button>`;
       };
       let rows = threads;
       if (room.peer && !isGroup(room.peer) && !rows.some(t => t.peer === room.peer)) rows = [{peer:room.peer,preview:'Новая переписка'}, ...rows];
-      const html = item(null, 'Все участники курса') + `<div class="chat-group-label"><h3>Группы</h3><button type="button" data-new-group aria-label="Создать группу" title="Создать группу">${icon('plus')} Создать</button></div>` + groups.map(g=>item(g.key,g.preview||rolesLabel(g.role))).join('') + '<h3>Личные сообщения</h3>' + (rows.length ? rows.map(t => item(t.peer,t.preview,t.sent_at)).join('') : `<div class="chat-note"><span class="chat-note-icon" aria-hidden="true">${icon('chat')}</span><p>Введите @юзернейм в поиске, чтобы начать переписку.</p></div>`);
+      const html = item(null) + `<div class="chat-group-label"><h3>Группы</h3><button type="button" data-new-group aria-label="Создать группу" title="Создать группу">${icon('plus')} Создать</button></div>` + groups.map(g=>item(g.key,g.preview||rolesLabel(g.role))).join('') + '<h3>Личные сообщения</h3>' + (rows.length ? rows.map(t => item(t.peer,t.preview,t.sent_at)).join('') : `<div class="chat-note"><span class="chat-note-icon" aria-hidden="true">${icon('chat')}</span><p>Введите @юзернейм в поиске, чтобы начать переписку.</p></div>`);
       if (lastList !== html) {
         $('.chat-rooms').innerHTML = html;
         lastList = html;
@@ -222,12 +222,12 @@ window.Chats = (() => {
       const state = {peer, posts:[], loaded:false, older:false, pending:false, syncing:false};
       room = state;
       const group=isGroup(peer);
-      const name = group ? groupFor(peer)?.title || 'Группа' : peer ? '@' + peer : 'Общий чат';
+      const name = group ? groupFor(peer)?.title || 'Группа' : peer ? '@' + peer : 'Глобальный чат';
       root.dataset.pane = 'thread';
       $('.chat-thread').innerHTML = `<header class="chat-threadhead"><button class="chat-back" type="button" aria-label="К списку переписок">${icon('back')}</button>
         ${avatar(peer)}<div><h2>${esc(name)}</h2>${peer ? `<small>${group ? 'Групповой чат' : 'Личная переписка'}</small>` : ''}</div>${group?`<button class="group-info" type="button" aria-label="Участники и настройки группы">${icon('users')}<span>Участники</span></button>`:''}</header>
         <div class="chat-log" tabindex="0" aria-label="История сообщений"><button type="button" class="chat-older chat-link" hidden>Предыдущие сообщения</button><div class="chat-posts"></div></div>
-        <form class="chat-compose"><p class="chat-feedback" role="status"></p><div class="chat-inputrow"><textarea rows="1" maxlength="2000" aria-label="Сообщение" placeholder="${group ? 'Сообщение в группу' : peer ? 'Сообщение для @' + esc(peer) : 'Сообщение в общий чат'}"></textarea><button type="submit" aria-label="Отправить сообщение" title="Отправить сообщение">${icon('arrow')}</button></div></form>`;
+        <form class="chat-compose"><p class="chat-feedback" role="status"></p><div class="chat-inputrow"><textarea rows="1" maxlength="2000" aria-label="Сообщение" placeholder="${group ? 'Сообщение в группу' : peer ? 'Сообщение для @' + esc(peer) : 'Сообщение в глобальный чат'}"></textarea><button type="submit" aria-label="Отправить сообщение" title="Отправить сообщение">${icon('arrow')}</button></div></form>`;
       if(group)$('.group-info').onclick=()=>{const g=groupFor(peer);if(g)controls.people(g);};
       const form = $('.chat-compose'), field = $('textarea');
       form.addEventListener('pointerdown', e => {
