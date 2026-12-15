@@ -4,6 +4,8 @@ window.Chats = (() => {
   const errors = {
     chat_banned:'Доступ к чатам заблокирован.',
     chat_muted:'Администратор временно ограничил отправку сообщений.',
+    room_banned:'Доступ к этому чату ограничен. Подробности — в уведомлениях.',
+    room_muted:'Отправка сообщений в этом чате ограничена. Подробности — в уведомлениях.',
     group_muted:'Вам временно запрещено писать в этой группе.',
     group_unavailable:'Группа больше недоступна.',
     group_forbidden:'Для этого действия нужны другие права.',
@@ -277,7 +279,7 @@ window.Chats = (() => {
       form.onsubmit = async e => {
         e.preventDefault();
         const draft = drafts.get(peer);
-        if (!draft?.text.trim() || state.pending || state.muted) return;
+        if (!draft?.text.trim() || state.pending || state.muted || state.blocked) return;
         state.pending = true; update();
         try {
           await DB.rpc('chat_send', {p_peer:peer,p_body:draft.text,p_nonce:draft.nonce});
@@ -331,11 +333,11 @@ window.Chats = (() => {
     }
 
     async function older(state) {
-      const log = $('.chat-log'), button = $('.chat-older');
+      const log = $('.chat-log'), button = $('.chat-older'), revision = state.revision;
       button.disabled = true;
       try {
         const rows = await DB.rpc('chat_feed',{p_peer:state.peer,p_before:state.posts[0].id});
-        if (!active || state !== room) return;
+        if (!active || state !== room || !state.loaded || revision !== state.revision) return;
         const height = log.scrollHeight, top = log.scrollTop;
         state.posts.unshift(...rows.reverse());
         state.older = rows.length === 50;
@@ -360,18 +362,35 @@ window.Chats = (() => {
       if (state.syncing || !active || room !== state) return;
       state.syncing = true;
       try {
-        const [rows, nextThreads, nextGroups] = await Promise.all([
+        const moderated = !state.peer || isGroup(state.peer);
+        let [rows, nextThreads, nextGroups, revision] = await Promise.all([
           DB.rpc('chat_feed',{p_peer:state.peer,p_after:state.loaded ? state.posts.at(-1)?.id || 0 : null}),
-          DB.rpc('chat_threads'), DB.rpc('chat_groups_list')
+          DB.rpc('chat_threads'), DB.rpc('chat_groups_list'),
+          moderated ? DB.rpc('chat_room_revision',{p_peer:state.peer}) : null
         ]);
         if (!active || room !== state) return;
-        receive(state,rows,!state.loaded);
+        const replaced = moderated && state.loaded && String(revision) !== (state.revision || '0');
+        if (replaced) rows = await DB.rpc('chat_feed',{p_peer:state.peer,p_after:null});
+        if (!active || room !== state) return;
+        state.revision = String(revision);
+        state.blocked = false;
+        $('textarea').disabled = false;
+        receive(state,rows,replaced || !state.loaded);
         threads = nextThreads; groups=nextGroups; list();
         applyGroupState(state);
         await fetchAvatars(state);
       } catch (e) {
         if (!active || state!==room) return;
         if(e.message==='group_unavailable') {removeGroup(state.peer);return;}
+        if(e.message==='room_banned') {
+          state.blocked = true;
+          state.loaded = false;
+          state.posts = [];
+          $('.chat-posts').replaceChildren();
+          $('.chat-older').hidden = true;
+          $('textarea').disabled = true;
+          $('.chat-compose button').disabled = true;
+        }
         if(e.message==='chat_banned' || e.message==='access_denied') {open(main);return;}
         $('.chat-feedback').textContent = explain(e);
       } finally { state.syncing = false; }

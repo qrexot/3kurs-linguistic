@@ -3,7 +3,7 @@ window.AdminStudio=(()=>{
  const $=s=>document.querySelector(s),e=App.esc;
  const navigation=[
   {label:'Рабочее пространство',items:[['overview.html','Обзор','grid'],['index.html','Материалы','book'],['structure.html','Предметы','grid'],['schedule.html','Расписание','clock']]},
-  {label:'Управление сайтом',items:[['visitors.html','Посетители','users'],['stats.html','Статистика','chart'],['about.html','Настройки сайта','settings']]},
+  {label:'Управление сайтом',items:[['visitors.html','Посетители','users'],['chat-moderation.html','Модерация чатов','chat'],['stats.html','Статистика','chart'],['about.html','Настройки сайта','settings']]},
   {label:'Дополнительно',items:[['help.html','Оформление текста','file'],['trash.html','Корзина','close']]}
  ];
  function make(tag,cls,html){const el=document.createElement(tag);el.className=cls;el.innerHTML=html;return el}
