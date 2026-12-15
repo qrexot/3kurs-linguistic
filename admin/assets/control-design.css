@@ -283,3 +283,38 @@ body.admin[data-page="structure"] .structure-item-actions .btn:focus-visible {ou
   body.admin[data-page="structure"] .structure-item-actions .btn {min-height:44px}
   body.admin[data-page="structure"] .structure-item-actions [data-archive-sub] {min-width:0}
 }
+
+/* Trash workspace */
+body.admin.quiet-admin[data-page="trash"] .modern-materials-table {overflow:visible}
+body.admin.quiet-admin[data-page="trash"] .modern-materials-table :is(th,td):nth-child(5) {display:none}
+body.admin.quiet-admin[data-page="trash"] .modern-materials-table tbody tr:has([data-pick]:checked) {
+  background:#262220;border-color:#55443d;
+}
+body.admin.quiet-admin[data-page="trash"] .modern-materials-table tbody tr:has([data-pick]:checked) td {
+  background:#272320;
+}
+body.admin.quiet-admin[data-page="trash"] .desk-row-actions {
+  display:flex;align-items:center;justify-content:flex-end;gap:7px;min-width:0;
+}
+body.admin.quiet-admin[data-page="trash"] .desk-row-actions>[data-restore] {
+  min-width:0;background:#2a2827;color:#e1c1b1;border-color:#59453b;white-space:nowrap;
+}
+body.admin.quiet-admin[data-page="trash"] .desk-row-actions>[data-restore]:hover {background:#362b26;border-color:#855c4b}
+body.admin.quiet-admin[data-page="trash"] .desk-row-actions .more-menu>summary {margin:0}
+body.admin.quiet-admin[data-page="trash"] .desk-row-actions .more-menu-popup {right:0;left:auto}
+body.admin.quiet-admin[data-page="trash"] #desk-selection {
+  align-items:center;justify-content:space-between;gap:10px 16px;
+  padding:10px 12px;background:#232221;border-color:#473830;
+}
+body.admin.quiet-admin[data-page="trash"] #desk-selection>.row {flex-wrap:wrap;gap:8px}
+body.admin.quiet-admin[data-page="trash"] [data-bulk="purge"] {color:#efa8a0;border-color:#59403d}
+body.admin.quiet-admin[data-page="trash"] [data-bulk="purge"]:hover {background:#382826;border-color:#80504a}
+@media(min-width:1001px){
+  body.admin.quiet-admin[data-page="trash"] .modern-materials-table :is(th,td) {padding:12px 14px;vertical-align:middle}
+  body.admin.quiet-admin[data-page="trash"] .modern-materials-table th:last-child {width:192px!important;text-align:right}
+  body.admin.quiet-admin[data-page="trash"] .modern-materials-table tbody tr:has([data-pick]:checked) td:first-child {box-shadow:inset 2px 0 var(--accent)}
+}
+@media(max-width:1000px){
+  body.admin.quiet-admin[data-page="trash"] .modern-materials-table tbody tr:has([data-pick]:checked) td {background:transparent}
+  body.admin.quiet-admin[data-page="trash"] #desk-selection {align-items:flex-start;flex-wrap:wrap}
+}
