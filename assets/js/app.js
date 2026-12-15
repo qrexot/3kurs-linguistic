@@ -58,7 +58,18 @@
   subjects=newSubs;weeks=newWks;lectures=newLecs;
   catalogLoaded=true;
  }
- let navigationId=0;
+ let navigationId=0, chatWarmup=null;
+ function warmChats(){
+  if(!accessReady||locked||page==='chats'||chatWarmup)return;
+  const pending=Chats.prepare();
+  chatWarmup=pending;
+  setTimeout(()=>{if(chatWarmup===pending)chatWarmup=null},3000);
+ }
+ function prepareChatRoute(peer){
+  const pending=peer?null:chatWarmup;
+  chatWarmup=null;
+  return pending||Chats.prepare(peer);
+ }
 
  async function navigateTo(href,{replace=false,pop=false}={}){
   if(locked||!accessReady)return;
@@ -78,7 +89,7 @@
    const [,content]=await Promise.all([
     nextPage==='chats'?null:loadCatalog(),
     nextPage==='privacy'?loadAbout().then(info=>({info}),error=>({error})):
-    nextPage==='chats'?Chats.prepare(chatPeer):null
+    nextPage==='chats'?prepareChatRoute(chatPeer):null
    ]);
    if(request!==navigationId||locked)return;
    const lecture=nextPage==='reader'?await loadLecture(resolved.params.get('id')):null;
@@ -117,7 +128,11 @@
  }
  function fail(e){document.documentElement.classList.remove('access-boot');if(window.VisitorAccess&&/visitor_access_status|submit_access_request/.test(e.message))e=new Error(VisitorAccess.error(e));$('#main').innerHTML=empty(e.message==='blocked'?'Доступ ограничен':'Не удалось открыть материалы',errorText(e),`<button class="btn primary" id="retry">Попробовать снова</button>`);$('#retry')?.addEventListener('click',()=>location.reload())}
  function lock(){clearTimeout(accessExpiry);Chats.close();try{sessionStorage.removeItem(CATALOG_CACHE)}catch{}document.body.classList.add('awaiting-access');locked=true;clearInterval(poll);clearInterval(tracking);lectures=[];current=null;$('#main').innerHTML=empty('Доступ ограничен','Владелец ограничил доступ для этого посетителя.');document.title='Доступ ограничен'}
- function meta(l){const values=[l.lecture_date?new Intl.DateTimeFormat('ru-RU',{day:'numeric',month:'long',year:'numeric'}).format(new Date(l.lecture_date+'T12:00:00')):'Без даты',l.pair_number?`${l.pair_number}-я пара`:'',l.starts_at?l.starts_at.slice(0,5):''].filter(Boolean);return `<div class="lecture-meta" aria-label="Дата и время занятия">${values.map(value=>`<span>${esc(value)}</span>`).join('<span class="sep" aria-hidden="true">·</span>')}</div>`}
+ const fullLectureDate=new Intl.DateTimeFormat('ru-RU',{day:'numeric',month:'long',year:'numeric'});
+ const lectureMonth=new Intl.DateTimeFormat('ru-RU',{month:'long',year:'numeric'});
+ const lectureDay=new Intl.DateTimeFormat('ru-RU',{day:'numeric',month:'long'});
+ const lectureWeekday=new Intl.DateTimeFormat('ru-RU',{weekday:'long'});
+ function meta(l){const values=[l.lecture_date?fullLectureDate.format(new Date(l.lecture_date+'T12:00:00')):'Без даты',l.pair_number?`${l.pair_number}-я пара`:'',l.starts_at?l.starts_at.slice(0,5):''].filter(Boolean);return `<div class="lecture-meta" aria-label="Дата и время занятия">${values.map(value=>`<span>${esc(value)}</span>`).join('<span class="sep" aria-hidden="true">·</span>')}</div>`}
  const normalizeSearch=t=>String(t||'').toLocaleLowerCase('ru').replace(/ё/g,'е');
  function cleanText(t){return (t||'').replace(/:::[\w-]*|[#*`~>|_=-]/g,' ').replace(/\s+/g,' ')}
  function getMatchSnippet(text,query,len=140){
@@ -132,9 +147,8 @@
   const escapedQ=esc(query).replace(/[.*+?^${}()|[\]\\]/g,'\\$&');
   return escapedSnippet.replace(new RegExp('('+escapedQ.replace(/е/g,'[её]')+')','gi'),'<mark>$1</mark>');
  }
- function card(l,i){
-  const saved=favorites().includes(l.id);
-  const q=normalizeSearch(search).trim();
+ function card(l,savedIds,q){
+  const saved=savedIds.has(l.id);
   let snippetHtml='';
   let badgeHtml='';
   if(q){
@@ -179,7 +193,7 @@
  }
  function bindSave(){document.querySelectorAll('[data-save]').forEach(b=>b.onclick=()=>{const id=b.dataset.save;let ids=favorites(),was=ids.includes(id);ids=was?ids.filter(v=>v!==id):[...ids,id];storage.set('lecture-favorites',ids);b.classList.toggle('saved',!was);b.setAttribute('aria-pressed',String(!was));b.setAttribute('aria-label',was?'В избранное':'Убрать из избранного');UI.announce(was?'Убрано из избранного':'Добавлено в избранное');if(page==='saved')drawList()})}
 
- function dateGroups(list){
+ function dateGroups(list,savedIds,q){
   const groups=new Map();
   for(const l of list){const day=l.lecture_date||'';if(!groups.has(day))groups.set(day,[]);groups.get(day).push(l)}
   const ascending=$('#sort')?.value==='old';
@@ -192,11 +206,11 @@
    });
    const d=new Date(day+'T12:00:00'),valid=!Number.isNaN(d.getTime());
    const month=valid?day.slice(0,7):'unknown';
-   const monthLabel=valid?new Intl.DateTimeFormat('ru-RU',{month:'long',year:'numeric'}).format(d).replace(/\s*г\.$/,''):'Без даты';
+   const monthLabel=valid?lectureMonth.format(d).replace(/\s*г\.$/,''):'Без даты';
    const monthHead=month!==lastMonth?`<h2 class="month-heading">${esc(monthLabel)}</h2>`:'';lastMonth=month;
-   const dayDate=valid?new Intl.DateTimeFormat('ru-RU',{day:'numeric',month:'long'}).format(d):'—';
-   const weekday=valid?new Intl.DateTimeFormat('ru-RU',{weekday:'long'}).format(d):'';
-   return `${monthHead}<details open class="date-group" data-date="${esc(day)}" aria-label="${esc(valid?new Intl.DateTimeFormat('ru-RU',{day:'numeric',month:'long',year:'numeric'}).format(d):'Без даты')}"><summary class="date-label"><div class="date-label-content"><span class="date-title">${esc(dayDate)}</span><span class="date-dot">·</span><span class="date-sub">${esc(weekday)}</span></div><span class="day-count">${number(items.length,['занятие','занятия','занятий'])}</span>${icon('chevron','day-chevron')}</summary><div class="lecture-list">${items.map(card).join('')}</div></details>`;
+   const dayDate=valid?lectureDay.format(d):'—';
+   const weekday=valid?lectureWeekday.format(d):'';
+   return `${monthHead}<details open class="date-group" data-date="${esc(day)}" aria-label="${esc(valid?fullLectureDate.format(d):'Без даты')}"><summary class="date-label"><div class="date-label-content"><span class="date-title">${esc(dayDate)}</span><span class="date-dot">·</span><span class="date-sub">${esc(weekday)}</span></div><span class="day-count">${number(items.length,['занятие','занятия','занятий'])}</span>${icon('chevron','day-chevron')}</summary><div class="lecture-list">${items.map(l=>card(l,savedIds,q)).join('')}</div></details>`;
   }).join('');
  }
  function resumeCard(){
@@ -398,7 +412,7 @@
   $('#search').value=search; $('#sort').value=view.sort||'new';
   let composing=false,searchTimer;const input=$('#search'),field=$('.search-field');
   field.addEventListener('click',e=>{if(e.target===field)input.focus({preventScroll:true})});
-  const runSearch=()=>{clearTimeout(searchTimer);try{drawList(true)}finally{field.classList.remove('is-searching');$('#list').setAttribute('aria-busy','false')}};
+  const runSearch=()=>{clearTimeout(searchTimer);if(!input.isConnected)return;try{drawList(true)}finally{field.classList.remove('is-searching');$('#list').setAttribute('aria-busy','false')}};
   const updateSearch=()=>{search=input.value;UI.searchState(search);clearTimeout(searchTimer);field.classList.add('is-searching');$('#list').setAttribute('aria-busy','true');searchTimer=setTimeout(runSearch,160)};
   input.addEventListener('compositionstart',()=>{composing=true;clearTimeout(searchTimer);field.classList.remove('is-searching');$('#list').setAttribute('aria-busy','false')});
   input.addEventListener('compositionend',()=>{composing=false;updateSearch()});
@@ -406,7 +420,7 @@
   $('#clear-search').onclick=()=>{input.value='';search='';UI.searchState('');runSearch();input.focus({preventScroll:true})};
   input.addEventListener('keydown',e=>{if(e.isComposing||composing)return;if(e.key==='Escape'&&input.value){e.preventDefault();$('#clear-search').click()}else if(e.key==='Enter'){e.preventDefault();search=input.value;runSearch()}});
   $('#sort').onchange=drawList;
-  document.querySelectorAll('[data-subject]').forEach(b=>b.onclick=()=>{selected=b.dataset.subject;document.querySelectorAll('[data-subject]').forEach(x=>{x.classList.toggle('active',x===b);x.setAttribute('aria-pressed',String(x===b))});drawList()});SearchUI.init(['sort','mobile-subject']);drawList();UI.restoreList();
+  document.querySelectorAll('[data-subject]').forEach(b=>b.onclick=()=>{selected=b.dataset.subject;document.querySelectorAll('[data-subject]').forEach(x=>{x.classList.toggle('active',x===b);x.setAttribute('aria-pressed',String(x===b))});drawList()});SearchUI.init(['sort','mobile-subject']);drawList();
  }
  function drawList(animate=false){
   SearchUI.sync();UI.searchState(search);const filtered=!!(search.trim()||selected||tasksOnly);$('#tasks-only').setAttribute('aria-pressed',String(tasksOnly));const signature=JSON.stringify([search,selected,tasksOnly,$('#sort')?.value]);if(lastFilter&&lastFilter!==signature)visibleLimit=40;lastFilter=signature;$('#reset-filters').hidden=!filtered;$('#list-caption').hidden=filtered;
@@ -433,7 +447,7 @@
   const mobileSubject=$('#mobile-subject');if(mobileSubject)mobileSubject.value=selected;
   const filterTotal=$('#filter-total'),activeFilters=Number(!!selected)+Number(tasksOnly)+Number($('#sort')?.value==='old');if(filterTotal){filterTotal.hidden=!activeFilters;filterTotal.textContent=activeFilters;}
   $('#result-count').textContent=number(list.length,['занятие','занятия','занятий']);
-  $('#list').innerHTML=list.length?dateGroups(list.slice(0,visibleLimit)):empty(page==='saved'&&!favorites().length?'Пока ничего не сохранено':'Лекции не найдены',page==='saved'&&!favorites().length?'Нажмите на звёздочку рядом с лекцией.':lectures.length?'Попробуйте другой запрос или выберите все предметы.':'Когда владелец опубликует материалы, они появятся здесь.');
+  $('#list').innerHTML=list.length?dateGroups(list.slice(0,visibleLimit),savedIds,q):empty(page==='saved'&&!favorites().length?'Пока ничего не сохранено':'Лекции не найдены',page==='saved'&&!favorites().length?'Нажмите на звёздочку рядом с лекцией.':lectures.length?'Попробуйте другой запрос или выберите все предметы.':'Когда владелец опубликует материалы, они появятся здесь.');
   $('#load-more-wrap').hidden=list.length<=visibleLimit;$('#shown-count').textContent=`Показано ${Math.min(visibleLimit,list.length)} из ${list.length}`;$('#list').dataset.visibleLimit=visibleLimit;
   bindSave();UI.listRendered();if(animate===true)UI.searchResults();
  }
@@ -720,7 +734,7 @@
    else if(page==='reader')await reader();
    else if(page==='privacy')await privacy();
    else if(page==='chats')await Chats.open($('#main'));
-   else library();
+   else {library();UI.restoreList(true);}
    document.body.classList.remove('awaiting-access');document.documentElement.classList.remove('access-boot');
    UI.ready();
   }
@@ -762,6 +776,15 @@
  // Horizontal touch gestures use the same route order as the bottom navigation.
  const swipeSurface=$('#main');
  let sectionSwipe=null;
+ function swipeTarget(dx){
+  const links=Array.from(document.querySelectorAll('.mobile-nav>a'));
+  const active=links.findIndex(link=>link.getAttribute('aria-current')==='page');
+  if(active<0)return null;
+  return page==='reader'&&dx>0?links[active]:links[active+(dx<0?1:-1)];
+ }
+ document.addEventListener('pointerdown',event=>{
+  if(event.button===0&&event.target.closest('.side-nav a[href="chats.html"],.mobile-nav a[href="chats.html"]'))warmChats();
+ },{passive:true});
  swipeSurface.addEventListener('touchstart',event=>{
   sectionSwipe=null;
   if(locked||!accessReady||event.touches.length!==1||!$('.mobile-nav')?.getClientRects().length)return;
@@ -781,9 +804,9 @@
    if(y>12&&y>=x){sectionSwipe=null;return}
    if(x<16||x<y*1.5)return;
    swipe.horizontal=true;
+   if(swipeTarget(touch.clientX-swipe.x)?.getAttribute('href')==='chats.html')warmChats();
   }
-  if(event.cancelable)event.preventDefault();
- },{passive:false});
+ },{passive:true});
  swipeSurface.addEventListener('touchend',event=>{
   const swipe=sectionSwipe;
   sectionSwipe=null;
@@ -792,10 +815,7 @@
   if(!touch)return;
   const x=touch.clientX-swipe.x,y=touch.clientY-swipe.y;
   if(Math.abs(x)<Math.max(64,Math.min(104,innerWidth*.18))||Math.abs(x)<Math.abs(y)*1.5)return;
-  const links=Array.from(document.querySelectorAll('.mobile-nav>a'));
-  const active=links.findIndex(link=>link.getAttribute('aria-current')==='page');
-  if(active<0)return;
-  const destination=page==='reader'&&x>0?links[active]:links[active+(x<0?1:-1)];
+  const destination=swipeTarget(x);
   if(destination)void navigateTo(destination.href);
  },{passive:true});
  swipeSurface.addEventListener('touchcancel',()=>{sectionSwipe=null},{passive:true});

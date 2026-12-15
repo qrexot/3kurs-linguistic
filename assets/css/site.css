@@ -1132,7 +1132,6 @@ body.site-paused{overflow:hidden}
     padding:6px 6px calc(6px + env(safe-area-inset-bottom,0px));
     background:rgba(31,31,31,.95);
     border-top:1px solid #333333;
-    backdrop-filter:blur(18px);-webkit-backdrop-filter:blur(18px);
   }
   .mobile-nav a{
     display:flex;flex:1;max-width:140px;align-items:center;flex-direction:column;gap:5px;
@@ -1167,10 +1166,6 @@ body.site-paused{overflow:hidden}
 
 /* ——— APP-LIKE FLUID MOTION & VIEW TRANSITIONS —————————————————— */
 
-@media(prefers-reduced-motion:no-preference){
-  #main.content-ready{animation:section-arrival 180ms ease-out}
-}
-@keyframes section-arrival{from{opacity:.88}to{opacity:1}}
 
 @keyframes spin{to{transform:rotate(360deg)}}
 @keyframes shimmer{to{background-position:-220% 0}}

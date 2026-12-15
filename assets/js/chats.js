@@ -59,7 +59,7 @@ window.Chats = (() => {
     main.replaceChildren(root);
     const $ = selector => root.querySelector(selector);
     let active = true, timer, me, room, threads = [], lastList = '';
-    const avatars = new Map();
+    const avatars = new Map(), avatarFetchedAt = new Map();
     let groups = [], controls;
     const isGroup = key => typeof key === 'string' && key.startsWith('~');
     const groupFor = key => groups.find(g => g.key === key);
@@ -78,12 +78,17 @@ window.Chats = (() => {
       }
     }
     async function fetchAvatars(state) {
-      const names=[...new Set([...root.querySelectorAll('.chat-avatar[data-handle]')].map(el=>el.dataset.handle))];
+      const now=Date.now();
+      const names=[...new Set([...root.querySelectorAll('.chat-avatar[data-handle]')].map(el=>el.dataset.handle))]
+        .filter(name=>!avatarFetchedAt.has(name)||now-avatarFetchedAt.get(name)>=60000);
+      if(!names.length)return;
       for(let i=0;i<names.length;i+=500) {
         const revision=avatarRevision;
-        const result=await DB.rpc('chat_avatars',{p_handles:names.slice(i,i+500)});
+        const handles=names.slice(i,i+500);
+        const result=await DB.rpc('chat_avatars',{p_handles:handles});
         if (!active || state!==room || revision!==avatarRevision) return;
-        Object.entries(result||{}).forEach(([key,id])=>avatars.set(key,id));
+        const ids=result||{};
+        handles.forEach(name=>{avatarFetchedAt.set(name,now);avatars.set(name,Object.hasOwn(ids,name)?ids[name]:0);});
       }
       repaintAvatars();
     }
@@ -314,6 +319,7 @@ window.Chats = (() => {
     }
 
     function receive(state, rows, first) {
+      if(!first&&!rows.length&&!state.scrollEnd)return;
       const log = $('.chat-log');
       const stick = first || state.scrollEnd || log.scrollHeight - log.scrollTop - log.clientHeight < 75;
       if (first) { state.posts = [...rows].reverse(); state.older = rows.length === 50; }
@@ -341,10 +347,13 @@ window.Chats = (() => {
 
     function applyGroupState(state) {
       const g=groupFor(state.peer);
-      if(g) $('.chat-threadhead h2').textContent=g.title;
+      const heading=$('.chat-threadhead h2');
+      if(g&&heading.textContent!==g.title)heading.textContent=g.title;
       state.muted=g?.muted_until && new Date(g.muted_until)>new Date();
       $('.chat-compose button').disabled=!!state.muted || state.pending || !$('textarea').value.trim();
-      $('.chat-feedback').textContent=state.muted?'Запрет писать до '+new Date(g.muted_until).toLocaleString('ru'):'';
+      const feedback=$('.chat-feedback');
+      const message=state.muted?'Запрет писать до '+new Date(g.muted_until).toLocaleString('ru'):'';
+      if(feedback.textContent!==message)feedback.textContent=message;
     }
 
     async function sync(state) {

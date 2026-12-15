@@ -29,7 +29,11 @@ window.UI=(()=>{
  }
  function updateCollapse(){const b=$('#collapse-days');if(!b)return;const groups=[...document.querySelectorAll('.date-group')];b.hidden=!groups.length;b.textContent=groups.some(x=>x.open)?'Свернуть дни':'Развернуть дни';b.setAttribute('aria-label',b.textContent)}
  function skeleton(kind){if(kind==='privacy')return '';return `<div class="loading-layout ${kind==='reader'?'reading-skeleton':''}" role="status" aria-label="Загружаем материалы" aria-busy="true"><span class="sr-only">Загружаем материалы…</span><div class="sk sk-heading"></div><div class="sk sk-description"></div><div class="sk sk-toolbar"></div><div class="sk sk-filter"></div>${[1,2,3].map(()=>'<div class="sk-row"><div class="sk sk-date"></div><div><div class="sk sk-subject"></div><div class="sk sk-title"></div><div class="sk sk-copy"></div></div></div>').join('')}</div>`}
- function ready(){const main=$('#main');if(main){main.classList.remove('content-ready');void main.offsetWidth;main.classList.add('content-ready')}}
+ function ready(){
+  if(reduced())return;
+  const heading=$('#main h1');
+  heading?.animate?.([{opacity:.82},{opacity:1}],{duration:165,easing:'ease-out'});
+ }
  function readerState(){return storage.get('lecture-position:'+readerId)||get('lecture-position:'+readerId)}
  function saveReader(){if(!readerId||!$('#reading-text')||!readingReady)return;const old=readerState();const value={...old,mode:readerMode,[readerMode]:scrollY};set('lecture-position:'+readerId,value);storage.set('lecture-position:'+readerId,value);storage.set('lecture-last-read',{id:readerId,mode:readerMode,at:Date.now()})}
  function readerRendered(id,mode){
