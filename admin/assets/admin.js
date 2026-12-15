@@ -58,17 +58,33 @@
 
     $('#subjects-list').innerHTML=subjects.map(s=>{
       const cnt=lectures.filter(l=>!l.deleted_at&&l.subject_id===s.id).length;
-      return `<div class="structure-item" id="sub-item-${s.id}">
+      return `<div class="structure-item ${s.archived_at?'subject-archived':''}" id="sub-item-${s.id}">
         <div class="structure-item-info">
           <strong class="structure-item-title">${esc(s.name)}</strong>
           <span class="structure-item-count">${cnt} ${plural(cnt,'материал','материала','материалов')}</span>
+          ${s.archived_at?'<span class="structure-item-count">Предмет завершён · Только чтение</span>':''}
         </div>
         <div class="structure-item-actions">
+          <button class="btn ghost btn-sm" data-archive-sub="${s.id}" type="button">${icon(s.archived_at?'out':'lock')} <span>${s.archived_at?'Возобновить':'Закрыть'}</span></button>
           <button class="btn ghost btn-sm" data-edit-sub="${s.id}" type="button" aria-label="Изменить ${esc(s.name)}">${icon('settings')} <span>Изменить</span></button>
           <button class="btn ghost btn-sm btn-icon-only text-danger" data-del-sub="${s.id}" type="button" aria-label="Удалить ${esc(s.name)}">${icon('close')}</button>
         </div>
       </div>`;
     }).join('')||'<p class="muted small">Добавьте первый предмет выше.</p>';
+
+    document.querySelectorAll('[data-archive-sub]').forEach(button=>button.onclick=guard(async()=>{
+      const subject=subjects.find(s=>s.id===button.dataset.archiveSub);
+      const close=!subject.archived_at;
+      if(!await confirmAction(close?'Закрыть предмет?':'Возобновить предмет?',close?'«'+subject.name+'» будет доступен только для чтения.':'В «'+subject.name+'» снова можно будет добавлять и редактировать лекции.'))return;
+      busy(button,true);
+      try{
+        await DB.rpc('admin_set_subject_archive',{p_subject:subject.id,p_archived:close,p_expected_at:subject.archived_at??null});
+        await base();draw();toast(close?'Предмет закрыт':'Предмет возобновлён');
+      }catch(error){
+        if(error.message==='subject_archive_conflict'){await base();draw();toast('Статус уже изменился. Проверьте список.');return}
+        throw error;
+      }finally{busy(button,false)}
+    }));
 
     document.querySelectorAll('[data-edit-sub]').forEach(b=>b.onclick=()=>{
       const s=subjects.find(x=>x.id===b.dataset.editSub),f=$('#subject-form');
@@ -141,7 +157,9 @@ async function editor(){
   if(!subjects.length){$('#main').innerHTML=empty('Добавьте структуру','Для занятия нужен хотя бы один предмет.','<a href="structure.html" class="btn primary">Добавить предмет</a>');return}
 
   const findWeekForDate=d=>weeks.find(w=>d>=w.starts_on&&d<=w.ends_on)?.id||weeks[0]?.id||'';
-  const l=item||{title:'',subject_id:subjects[0].id,week_id:findWeekForDate(AdminSchedule.today()),lecture_date:AdminSchedule.today(),summary:'',lecture_text:'',full_text:'',assignment_text:'',extra_text:'',extra_images:[],published:false};
+  const firstOpen=subjects.find(s=>!s.archived_at);
+  if(!item&&!firstOpen){$('#main').innerHTML=empty('Все предметы закрыты','Возобновите предмет, чтобы добавить лекцию.','<a class="btn primary" href="structure.html">Открыть предметы</a>');return}
+  const l=item||{title:'',subject_id:firstOpen.id,week_id:findWeekForDate(AdminSchedule.today()),lecture_date:AdminSchedule.today(),summary:'',lecture_text:'',full_text:'',assignment_text:'',extra_text:'',extra_images:[],published:false};
   if(!item){
     const dateParam=params.get('date');
     if(/^\d{4}-\d{2}-\d{2}$/.test(dateParam||'')&&Number.isFinite(Date.parse(dateParam+'T00:00:00Z'))&&new Date(dateParam+'T00:00:00Z').toISOString().slice(0,10)===dateParam){
@@ -149,7 +167,7 @@ async function editor(){
       l.week_id=findWeekForDate(dateParam);
     }
     const subjectId=params.get('subject');
-    if(subjects.some(x=>x.id===subjectId))l.subject_id=subjectId;
+    if(subjects.some(x=>x.id===subjectId&&!x.archived_at))l.subject_id=subjectId;
   }
 
   let textMode='lecture_text';
@@ -171,7 +189,7 @@ async function editor(){
         <span class="prop-label">Предмет</span>
         <div class="custom-select-wrap">
           <select name="subject_id" id="lecture-subject">
-            ${subjects.map(s=>`<option value="${s.id}" ${s.id===l.subject_id?'selected':''}>${esc(s.name)}</option>`).join('')}
+            ${subjects.map(s=>`<option value="${s.id}" ${s.id===l.subject_id?'selected':''} ${s.archived_at&&s.id!==l.subject_id?'disabled':''}>${esc(s.name)}${s.archived_at?' · закрыт':''}</option>`).join('')}
           </select>
           ${icon('chevron')}
         </div>
@@ -179,6 +197,13 @@ async function editor(){
       <label class="prop-item">
         <span class="prop-label">Дата</span>
         <input name="lecture_date" type="date" value="${esc(l.lecture_date)}" required id="lecture-date">
+      </label>
+      <label class="prop-item">
+        <span class="prop-label">Формат</span>
+        <select name="presentation_mode">
+          <option value="standard">Лекция и транскрипция</option>
+          <option value="single" ${l.presentation_mode==='single'?'selected':''}>Только лекция</option>
+        </select>
       </label>
       <input type="hidden" name="week_id" id="lecture-week-id" value="${l.week_id}">
       <div class="prop-spacer"></div>
@@ -275,6 +300,13 @@ async function editor(){
   </form>`;
 
   const f=$('#editor-form'),source=$('#source-text');
+  const single=()=>f.elements.presentation_mode.value==='single';
+  function updateFormat(){
+    for(const button of f.querySelectorAll('[data-edit-mode]'))button.hidden=single()&&button.dataset.editMode!=='lecture_text';
+    if(single()&&textMode!=='lecture_text')f.querySelector('[data-edit-mode="lecture_text"]').click();
+    else preview();
+  }
+  f.elements.presentation_mode.addEventListener('change',()=>{updateFormat();changed()});
   function updateTabDots(){
     texts[textMode]=source.value;
     $('#dot-lecture')?.classList.toggle('active-dot',!!texts.lecture_text?.trim());
@@ -288,10 +320,10 @@ async function editor(){
   function preview(){
     texts[textMode]=source.value;
     $('#assignment-help').hidden=textMode!=='assignment_text';
-    $('#extra-editor').hidden=textMode!=='extra_text';
+    $('#extra-editor').hidden=!single()&&textMode!=='extra_text';
     source.setAttribute('aria-label',textMode==='assignment_text'?'Задание к следующей паре':'Текст выбранной версии');
     $('#preview-text').innerHTML=Markdown.render(source.value);
-    if(textMode==='extra_text'&&photos){
+    if((single()||textMode==='extra_text')&&photos){
       const gallery=document.createElement('div');
       $('#preview-text').append(gallery);
       Extras.gallery(gallery,photos.get());
@@ -310,7 +342,7 @@ async function editor(){
   source.value=texts[textMode]||'';
   preview();
 
-  const draftFields=['title','subject_id','week_id','lecture_date','starts_at','pair_number','summary'];
+  const draftFields=['title','subject_id','week_id','lecture_date','starts_at','pair_number','summary','presentation_mode'];
   function draftValue(){
     texts[textMode]=source.value;
     return {
@@ -388,7 +420,7 @@ async function editor(){
       source.value=texts[textMode]||'';
       syncWeekFromDate();
       updateTabDots();
-      preview();
+      updateFormat();
       changed();
       banner.remove();
       toast('Черновик восстановлен');
@@ -400,7 +432,8 @@ async function editor(){
     };
   }
 
-  photos=Extras.editor($('#extra-editor'),l.extra_images,()=>{changed();updateTabDots();if(textMode==='extra_text')preview();});
+  photos=Extras.editor($('#extra-editor'),l.extra_images,()=>{changed();updateTabDots();if(single()||textMode==='extra_text')preview();});
+  updateFormat();
   window.addEventListener('save-draft-now',persistDraft);
   window.addEventListener('pagehide',()=>{clearTimeout(draftTimer);persistDraft();});
   document.addEventListener('visibilitychange',()=>{if(document.hidden)persistDraft();});
@@ -435,7 +468,12 @@ async function editor(){
     texts[textMode]=source.value;
     const titleVal=f.elements.title.value.trim();
     if(!titleVal){toast('Введите тему занятия');f.elements.title.focus();return;}
-    if(publish&&!texts.lecture_text.trim()){toast('Для публикации нужен текст лекции');return;}
+    if([item?.subject_id,f.elements.subject_id.value].some(id=>subjects.find(s=>s.id===id)?.archived_at)){
+      toast('Предмет закрыт. Возобновите его в разделе «Предметы».');return;
+    }
+    if(publish&&!texts.lecture_text.trim()&&!(single()&&photos.get().length)){
+      toast(single()?'Добавьте текст или хотя бы одну фотографию':'Для публикации нужен текст лекции');return;
+    }
     if(photos.busy){toast('Дождитесь завершения загрузки фотографий');return;}
 
     const dateVal=f.elements.lecture_date.value;
@@ -459,6 +497,7 @@ async function editor(){
         starts_at:timeVal||null,
         pair_number:pairVal?Number(pairVal):null,
         summary:f.elements.summary.value.trim(),
+        presentation_mode:f.elements.presentation_mode.value,
         ...texts,
         extra_images:photos.get(),
         published:!!publish

@@ -241,3 +241,5 @@ body.admin.quiet-admin :is(a,button,summary):focus-visible {outline:2px solid va
  body.admin.quiet-admin .modern-materials-table .desk-status{margin-top:0}
  body.admin.quiet-admin .modern-materials-table thead th:first-child{padding:0;background:transparent}
 }
+
+.structure-item.subject-archived .structure-item-title{text-decoration:line-through;color:var(--muted)}
