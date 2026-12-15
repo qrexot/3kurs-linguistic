@@ -71,7 +71,7 @@ window.AdminDesk=(()=>{
   <div class="desk-selection floating-bulk-bar" id="desk-selection" hidden>
     <strong id="desk-selected-count"></strong>
     <div class="row">
-      ${trash?'<button class="btn primary" data-bulk="restore">Восстановить</button>':'<button class="btn" data-bulk="publish">Опубликовать</button><button class="btn" data-bulk="unpublish">В черновики</button><button class="btn" data-bulk="subject">Сменить предмет</button><button class="btn danger" data-bulk="trash">В корзину</button>'}
+      ${trash?'<button class="btn primary" data-bulk="restore">Восстановить</button><button type="button" class="btn text-danger" data-bulk="purge">Удалить навсегда</button>':'<button class="btn" data-bulk="publish">Опубликовать</button><button class="btn" data-bulk="unpublish">В черновики</button><button class="btn" data-bulk="subject">Сменить предмет</button><button class="btn danger" data-bulk="trash">В корзину</button>'}
       <button class="btn ghost" id="desk-unselect">Снять выбор</button>
     </div>
   </div>
@@ -210,7 +210,7 @@ window.AdminDesk=(()=>{
                   <div class="more-menu-popup">
                     ${!trash?`<button type="button" class="menu-item" data-preview="${l.id}">Посмотреть</button><button type="button" class="menu-item" data-duplicate="${l.id}">Создать копию</button>`:''}
                     <button type="button" class="menu-item" data-history="${l.id}">История изменений</button>
-                    ${!trash?`<button type="button" class="menu-item danger" data-trash="${l.id}">В корзину</button>`:''}
+                    ${trash?`<button type="button" class="menu-item danger" data-purge="${l.id}">Удалить навсегда</button>`:`<button type="button" class="menu-item danger" data-trash="${l.id}">В корзину</button>`}
                   </div>
                 </details>
               </div>
@@ -226,6 +226,7 @@ window.AdminDesk=(()=>{
     document.querySelectorAll('[data-duplicate]').forEach(b=>b.onclick=async()=>{if(working)return;working=true;App.busy(b,true);try{const id=await DB.rpc('admin_duplicate_lecture',{p_id:b.dataset.duplicate});location.href='editor.html?id='+encodeURIComponent(id);}catch(e){toast(message(e));}finally{working=false;App.busy(b,false);}});
     document.querySelectorAll('[data-history]').forEach(b=>b.onclick=()=>history(b.dataset.history,refresh));
     document.querySelectorAll('[data-restore]').forEach(b=>b.onclick=()=>action('restore',[b.dataset.restore]));
+    document.querySelectorAll('[data-purge]').forEach(b=>b.onclick=()=>action('purge',[b.dataset.purge]));
     document.querySelectorAll('[data-trash]').forEach(b=>b.onclick=()=>action('trash',[b.dataset.trash]));
     selection();
   }
@@ -234,16 +235,16 @@ window.AdminDesk=(()=>{
   async function action(kind,ids=[...selected]){
     if(working||!ids.length)return;
     if(ids.length>100){toast('Выберите не больше 100 материалов за раз.');return;}
-    const titles={publish:'Опубликовать материалы?',unpublish:'Снять материалы с публикации?',trash:'Переместить в корзину?',restore:'Восстановить материалы?',subject:'Сменить предмет'};
+    const titles={publish:'Опубликовать материалы?',unpublish:'Снять материалы с публикации?',trash:'Переместить в корзину?',restore:'Восстановить материалы?',purge:'Удалить навсегда?',subject:'Сменить предмет'};
     const d=dialog(titles[kind]||'Действие с материалами'),body=d.querySelector('.desk-dialog-body');
-    body.innerHTML=`<p>Выбрано материалов: ${ids.length}. ${kind==='trash'?'Материалы сохранятся в корзине.':kind==='restore'?'Материалы вернутся в черновики.':''}</p>${kind==='subject'?`<label class="form-field"><span>Новый предмет</span><select id="bulk-target">${ctx.subjects.map(x=>`<option value="${x.id}">${esc(x.name)}</option>`).join('')}</select></label>`:''}<p class="desk-error" role="alert"></p><div class="desk-dialog-actions"><button class="btn" data-cancel>Отмена</button><button class="btn primary" data-confirm>Подтвердить</button></div>`;
+    body.innerHTML=`<p>Выбрано материалов: ${ids.length}. ${kind==='trash'?'Материалы сохранятся в корзине.':kind==='restore'?'Материалы вернутся в черновики.':kind==='purge'?'Лекции и история их версий будут удалены без возможности восстановления.':''}</p>${kind==='subject'?`<label class="form-field"><span>Новый предмет</span><select id="bulk-target">${ctx.subjects.map(x=>`<option value="${x.id}">${esc(x.name)}</option>`).join('')}</select></label>`:''}<p class="desk-error" role="alert"></p><div class="desk-dialog-actions"><button class="btn" data-cancel>Отмена</button><button class="btn primary" data-confirm>${kind==='purge'?'Удалить навсегда':'Подтвердить'}</button></div>`;
     body.querySelector('[data-cancel]').onclick=()=>d.close();
     body.querySelector('[data-confirm]').onclick=async e=>{
       if(working)return;working=true;App.busy(e.target,true);
       try{
         const p_items=ids.map(id=>({id,updated_at:data.find(l=>l.id===id).updated_at}));
         const count=await DB.rpc('admin_material_action',{p_items,p_action:kind,p_target:body.querySelector('select')?.value||null});
-        d.close();await refresh();toast(`Обновлено материалов: ${count}`);
+        d.close();await refresh();toast(kind==='purge'?`Удалено материалов: ${count}`:`Обновлено материалов: ${count}`);
       }catch(err){
         body.querySelector('.desk-error').textContent=message(err);
       }finally{
