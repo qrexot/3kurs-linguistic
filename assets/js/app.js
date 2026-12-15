@@ -19,6 +19,16 @@
  const initResolved=resolvePage();
  let page=initResolved.page,params=initResolved.params;let routePath=location.pathname+location.search;
  let subjects=[],weeks=[],lectures=[],profile=null,deviceId=null,currentIp='',selected=params.get('subject')||'',search='',current=null,mode='lecture',poll=null,tracking=null,accessExpiry=null,activity=Date.now(),hiddenAt=0,locked=false,accessReady=false;
+ let copyDisabled=false;
+ function syncCopyButton(){
+  const button=$('#copy-reading');
+  if(!button)return;
+  const field={extra:'extra_text',assignment:'assignment_text',lecture:'lecture_text'}[mode]||'full_text';
+  button.disabled=locked||copyDisabled||!current?.[field]?.trim();
+  button.title=copyDisabled?'Копирование отключено администратором':'Скопировать текст';
+  button.setAttribute('aria-label',button.title);
+  $('#copy-status').textContent=copyDisabled?'Копирование отключено администратором.':'';
+ }
  const CATALOG_CACHE='lecture_catalog_v3';
  function getCachedCatalog(){try{const r=sessionStorage.getItem(CATALOG_CACHE);if(!r)return null;const d=JSON.parse(r);if(d&&Array.isArray(d.lectures)&&d.lectures.length&&Date.now()-d.ts<600000)return d}catch{}return null}
  function setCachedCatalog(s,w,l){try{sessionStorage.setItem(CATALOG_CACHE,JSON.stringify({subjects:s,weeks:w,lectures:l,ts:Date.now()}))}catch{}}
@@ -483,7 +493,7 @@
    if(selection?.rangeCount&&selection.getRangeAt(0).intersectsNode(reading))e.preventDefault();
   });
   copyButton.onclick=async()=>{
-   if(copyButton.disabled||locked)return;
+   if(copyButton.disabled||locked||copyDisabled)return;
    const text=Markdown.copyText(mode==='extra'?reading.querySelector('.extra-copy'):reading.querySelector('.single-lecture-text')||reading),version=mode;
    copyButton.disabled=true;
    try{
@@ -498,7 +508,7 @@
     const message=version==='extra'?'Дополнительный текст скопирован':version==='assignment'?'Задание скопировано':version==='lecture'?'Текст лекции скопирован':'Полная транскрипция скопирована';
     $('#copy-status').textContent=message;toast(message);
    }catch{const message='Не удалось скопировать. Разрешите браузеру доступ к буферу обмена и попробуйте снова.';$('#copy-status').textContent=message;toast(message)}
-   finally{copyButton.disabled=locked||!(mode==='extra'?current.extra_text:mode==='assignment'?current.assignment_text:mode==='lecture'?current.lecture_text:current.full_text)?.trim()}
+   finally{if($('#copy-reading')===copyButton){const message=$('#copy-status').textContent;syncCopyButton();if(!copyDisabled)$('#copy-status').textContent=message}}
   };
   let font=Number(storage.get('lecture-font',19));if(!Number.isFinite(font))font=19;font=Math.min(24,Math.max(16,font));
   const setFont=()=>{$('#reading-text').style.fontSize=font+'px';storage.set('lecture-font',font)};
@@ -514,7 +524,7 @@
   mode=!singleLecture(l)&&['lecture','full','assignment','extra'].includes(params.get('mode'))?params.get('mode'):'lecture';
   drawText();
  }
- function drawText(){if(!current||locked)return;const text=mode==='extra'?current.extra_text:mode==='assignment'?current.assignment_text:mode==='lecture'?current.lecture_text:current.full_text;$('#copy-reading').disabled=!text?.trim();$('#copy-version-label').textContent=mode==='extra'?'Доп. материал':mode==='assignment'?'Задание':mode==='lecture'?'Текст лекции':'Полная транскрипция';$('#copy-status').textContent='';$('#reading-text').innerHTML=text?.trim()?Markdown.render(text):(mode==='assignment'?'<p class="muted">Задание пока не добавлено.</p>':'<p class="muted">Эта версия пока не добавлена.</p>');if(singleLecture(current)){const host=$('#reading-text');host.innerHTML=(text?.trim()?'<div class="single-lecture-text">'+Markdown.render(text)+'</div>':'')+'<div id="lecture-photo-gallery"></div>';Extras.gallery($('#lecture-photo-gallery'),current.extra_images);if(!text?.trim()&&!Extras.normalize(current.extra_images).length)host.innerHTML='<p class="muted">Материал пока не добавлен.</p>';}if(mode==='extra'){const host=$('#reading-text');host.innerHTML='<div class="extra-copy">'+(text?.trim()?Markdown.render(text):'')+'</div><div id="extra-gallery"></div>';Extras.gallery($('#extra-gallery'),current.extra_images);if(!text?.trim()&&!Extras.normalize(current.extra_images).length)host.innerHTML='<p class="muted">Дополнительные материалы пока не добавлены.</p>';}$('#reading-text').setAttribute('aria-labelledby','tab-'+mode);const words=$('#reading-text').innerText.trim().split(/\s+/).filter(Boolean).length;$('#copy-version-label').textContent=(mode==='extra'?'Доп. материал':mode==='assignment'?'Задание':mode==='lecture'?'Лекция':'Полная транскрипция')+(text?.trim()&&mode!=='assignment'?' · ≈ '+Math.max(1,Math.ceil(words/180))+' мин чтения':'');document.querySelectorAll('[data-mode]').forEach(b=>{const active=b.dataset.mode===mode;b.classList.toggle('active',active);b.setAttribute('aria-selected',String(active));b.tabIndex=active?0:-1});const headings=Array.from($('#reading-text').querySelectorAll('h2,h3'));headings.forEach((h,i)=>h.id='reading-section-'+i);$('#toc-links').innerHTML=headings.map(h=>`<a class="${h.tagName==='H3'?'toc-subheading':''}" href="#${h.id}">${esc(h.textContent)}</a>`).join('')||'<span class="small muted">Нет разделов</span>';UI.readerRendered(current.id,mode);if(deviceId)DB.rpc('log_lecture_view',{p_device_id:deviceId,p_lecture_id:current.id,p_mode:mode,p_ip:currentIp}).catch(()=>{})}
+ function drawText(){if(!current||locked)return;const text=mode==='extra'?current.extra_text:mode==='assignment'?current.assignment_text:mode==='lecture'?current.lecture_text:current.full_text;syncCopyButton();$('#copy-version-label').textContent=mode==='extra'?'Доп. материал':mode==='assignment'?'Задание':mode==='lecture'?'Текст лекции':'Полная транскрипция';$('#reading-text').innerHTML=text?.trim()?Markdown.render(text):(mode==='assignment'?'<p class="muted">Задание пока не добавлено.</p>':'<p class="muted">Эта версия пока не добавлена.</p>');if(singleLecture(current)){const host=$('#reading-text');host.innerHTML=(text?.trim()?'<div class="single-lecture-text">'+Markdown.render(text)+'</div>':'')+'<div id="lecture-photo-gallery"></div>';Extras.gallery($('#lecture-photo-gallery'),current.extra_images);if(!text?.trim()&&!Extras.normalize(current.extra_images).length)host.innerHTML='<p class="muted">Материал пока не добавлен.</p>';}if(mode==='extra'){const host=$('#reading-text');host.innerHTML='<div class="extra-copy">'+(text?.trim()?Markdown.render(text):'')+'</div><div id="extra-gallery"></div>';Extras.gallery($('#extra-gallery'),current.extra_images);if(!text?.trim()&&!Extras.normalize(current.extra_images).length)host.innerHTML='<p class="muted">Дополнительные материалы пока не добавлены.</p>';}$('#reading-text').setAttribute('aria-labelledby','tab-'+mode);const words=$('#reading-text').innerText.trim().split(/\s+/).filter(Boolean).length;$('#copy-version-label').textContent=(mode==='extra'?'Доп. материал':mode==='assignment'?'Задание':mode==='lecture'?'Лекция':'Полная транскрипция')+(text?.trim()&&mode!=='assignment'?' · ≈ '+Math.max(1,Math.ceil(words/180))+' мин чтения':'');document.querySelectorAll('[data-mode]').forEach(b=>{const active=b.dataset.mode===mode;b.classList.toggle('active',active);b.setAttribute('aria-selected',String(active));b.tabIndex=active?0:-1});const headings=Array.from($('#reading-text').querySelectorAll('h2,h3'));headings.forEach((h,i)=>h.id='reading-section-'+i);$('#toc-links').innerHTML=headings.map(h=>`<a class="${h.tagName==='H3'?'toc-subheading':''}" href="#${h.id}">${esc(h.textContent)}</a>`).join('')||'<span class="small muted">Нет разделов</span>';UI.readerRendered(current.id,mode);if(deviceId)DB.rpc('log_lecture_view',{p_device_id:deviceId,p_lecture_id:current.id,p_mode:mode,p_ip:currentIp}).catch(()=>{})}
  let aboutDataCache=null;
  async function loadAbout(){
   if(aboutDataCache)return aboutDataCache;
@@ -681,6 +691,7 @@
   await DB.ensureVisitor();
   await NameGate.ensure();
   const readerAccess=await VisitorAccess.ensure();
+  copyDisabled=readerAccess.copy_disabled===true;
   const relogin=$('.reader-relogin');
   if(!readerAccess.admin){
    relogin.hidden=false;
@@ -727,6 +738,8 @@
    try{
     const access=await VisitorAccess.status();
     if(!access?.allowed){reloadForLogin();return}
+    const nextCopyDisabled=access.copy_disabled===true;
+    if(copyDisabled!==nextCopyDisabled){copyDisabled=nextCopyDisabled;syncCopyButton()}
     scheduleExpiry(access);
    }catch{ /* Retry on the next check. The local deadline stays in place. */ }
    finally{checkingAccess=false}
