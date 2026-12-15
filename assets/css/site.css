@@ -275,20 +275,30 @@ noscript p{max-width:560px;margin:clamp(60px,12vh,140px) auto;padding:0 24px;fon
 .side-nav a.active::after{content:"";width:5px;height:5px;margin-left:auto;border-radius:50%;background:var(--accent)}
 
 .side-bottom{
-  margin-top:auto;padding:16px 10px 0;
+  margin-top:auto;
+  padding-top:14px;
   border-top:1px solid #2e2e2e;
-  display:flex;flex-direction:column;align-items:flex-start;gap:7px;
-  font-size:11px;line-height:1.6;color:var(--muted);
 }
-.side-bottom strong{font-weight:600;color:var(--ink-2)}
 .side-bottom>a{
-  display:inline-flex;align-items:center;gap:5px;margin-top:2px;
-  font-size:11px;color:var(--muted);border-bottom:1px solid transparent;
-  padding-bottom:1px;transition:all .18s var(--ease);
+  display:flex;align-items:center;gap:10px;
+  min-height:44px;padding:5px 11px 5px 6px;
+  border:1px solid var(--line, #333);border-radius:9px;
+  background:var(--surface, #202020);color:var(--ink-2);
+  font:600 12px/1.4 var(--font-ui);
+  transition:background-color .18s var(--ease), border-color .18s var(--ease), color .18s var(--ease);
 }
-.side-bottom>a .icon{width:12px;height:12px;transition:transform .2s var(--ease)}
-.side-bottom>a:hover{color:var(--accent);border-color:var(--accent)}
-.side-bottom>a:hover .icon{transform:translateX(3px)}
+.side-about-icon{
+  display:grid;place-items:center;flex:0 0 28px;height:28px;
+  border-radius:6px;background:#292929;color:var(--accent);
+}
+.side-about-icon .icon{width:15px;height:15px}
+.side-about-arrow{display:grid;place-items:center;margin-left:auto;color:var(--muted)}
+.side-about-arrow .icon{width:14px;height:14px}
+.side-bottom>a:hover,.side-bottom>a[aria-current="page"]{
+  border-color:#664b40;background:#292320;color:var(--ink);
+}
+.side-bottom>a:hover .side-about-arrow,.side-bottom>a[aria-current="page"] .side-about-arrow{color:var(--accent)}
+.side-bottom>a:focus-visible{outline:2px solid var(--accent);outline-offset:3px}
 
 .shell{margin-left:var(--sidebar);min-height:100vh;min-height:100dvh;display:flex;flex-direction:column;min-width:0}
 .topbar{

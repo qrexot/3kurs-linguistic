@@ -30,12 +30,12 @@
  function updateChrome(p){
   const titles={library:'Все лекции',subjects:'Предметы',saved:'Избранное',reader:'Чтение',privacy:'О сайте',chats:'Чаты'};
   const b=document.querySelector('.topbar .crumb b');if(b)b.textContent=titles[p]||'Все лекции';
-  document.querySelectorAll('.side-nav a, .mobile-nav a').forEach(a=>{
+  document.querySelectorAll('.side-nav a, .mobile-nav a, .side-bottom a').forEach(a=>{
    const href=a.getAttribute('href')||'';
    const active=(p==='library'&&(href.includes('index.html')||href==='./'))||
                 (p==='reader'&&(href.includes('index.html')||href==='./'))||
                 (p==='subjects'&&href.includes('subjects.html'))||
-                (p==='saved'&&href.includes('saved.html'))||(p==='chats'&&href.includes('chats.html'));
+                (p==='saved'&&href.includes('saved.html'))||(p==='chats'&&href.includes('chats.html'))||(p==='privacy'&&href.includes('privacy.html'));
    a.classList.toggle('active',!!active);
    if(active)a.setAttribute('aria-current','page');else a.removeAttribute('aria-current');
   });
@@ -43,7 +43,7 @@
  function shell(){
   const nav=[['library','index.html','grid','Все лекции'],['subjects','subjects.html','book','Предметы'],['saved','saved.html','star','Избранное'],['chats','chats.html','chat','Чаты']];
   const links=nav.map(([id,file,ic,label])=>{const on=page===id||(page==='reader'&&id==='library');return `<a href="${file}" class="${on?'active':''}" ${on?'aria-current="page"':''}>${icon(ic)}<span>${label}</span></a>`}).join('');
-  $('#app').innerHTML=`<a class="skip-link" href="#main">К материалам</a><aside class="sidebar"><a class="side-mark" href="index.html" aria-label="Материалы занятий"><div class="mark">${icon('sparkle')}</div><span>Материалы</span></a><div class="nav-label">БИБЛИОТЕКА</div><nav class="side-nav" aria-label="Основная навигация">${links}</nav><div class="side-bottom"><a href="privacy.html">О сайте ${icon("arrow")}</a></div></aside><div class="shell"><header class="topbar"><div class="crumb"><a class="crumb-root" href="index.html">Материалы</a> ${icon('chevron')} <b>${({library:'Все лекции',subjects:'Предметы',saved:'Избранное',reader:'Чтение',privacy:'О сайте',chats:'Чаты'})[page]}</b></div><div class="top-right"><button class="reader-relogin" type="button" hidden>Ввести логин и пароль</button><a class="top-help" href="privacy.html">О сайте</a></div></header><main class="content" id="main" tabindex="-1">${UI.skeleton(page)}</main>${App.footer()}</div><nav class="mobile-nav" aria-label="Основная навигация на телефоне">${links}</nav>`;
+  $('#app').innerHTML=`<a class="skip-link" href="#main">К материалам</a><aside class="sidebar"><a class="side-mark" href="index.html" aria-label="Материалы занятий"><div class="mark">${icon('sparkle')}</div><span>Материалы</span></a><div class="nav-label">БИБЛИОТЕКА</div><nav class="side-nav" aria-label="Основная навигация">${links}</nav><div class="side-bottom"><a href="privacy.html" ${page==='privacy'?'aria-current="page"':''}><span class="side-about-icon" aria-hidden="true">${icon('file')}</span><span>О сайте</span><span class="side-about-arrow" aria-hidden="true">${icon('arrow')}</span></a></div></aside><div class="shell"><header class="topbar"><div class="crumb"><a class="crumb-root" href="index.html">Материалы</a> ${icon('chevron')} <b>${({library:'Все лекции',subjects:'Предметы',saved:'Избранное',reader:'Чтение',privacy:'О сайте',chats:'Чаты'})[page]}</b></div><div class="top-right"><button class="reader-relogin" type="button" hidden>Ввести логин и пароль</button><a class="top-help" href="privacy.html">О сайте</a></div></header><main class="content" id="main" tabindex="-1">${UI.skeleton(page)}</main>${App.footer()}</div><nav class="mobile-nav" aria-label="Основная навигация на телефоне">${links}</nav>`;
  }
  let catalogLoaded=false;
  async function loadCatalog(){
