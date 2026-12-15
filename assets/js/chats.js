@@ -225,7 +225,7 @@ window.Chats = (() => {
       const name = group ? groupFor(peer)?.title || 'Группа' : peer ? '@' + peer : 'Общий чат';
       root.dataset.pane = 'thread';
       $('.chat-thread').innerHTML = `<header class="chat-threadhead"><button class="chat-back" type="button" aria-label="К списку переписок">${icon('back')}</button>
-        ${avatar(peer)}<div><h2>${esc(name)}</h2><small>${group ? 'Групповой чат' : peer ? 'Личная переписка' : '3 курс · Лингвистика'}</small></div>${group?`<button class="group-info" type="button" aria-label="Участники и настройки группы">${icon('users')}<span>Участники</span></button>`:''}</header>
+        ${avatar(peer)}<div><h2>${esc(name)}</h2>${peer ? `<small>${group ? 'Групповой чат' : 'Личная переписка'}</small>` : ''}</div>${group?`<button class="group-info" type="button" aria-label="Участники и настройки группы">${icon('users')}<span>Участники</span></button>`:''}</header>
         <div class="chat-log" tabindex="0" aria-label="История сообщений"><button type="button" class="chat-older chat-link" hidden>Предыдущие сообщения</button><div class="chat-posts"></div></div>
         <form class="chat-compose"><p class="chat-feedback" role="status"></p><div class="chat-inputrow"><textarea rows="1" maxlength="2000" aria-label="Сообщение" placeholder="${group ? 'Сообщение в группу' : peer ? 'Сообщение для @' + esc(peer) : 'Сообщение в общий чат'}"></textarea><button type="submit" aria-label="Отправить сообщение" title="Отправить сообщение">${icon('arrow')}</button></div></form>`;
       if(group)$('.group-info').onclick=()=>{const g=groupFor(peer);if(g)controls.people(g);};
