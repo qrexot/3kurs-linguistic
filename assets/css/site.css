@@ -1330,7 +1330,7 @@ body.awaiting-access{min-height:100svh;background:radial-gradient(ellipse at 50%
 .local-weather-now{display:flex;flex-direction:column;justify-content:center;gap:8px;padding:16px 20px;border-right:1px solid var(--line)}
 .local-weather-place{display:flex;align-items:baseline;flex-wrap:wrap;gap:5px 9px}
 .local-weather-place h2,.local-weather-header h3{margin:0;color:var(--ink);font:600 13px/1.3 var(--font-ui)}
-.local-weather-place>span,.local-weather-date,.local-weather-header>a,.local-weather-status{font:400 11px/1.5 var(--font-ui);color:var(--muted)}
+.local-weather-place>span,.local-weather-date,.local-weather-status{font:400 11px/1.5 var(--font-ui);color:var(--muted)}
 .local-weather-live{display:flex;align-items:center;gap:12px;flex-wrap:wrap}
 .local-weather-clock{font:500 clamp(30px,3.5vw,44px)/.95 var(--font-display);font-variant-numeric:tabular-nums;color:var(--ink)}
 .local-weather-current{display:grid;grid-template-columns:auto 1fr;align-items:center;column-gap:5px;font:500 13px/1.25 var(--font-ui);color:var(--ink-2)}
@@ -1338,14 +1338,13 @@ body.awaiting-access{min-height:100svh;background:radial-gradient(ellipse at 50%
 .local-weather-date{margin:0;text-transform:capitalize}
 .local-weather-outlook{min-width:0;padding:13px 17px 15px}
 .local-weather-header{display:flex;align-items:baseline;justify-content:space-between;gap:8px;margin-bottom:10px}
-.local-weather-header>a{white-space:nowrap;text-decoration:underline;text-underline-offset:3px}
-.local-weather-header>a:hover{color:var(--ink)}
 .local-weather-days{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));list-style:none;margin:0;padding:0;gap:7px}
 .local-weather-days li{padding:8px 9px;min-width:0;border:1px solid var(--line-soft);border-radius:8px;background:#242424}
-.local-weather-days li:first-child{border-color:var(--accent-border);background:var(--accent-soft)}
+.local-weather-days li:first-child{border-color:#58433a;background:#27221f}
 .local-weather-day{display:flex;align-items:center;justify-content:space-between;gap:4px;font:500 11px/1.3 var(--font-ui);color:var(--ink-2)}
 .local-weather-day time::first-letter{text-transform:uppercase}
-.local-weather-symbol{font:400 16px/1.1 var(--font-ui);color:var(--accent)}
+.local-weather-symbol{width:20px;height:20px;flex:none;color:var(--muted)}
+.local-weather-current .local-weather-symbol,.local-weather-days li:first-child .local-weather-symbol{color:var(--accent)}
 .local-weather-range{display:flex;align-items:baseline;flex-wrap:wrap;gap:2px 7px;margin-top:4px;font:500 12px/1.2 var(--font-ui);font-variant-numeric:tabular-nums;color:var(--muted)}
 .local-weather-range b{font-size:16px;color:var(--ink)}
 .local-weather-condition{display:block;margin-top:4px;color:var(--muted);font:400 10px/1.3 var(--font-ui);overflow-wrap:anywhere}

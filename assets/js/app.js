@@ -230,18 +230,35 @@
   daily:'weather_code,temperature_2m_max,temperature_2m_min'
  });
 
+ const weatherCloud = '<path d="M6 16a3.5 3.5 0 0 1-.4-7 5 5 0 0 1 9.3-1.3A4.2 4.2 0 1 1 18 16Z"/>';
+ const weatherIcons = {
+  sun:'<circle cx="12" cy="12" r="4"/><path d="M12 2v2m0 16v2M2 12h2m16 0h2M5 5l1.5 1.5m11 11L19 19m0-14-1.5 1.5m-11 11L5 19"/>',
+  moon:'<path d="M20.5 14A8.6 8.6 0 0 1 10 3.5 8.8 8.8 0 1 0 20.5 14Z"/>',
+  partial:'<path d="M3 8h1m3-5v1m3.6.4-.7.7M4.4 4.4l.7.7M5 11.5a3.5 3.5 0 0 1 6-3.5M7 18a3 3 0 1 1 .1-6 4.2 4.2 0 0 1 7.6-1.2A3.6 3.6 0 1 1 18 18Z"/>',
+  cloud:weatherCloud,
+  fog:'<path d="M6 13a3 3 0 0 1-.3-6 5 5 0 0 1 9.2-1 3.6 3.6 0 1 1 3.4 7M4 17h16M7 21h10"/>',
+  rain:weatherCloud+'<path d="m9 18-1 2m5-2-1 2m5-2-1 2"/>',
+  snow:weatherCloud+'<path d="M8 20h.01m4 1h.01m4-1h.01"/>',
+  storm:weatherCloud+'<path d="m13 15-3 4h3l-2 4"/>',
+  unknown:'<path d="M9 12h6"/>'
+ };
+
  function weatherCondition(code, isDay = true){
-  if(!Number.isInteger(code)) return ['·', 'Нет данных'];
-  if(code === 0) return [isDay ? '☀' : '☾', 'Ясно'];
-  if(code <= 2) return [isDay ? '⛅' : '☁', code === 1 ? 'Малооблачно' : 'Переменная облачность'];
-  if(code === 3) return ['☁', 'Пасмурно'];
-  if(code <= 48) return ['≋', 'Туман'];
-  if(code <= 57) return ['☂', 'Морось'];
-  if(code <= 67) return ['☂', 'Дождь'];
-  if(code <= 77 || (code >= 85 && code <= 86)) return ['❄', 'Снег'];
-  if(code <= 82) return ['☂', 'Ливень'];
-  if(code >= 95) return ['ϟ', 'Гроза'];
-  return ['·', 'Нет данных'];
+  if(!Number.isInteger(code)) return ['unknown', 'Нет данных'];
+  if(code === 0) return [isDay ? 'sun' : 'moon', 'Ясно'];
+  if(code <= 2) return [isDay ? 'partial' : 'cloud', code === 1 ? 'Малооблачно' : 'Переменная облачность'];
+  if(code === 3) return ['cloud', 'Пасмурно'];
+  if(code <= 48) return ['fog', 'Туман'];
+  if(code <= 57) return ['rain', 'Морось'];
+  if(code <= 67) return ['rain', 'Дождь'];
+  if(code <= 77 || (code >= 85 && code <= 86)) return ['snow', 'Снег'];
+  if(code <= 82) return ['rain', 'Ливень'];
+  if(code >= 95) return ['storm', 'Гроза'];
+  return ['unknown', 'Нет данных'];
+ }
+
+ function weatherIcon(name){
+  return `<svg class="local-weather-symbol" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${weatherIcons[name]}</svg>`;
  }
 
  function weatherTemperature(value){
@@ -261,7 +278,7 @@
       <p class="local-weather-date"></p>
     </div>
     <div class="local-weather-outlook">
-      <header class="local-weather-header"><h3>Прогноз на 4 дня</h3><a href="https://open-meteo.com/">Open-Meteo</a></header>
+      <header class="local-weather-header"><h3>Прогноз на 4 дня</h3></header>
       <p class="local-weather-status" role="status">Загружаем прогноз…</p>
       <ul class="local-weather-days" hidden></ul>
     </div>
@@ -281,12 +298,12 @@
    const {daily} = data;
    const now = data.current;
    const [symbol, condition] = weatherCondition(now.weather_code, now.is_day !== 0);
-   current.innerHTML = `<span class="local-weather-symbol" aria-hidden="true">${symbol}</span><b>${weatherTemperature(now.temperature_2m)}</b><span>${condition}</span>`;
+   current.innerHTML = `${weatherIcon(symbol)}<b>${weatherTemperature(now.temperature_2m)}</b><span>${condition}</span>`;
    current.hidden = false;
    days.innerHTML = daily.time.slice(0,4).map((day,index) => {
     const [mark, description] = weatherCondition(daily.weather_code[index]);
     const label = index === 0 ? 'Сегодня' : index === 1 ? 'Завтра' : forecastLabel.format(new Date(day+'T00:00:00Z'));
-    return `<li><div class="local-weather-day"><time datetime="${esc(day)}">${label}</time><span class="local-weather-symbol" aria-hidden="true">${mark}</span></div>
+    return `<li><div class="local-weather-day"><time datetime="${esc(day)}">${label}</time>${weatherIcon(mark)}</div>
       <div class="local-weather-range" aria-label="Максимум и минимум"><b>${weatherTemperature(daily.temperature_2m_max[index])}</b><span>${weatherTemperature(daily.temperature_2m_min[index])}</span></div>
       <span class="local-weather-condition">${description}</span></li>`;
    }).join('');
@@ -478,7 +495,7 @@
   document.title=info.title+' — материалы занятий';
   const description=String(info.body||'').trim();
   const body=description&&!/^(?:\.{3,}|…)$/.test(description)?description:'Здесь собраны материалы занятий по разным предметам: лекции, полные транскрипции, задания и дополнительные материалы. Найти нужное можно по предмету, дате или словам из текста.';
-  $('#main').innerHTML=`<div class="about-layout"><a class="back-link" href="index.html">${icon('back')} К материалам</a><header class="about-heading"><span class="eyebrow">От автора</span><h1>${esc(info.title)}</h1></header><article class="prose about-copy">${Markdown.render(body)}</article><details class="about-analytics"><summary>Сведения о посещениях</summary><p class="analytics-disclosure">Сайт сохраняет сведения о посещениях: открытые страницы и материалы, примерное время с открытой видимой вкладкой и технические данные браузера и устройства. Для определения примерного региона используется IP-адрес; данные о сети могут быть неточны и обрабатываются внешними сервисами. Сведения о просмотренных материалах и сети доступны владельцу сайта. Время является оценкой и может отличаться при потере связи или использовании нескольких вкладок.</p></details></div>`;
+  $('#main').innerHTML=`<div class="about-layout"><a class="back-link" href="index.html">${icon('back')} К материалам</a><header class="about-heading"><span class="eyebrow">От автора</span><h1>${esc(info.title)}</h1></header><article class="prose about-copy">${Markdown.render(body)}</article><details class="about-analytics"><summary>Сведения о посещениях</summary><p class="analytics-disclosure">Сайт сохраняет сведения о посещениях: открытые страницы и материалы, примерное время с открытой видимой вкладкой и технические данные браузера и устройства. Для определения примерного региона используется IP-адрес; данные о сети могут быть неточны и обрабатываются внешними сервисами. Сведения о просмотренных материалах и сети доступны владельцу сайта. Время является оценкой и может отличаться при потере связи или использовании нескольких вкладок.</p></details><details class="about-analytics"><summary>Источники данных</summary><p>Прогноз погоды предоставлен <a href="https://open-meteo.com/">Open-Meteo</a>. Данные распространяются по лицензии <a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a>. Температура округлена до целых градусов. <a href="https://open-meteo.com/en/license">Модели и поставщики данных</a>.</p></details></div>`;
   UI.ready();
  }
 
