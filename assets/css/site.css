@@ -515,11 +515,10 @@ body.modal-open{
   margin:16px 0 20px;color:#ffffff;text-wrap:balance;
 }
 .hero-lead>p{max-width:44ch;font-size:15.5px;line-height:1.7;color:var(--muted)}
-.library-counts{display:flex;align-items:stretch;margin-top:30px;padding-top:18px;border-top:1px solid var(--line);max-width:540px}
+.library-counts{display:flex;align-items:stretch;margin-top:30px;padding-top:18px;border-top:1px solid var(--line);width:fit-content;max-width:100%}
 .library-counts>span{display:flex;flex-direction:column;gap:5px;padding:0 24px;border-left:1px solid var(--line);font-size:9.5px;font-weight:500;letter-spacing:.13em;text-transform:uppercase;color:var(--muted)}
 .library-counts>span:first-child{padding-left:0;border-left:0}
 .library-counts b{font-family:var(--font-display);font-size:32px;font-weight:500;line-height:1;letter-spacing:-.045em;color:#ffffff;font-variant-numeric:tabular-nums;text-transform:none}
-.library-counts .hero-caption{display:flex;align-items:center;justify-content:flex-start;padding-left:24px;border-left:1px solid var(--line);font-family:var(--font-display);font-size:12.5px;font-style:italic;letter-spacing:0;text-transform:none;color:var(--muted);line-height:1.45}
 .collection-heading{max-width:900px;margin-bottom:36px}
 .collection-heading>.eyebrow{color:var(--muted)}
 .collection-heading h1{font-size:clamp(52px,7vw,88px);line-height:.92;letter-spacing:-.05em;margin:16px 0 18px;color:#ffffff}
@@ -1031,10 +1030,6 @@ body.reading-focus .read-percent{padding:0 8px 0 4px;font-size:15px}
 .about-heading h1{font-size:clamp(38px,5vw,60px);letter-spacing:-.04em;margin:14px 0 0;color:#ffffff}
 .about-copy{font-family:var(--font-display);font-size:18px;line-height:1.8;color:var(--ink-2)}
 .about-copy>p:first-child{font-size:21px;line-height:1.65;color:#ffffff}
-.about-analytics{margin-top:28px;padding-top:14px;border-top:1px solid #2e2e2e;color:var(--muted);font:13px/1.6 var(--font-ui)}
-.about-analytics>summary{width:fit-content;cursor:pointer}
-.about-analytics>summary:hover{color:var(--ink)}
-.about-analytics>p{margin:10px 0 0}
 
 .about-signature{margin-top:38px;padding-top:20px;border-top:1px solid var(--line);font-size:11px;letter-spacing:.04em;color:var(--muted)}
 .about-signature strong{color:var(--ink);font-weight:600}

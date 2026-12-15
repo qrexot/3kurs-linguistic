@@ -40,3 +40,7 @@ python -m http.server 4173
 ```
 
 Параметры подключения к Supabase — в `assets/js/config.js`.
+
+## Данные о погоде
+
+Прогноз для Сухума предоставлен [Open-Meteo](https://open-meteo.com/) по лицензии [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). Температура на сайте округляется до целых градусов. [Метеорологические модели и поставщики данных](https://open-meteo.com/en/license).

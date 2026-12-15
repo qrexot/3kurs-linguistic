@@ -6,7 +6,7 @@ body { min-width:280px; }
 #main { will-change:auto; }
 .library-heading { grid-template-columns:minmax(0,1fr) minmax(260px,340px); gap:32px; margin-bottom:30px; align-items:center; }
 .hero-lead h1 { font-size:clamp(36px,4.8vw,66px); line-height:1.08; margin:12px 0; }
-.library-counts { margin-top:18px; padding-top:14px; }
+.library-counts { margin-top:16px; padding-top:12px; }
 .library-counts b { font-size:24px; }
 .library-heading .resume-card.hero-feature { min-height:0; max-width:none; padding:22px; }
 .feature-art { display:none; }
@@ -38,7 +38,6 @@ body { min-width:280px; }
   :root { --sidebar:200px; }
   .content { padding-inline:28px; }
   .library-heading { grid-template-columns:minmax(0,1fr) minmax(220px,.8fr); gap:22px; }
-  .hero-caption { display:none; }
 }
 @media (max-width:900px) {
   .topbar { min-height:56px; padding-inline:20px; }
@@ -56,7 +55,6 @@ body { min-width:280px; }
   .library-counts { margin-top:12px; padding:0; border:0; gap:14px; flex-wrap:wrap; }
   .library-counts>span { display:inline-flex; align-items:baseline; gap:5px; flex-direction:row; padding:0; border:0; font-size:12px; letter-spacing:0; text-transform:none; }
   .library-counts b { display:inline; font:600 14px var(--font-ui); margin:0; }
-  .library-counts .hero-caption { display:none; }
   .library-heading .resume-card.hero-feature { padding:14px 16px; border-radius:12px; min-height:0; }
   .hero-feature .feature-top { gap:8px; }
   .hero-feature .feature-top .eyebrow { font-size:10px; letter-spacing:.06em; }
