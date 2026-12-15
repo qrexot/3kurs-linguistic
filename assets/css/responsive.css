@@ -268,3 +268,56 @@ body { min-width:280px; }
 .archive-heading .library-counts {margin-top:14px}
 .archived-reader-badge {margin-inline-start:8px;color:var(--muted)}
 @media (max-width:340px){.mobile-nav {inset-inline:6px;--dock-pad:3px}}
+
+/* Single-lecture reading layout */
+.read-layout:has(#tab-lecture:only-child) {
+  grid-template-columns:minmax(0,760px) minmax(0,200px);
+  gap:clamp(20px,3vw,40px);
+}
+.read-layout:has(#tab-lecture:only-child)>article {
+  display:grid;grid-template-columns:minmax(0,1fr) auto;
+  grid-template-areas:"head head" "actions tools" "copy copy" "text text" "end end";
+  align-items:center;column-gap:12px;
+}
+.read-layout:has(#tab-lecture:only-child) .reader-head {grid-area:head}
+.read-layout:has(#tab-lecture:only-child) .reading-actions {
+  grid-area:actions;min-width:0;margin:0;padding:10px 0;border-bottom:0;
+}
+.read-layout:has(#tab-lecture:only-child) .reading-action-buttons {justify-content:flex-start;flex:0 1 auto}
+.read-layout:has(#tab-lecture:only-child) .reading-action {flex:0 1 auto;width:auto}
+.read-layout:has(#tab-lecture:only-child) .reader-controls {
+  grid-area:tools;justify-content:flex-end;padding:6px 0;margin:0;
+}
+.read-layout:has(#tab-lecture:only-child) .reader-controls>.tabs {display:none}
+.read-layout:has(#tab-lecture:only-child) .copy-text-bar {
+  grid-area:copy;padding:10px 0 12px;min-height:0;border-top:1px solid var(--line-soft);
+}
+.read-layout:has(#tab-lecture:only-child) #reading-text {grid-area:text;min-width:0;overflow-wrap:anywhere}
+.read-layout:has(#tab-lecture:only-child) .reading-end {grid-area:end}
+.read-layout:has(#tab-lecture:only-child) .reading-anchor-space {grid-column:1/-1}
+.read-layout:has(#tab-lecture:only-child) .toc {min-width:0}
+body.reading-focus .read-layout:has(#tab-lecture:only-child) .reading-actions {padding:8px}
+@media(max-width:1080px){
+  .read-layout:has(#tab-lecture:only-child) {grid-template-columns:minmax(0,760px);gap:0}
+  .read-layout:has(#tab-lecture:only-child)>.toc {display:none}
+}
+@media(max-width:600px){
+  .read-layout:has(#tab-lecture:only-child)>article {
+    grid-template-columns:auto minmax(0,1fr);
+    grid-template-areas:"head head" "actions actions" "tools copy" "text text" "end end";
+    column-gap:8px;
+  }
+  .read-layout:has(#tab-lecture:only-child) .reading-actions {padding:8px 0}
+  .read-layout:has(#tab-lecture:only-child) .reading-action-buttons {flex:1}
+  .read-layout:has(#tab-lecture:only-child) .reading-action {flex:1}
+  .read-layout:has(#tab-lecture:only-child) :is(.reader-controls,.copy-text-bar) {border-top:1px solid var(--line-soft);padding:7px 0}
+  .read-layout:has(#tab-lecture:only-child) .copy-text-bar {justify-content:flex-end;border-bottom:0}
+  .read-layout:has(#tab-lecture:only-child) #copy-version-label {display:none}
+  .read-layout:has(#tab-lecture:only-child) #reading-text {border-top:1px solid var(--line)}
+}
+@media(max-width:340px){
+  .read-layout:has(#tab-lecture:only-child) #copy-reading {padding-inline:7px;gap:4px;font-size:11px}
+}
+@media print {
+  .read-layout:has(#tab-lecture:only-child)>article {display:block}
+}
