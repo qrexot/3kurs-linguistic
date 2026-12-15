@@ -209,10 +209,153 @@
   if(window.ResizeObserver)new ResizeObserver((entries,observer)=>{if(!rail.isConnected){observer.disconnect();return}update()}).observe(rail);
   requestAnimationFrame(update);
  }
+ const sukhumZone = 'Europe/Moscow';
+ const sukhumClock = new Intl.DateTimeFormat('ru-RU', {
+  timeZone:sukhumZone, hour:'2-digit', minute:'2-digit', hourCycle:'h23'
+ });
+ const sukhumDate = new Intl.DateTimeFormat('ru-RU', {
+  timeZone:sukhumZone, weekday:'long', day:'numeric', month:'long'
+ });
+ const sukhumDay = new Intl.DateTimeFormat('sv-SE', {
+  timeZone:sukhumZone, year:'numeric', month:'2-digit', day:'2-digit'
+ });
+ const forecastLabel = new Intl.DateTimeFormat('ru-RU', {
+  timeZone:'UTC', weekday:'short', day:'numeric', month:'short'
+ });
+ const weatherCacheKey = 'sukhum-forecast-v1';
+ const weatherRefresh = 20 * 60 * 1000;
+ const weatherUrl = 'https://api.open-meteo.com/v1/forecast?' + new URLSearchParams({
+  latitude:'43.00', longitude:'41.02', timezone:sukhumZone, forecast_days:'4',
+  current:'temperature_2m,weather_code,is_day',
+  daily:'weather_code,temperature_2m_max,temperature_2m_min'
+ });
+
+ function weatherCondition(code, isDay = true){
+  if(!Number.isInteger(code)) return ['·', 'Нет данных'];
+  if(code === 0) return [isDay ? '☀' : '☾', 'Ясно'];
+  if(code <= 2) return [isDay ? '⛅' : '☁', code === 1 ? 'Малооблачно' : 'Переменная облачность'];
+  if(code === 3) return ['☁', 'Пасмурно'];
+  if(code <= 48) return ['≋', 'Туман'];
+  if(code <= 57) return ['☂', 'Морось'];
+  if(code <= 67) return ['☂', 'Дождь'];
+  if(code <= 77 || (code >= 85 && code <= 86)) return ['❄', 'Снег'];
+  if(code <= 82) return ['☂', 'Ливень'];
+  if(code >= 95) return ['ϟ', 'Гроза'];
+  return ['·', 'Нет данных'];
+ }
+
+ function weatherTemperature(value){
+  if(!Number.isFinite(value)) return '—';
+  const degrees = Math.round(value);
+  return (degrees < 0 ? '−' : degrees > 0 ? '+' : '') + Math.abs(degrees) + '°';
+ }
+
+ function localWeatherMarkup(){
+  return `<section class="local-weather" aria-labelledby="local-weather-title">
+    <div class="local-weather-now">
+      <div class="local-weather-place"><h2 id="local-weather-title">Сухум</h2><span>Местное время</span></div>
+      <div class="local-weather-live">
+        <time class="local-weather-clock"></time>
+        <div class="local-weather-current" hidden></div>
+      </div>
+      <p class="local-weather-date"></p>
+    </div>
+    <div class="local-weather-outlook">
+      <header class="local-weather-header"><h3>Прогноз на 4 дня</h3><a href="https://open-meteo.com/">Open-Meteo</a></header>
+      <p class="local-weather-status" role="status">Загружаем прогноз…</p>
+      <ul class="local-weather-days" hidden></ul>
+    </div>
+  </section>`;
+ }
+
+ function startLocalWeather(widget){
+  if(!widget) return;
+  const clock = widget.querySelector('.local-weather-clock');
+  const localDate = widget.querySelector('.local-weather-date');
+  const status = widget.querySelector('.local-weather-status');
+  const current = widget.querySelector('.local-weather-current');
+  const days = widget.querySelector('.local-weather-days');
+  let lastDay = '', refreshAt = 0, loading = false;
+
+  function showForecast(data){
+   const {daily} = data;
+   const now = data.current;
+   const [symbol, condition] = weatherCondition(now.weather_code, now.is_day !== 0);
+   current.innerHTML = `<span class="local-weather-symbol" aria-hidden="true">${symbol}</span><b>${weatherTemperature(now.temperature_2m)}</b><span>${condition}</span>`;
+   current.hidden = false;
+   days.innerHTML = daily.time.slice(0,4).map((day,index) => {
+    const [mark, description] = weatherCondition(daily.weather_code[index]);
+    const label = index === 0 ? 'Сегодня' : index === 1 ? 'Завтра' : forecastLabel.format(new Date(day+'T00:00:00Z'));
+    return `<li><div class="local-weather-day"><time datetime="${esc(day)}">${label}</time><span class="local-weather-symbol" aria-hidden="true">${mark}</span></div>
+      <div class="local-weather-range" aria-label="Максимум и минимум"><b>${weatherTemperature(daily.temperature_2m_max[index])}</b><span>${weatherTemperature(daily.temperature_2m_min[index])}</span></div>
+      <span class="local-weather-condition">${description}</span></li>`;
+   }).join('');
+   days.hidden = false;
+   status.hidden = true;
+  }
+
+  async function loadForecast(today){
+   loading = true;
+   const cached = storage.get(weatherCacheKey);
+   const canReuse = cached?.data?.daily?.time?.[0] === today;
+   if(canReuse) showForecast(cached.data);
+   try{
+    if(canReuse && Date.now() - cached.savedAt < weatherRefresh){
+     refreshAt = cached.savedAt + weatherRefresh;
+     return;
+    }
+    const response = await fetch(weatherUrl, {signal:AbortSignal.timeout(8000)});
+    if(!response.ok) throw new Error('weather_unavailable');
+    const data = await response.json();
+    const daily = data.daily;
+    if(!data.current || !Array.isArray(daily?.time) || daily.time.length < 4 || daily.time[0] !== today) throw new Error('weather_incomplete');
+    if(lastDay !== today) return;
+    const savedAt = Date.now();
+    storage.set(weatherCacheKey,{data,savedAt});
+    refreshAt = savedAt + weatherRefresh;
+    if(widget.isConnected) showForecast(data);
+   }catch{
+    if(lastDay !== today) return;
+    refreshAt = Date.now() + 5 * 60 * 1000;
+    status.textContent = canReuse ? 'Показан последний полученный прогноз' : 'Прогноз пока недоступен';
+    status.hidden = false;
+   }finally{
+    loading = false;
+   }
+  }
+
+  function tick(){
+   const now = new Date();
+   const time = sukhumClock.format(now);
+   if(clock.textContent !== time){
+    clock.textContent = time;
+    clock.dateTime = time;
+   }
+   const today = sukhumDay.format(now);
+   if(today !== lastDay){
+    lastDay = today;
+    localDate.textContent = sukhumDate.format(now);
+    refreshAt = 0;
+    current.hidden = true;
+    days.hidden = true;
+    status.textContent = 'Загружаем прогноз…';
+    status.hidden = false;
+   }
+   if(!loading && Date.now() >= refreshAt) void loadForecast(today);
+  }
+
+  const timer = setInterval(() => {
+   if(widget.isConnected) tick();
+   else clearInterval(timer);
+  }, 5000);
+  tick();
+ }
+
  function library(){
   const view=UI.beginList(); selected=params.get('subject')||(params.get('view')==='military'?subjects.find(s=>s.name.trim().toLocaleLowerCase('ru')==='военная кафедра')?.id:'')||view.subject||''; search=view.search||''; tasksOnly=view.tasksOnly===true;visibleLimit=Math.max(40,Number(view.visibleLimit)||40);if(selected&&!subjects.some(s=>s.id===selected))selected='';
   const saved=page==='saved';
-  $('#main').innerHTML=`<div class="page-head library-heading ${saved?'saved-heading':''}"><div class="hero-lead"><div class="eyebrow"><span class="section-dot" aria-hidden="true"></span>${saved?'Личная подборка':'Материалы занятий'}</div><h1>${saved?'Избранное':'Материалы занятий'}</h1><p>${saved?'Всё, к чему хочется вернуться. Сохранено в этом браузере.':'Коротко о главном. Подробно — обо всём.'}</p>${!saved?`<div class="library-counts"><span><b>${lectures.length}</b> ${number(lectures.length,['лекция','лекции','лекций']).split(' ').slice(1).join(' ')}</span><span><b>${subjects.length}</b> ${number(subjects.length,['предмет','предмета','предметов']).split(' ').slice(1).join(' ')}</span><span class="hero-caption">По датам и темам</span></div>`:''}</div>${resumeCard()}</div><section class="library-browser" aria-label="Список лекций"><div class="filter-panel"><div class="toolbar"><div class="search-field" role="search"><span class="search-symbol" aria-hidden="true">${icon('search')}</span><input id="search" type="search" placeholder="Поиск по лекциям и текстам" aria-label="Поиск по теме, словам и тексту лекций" autocomplete="off" spellcheck="false" enterkeyhint="search" aria-controls="list" aria-describedby="search-description"><span class="search-shortcut" aria-hidden="true">/</span><button id="clear-search" class="search-dismiss" type="button" aria-label="Очистить поиск" hidden>${icon('close')}</button></div><button class="btn library-filter-toggle" id="library-filter-toggle" type="button" aria-expanded="false" aria-controls="library-filter-options">${icon('settings')}<span>Фильтры</span><span id="filter-total" hidden></span></button></div><div class="library-filter-options" id="library-filter-options"><div class="custom-select-wrap library-sort"><select id="sort" aria-label="Сортировка"><option value="new">Сначала новые</option><option value="old">Сначала ранние</option></select>${icon('chevron')}</div><div class="mobile-subject-field custom-select-wrap"><select id="mobile-subject" aria-label="Предмет"><option value="">Все предметы</option>${subjects.map(s=>`<option value="${esc(s.id)}">${esc(s.name)}</option>`).join('')}</select>${icon('chevron')}</div><div class="chips-shell"><button class="chip-scroll chip-scroll-prev" type="button" aria-label="Предыдущие предметы">${icon('back')}</button><div class="chips" role="region" tabindex="0" aria-label="Фильтр по предмету. Прокрутите, чтобы увидеть остальные предметы"><button class="chip ${!selected?'active':''}" data-subject="" aria-pressed="${!selected}">Все предметы</button>${subjects.map(s=>`<button class="chip ${s.name.trim().toLocaleLowerCase('ru')==='военная кафедра'?'chip-military':''} ${selected===s.id?'active':''}" data-subject="${esc(s.id)}" aria-pressed="${selected===s.id}">${s.name.trim().toLocaleLowerCase('ru')==='военная кафедра'?icon('shield'):''}${esc(s.name)}</button>`).join('')}</div><button class="chip-scroll chip-scroll-next" type="button" aria-label="Следующие предметы">${icon('arrow')}</button></div><div class="library-quick-filters"><button type="button" class="task-filter" id="tasks-only" aria-pressed="${tasksOnly}">${icon('book')}<span>С заданием</span><span class="task-total">${lectures.filter(hasTask).length}</span></button><span class="search-hint" id="search-description">Ищет во всех текстах и подписях к фото</span></div></div></div><div class="results-line"><button class="text-button reset-filters" id="reset-filters" type="button" hidden>Сбросить фильтры</button><span id="list-caption">Хронология</span><div class="results-actions"><span id="result-count" aria-live="polite"></span><button id="collapse-days" class="text-button" type="button">Свернуть дни</button></div></div><div id="list"></div><div class="load-more" id="load-more-wrap" hidden><span id="shown-count"></span><button class="btn" type="button" id="load-more">Показать ещё</button></div></section>`;
+  $('#main').innerHTML=`<div class="page-head library-heading ${saved?'saved-heading':''}"><div class="hero-lead"><div class="eyebrow"><span class="section-dot" aria-hidden="true"></span>${saved?'Личная подборка':'Материалы занятий'}</div><h1>${saved?'Избранное':'Материалы занятий'}</h1><p>${saved?'Всё, к чему хочется вернуться. Сохранено в этом браузере.':'Коротко о главном. Подробно — обо всём.'}</p>${!saved?`<div class="library-counts"><span><b>${lectures.length}</b> ${number(lectures.length,['лекция','лекции','лекций']).split(' ').slice(1).join(' ')}</span><span><b>${subjects.length}</b> ${number(subjects.length,['предмет','предмета','предметов']).split(' ').slice(1).join(' ')}</span><span class="hero-caption">По датам и темам</span></div>`:''}</div>${resumeCard()}${saved?'':localWeatherMarkup()}</div><section class="library-browser" aria-label="Список лекций"><div class="filter-panel"><div class="toolbar"><div class="search-field" role="search"><span class="search-symbol" aria-hidden="true">${icon('search')}</span><input id="search" type="search" placeholder="Поиск по лекциям и текстам" aria-label="Поиск по теме, словам и тексту лекций" autocomplete="off" spellcheck="false" enterkeyhint="search" aria-controls="list" aria-describedby="search-description"><span class="search-shortcut" aria-hidden="true">/</span><button id="clear-search" class="search-dismiss" type="button" aria-label="Очистить поиск" hidden>${icon('close')}</button></div><button class="btn library-filter-toggle" id="library-filter-toggle" type="button" aria-expanded="false" aria-controls="library-filter-options">${icon('settings')}<span>Фильтры</span><span id="filter-total" hidden></span></button></div><div class="library-filter-options" id="library-filter-options"><div class="custom-select-wrap library-sort"><select id="sort" aria-label="Сортировка"><option value="new">Сначала новые</option><option value="old">Сначала ранние</option></select>${icon('chevron')}</div><div class="mobile-subject-field custom-select-wrap"><select id="mobile-subject" aria-label="Предмет"><option value="">Все предметы</option>${subjects.map(s=>`<option value="${esc(s.id)}">${esc(s.name)}</option>`).join('')}</select>${icon('chevron')}</div><div class="chips-shell"><button class="chip-scroll chip-scroll-prev" type="button" aria-label="Предыдущие предметы">${icon('back')}</button><div class="chips" role="region" tabindex="0" aria-label="Фильтр по предмету. Прокрутите, чтобы увидеть остальные предметы"><button class="chip ${!selected?'active':''}" data-subject="" aria-pressed="${!selected}">Все предметы</button>${subjects.map(s=>`<button class="chip ${s.name.trim().toLocaleLowerCase('ru')==='военная кафедра'?'chip-military':''} ${selected===s.id?'active':''}" data-subject="${esc(s.id)}" aria-pressed="${selected===s.id}">${s.name.trim().toLocaleLowerCase('ru')==='военная кафедра'?icon('shield'):''}${esc(s.name)}</button>`).join('')}</div><button class="chip-scroll chip-scroll-next" type="button" aria-label="Следующие предметы">${icon('arrow')}</button></div><div class="library-quick-filters"><button type="button" class="task-filter" id="tasks-only" aria-pressed="${tasksOnly}">${icon('book')}<span>С заданием</span><span class="task-total">${lectures.filter(hasTask).length}</span></button><span class="search-hint" id="search-description">Ищет во всех текстах и подписях к фото</span></div></div></div><div class="results-line"><button class="text-button reset-filters" id="reset-filters" type="button" hidden>Сбросить фильтры</button><span id="list-caption">Хронология</span><div class="results-actions"><span id="result-count" aria-live="polite"></span><button id="collapse-days" class="text-button" type="button">Свернуть дни</button></div></div><div id="list"></div><div class="load-more" id="load-more-wrap" hidden><span id="shown-count"></span><button class="btn" type="button" id="load-more">Показать ещё</button></div></section>`;
+  startLocalWeather($('.local-weather'));
   initSubjectScroll();
   const filterToggle=$('#library-filter-toggle'),filterPanel=$('.filter-panel');
   filterToggle.onclick=()=>{const open=filterToggle.getAttribute('aria-expanded')!=='true';filterToggle.setAttribute('aria-expanded',String(open));filterPanel.classList.toggle('filters-expanded',open)};
