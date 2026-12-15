@@ -29,12 +29,33 @@ window.Chats = (() => {
     dispose = null;
   }
 
-  async function open(main) {
+  const phoneQuery = '(max-width:720px), (max-width:960px) and (max-height:540px) and (pointer:coarse)';
+
+  async function prepare(rememberedPeer) {
+    try {
+      const handle=await DB.rpc('chat_handle');
+      if(!handle)return {signedIn:await DB.rpc('site_account_signed_in')};
+      const peer=matchMedia(phoneQuery).matches?rememberedPeer||null:null;
+      try {
+        const [posts,threads,groups]=await Promise.all([
+          DB.rpc('chat_feed',{p_peer:peer,p_after:null}),
+          DB.rpc('chat_threads'),DB.rpc('chat_groups_list')
+        ]);
+        return {handle,initial:{peer,posts,threads,groups}};
+      } catch {
+        return {handle};
+      }
+    } catch(error) {
+      return {error};
+    }
+  }
+
+  async function open(main, prepared) {
     close();
     document.title = 'Чаты · Материалы занятий';
     const root = document.createElement('section');
     root.className = 'chats';
-    root.innerHTML = '<h1>Чаты</h1><p role="status">Открываем переписки…</p>';
+    if(!prepared)root.innerHTML = '<h1>Чаты</h1><p role="status">Открываем переписки…</p>';
     main.replaceChildren(root);
     const $ = selector => root.querySelector(selector);
     let active = true, timer, me, room, threads = [], lastList = '';
@@ -68,7 +89,7 @@ window.Chats = (() => {
     }
     let avatarRevision=0;
     const drafts = new Map();
-    const phone = matchMedia('(max-width:720px), (max-width:960px) and (max-height:540px) and (pointer:coarse)');
+    const phone = matchMedia(phoneQuery);
     const viewport = window.visualViewport;
     const host = main.closest('#app');
     const chatRoute = location.pathname + location.search;
@@ -139,7 +160,7 @@ window.Chats = (() => {
       };
     }
 
-    function workspace() {
+    function workspace(initial) {
       root.dataset.screen = 'inbox';
       root.innerHTML = `<div class="chat-work"><aside class="chat-side" aria-label="Список чатов">
         <div class="chat-sidehead"><h1>Чаты</h1><form class="chat-search">${icon('search')}
@@ -178,7 +199,10 @@ window.Chats = (() => {
       phone.addEventListener('change', fitViewport);
       window.addEventListener('popstate', restorePane);
       const initialPeer = phone.matches ? history.state?.chatPeer : null;
-      select(initialPeer || null, null, false);
+      const peer=initialPeer||null;
+      const ready=initial?.peer===peer;
+      if(ready){threads=initial.threads;groups=initial.groups;}
+      select(peer,ready?initial.posts:null,false,!ready);
       if (phone.matches && typeof initialPeer !== 'string') root.dataset.pane = 'list';
       timer = setInterval(visible, 4000);
     }
@@ -213,7 +237,7 @@ window.Chats = (() => {
       }
     }
 
-    function select(peer, initial, remember = true) {
+    function select(peer, initial, remember = true, refresh = true) {
       if (phone.matches && remember) {
         const next = {...history.state, chatPeer:peer || ''};
         if (typeof history.state?.chatPeer === 'string') history.replaceState(next, '');
@@ -268,7 +292,11 @@ window.Chats = (() => {
       };
       list();
       if (initial) receive(state,initial,true);
-      sync(state);
+      if(refresh)sync(state);
+      else {
+        applyGroupState(state);
+        fetchAvatars(state).catch(()=>{});
+      }
     }
 
     function draw(state) {
@@ -311,6 +339,14 @@ window.Chats = (() => {
       finally { button.disabled = false; }
     }
 
+    function applyGroupState(state) {
+      const g=groupFor(state.peer);
+      if(g) $('.chat-threadhead h2').textContent=g.title;
+      state.muted=g?.muted_until && new Date(g.muted_until)>new Date();
+      $('.chat-compose button').disabled=!!state.muted || state.pending || !$('textarea').value.trim();
+      $('.chat-feedback').textContent=state.muted?'Запрет писать до '+new Date(g.muted_until).toLocaleString('ru'):'';
+    }
+
     async function sync(state) {
       if (state.syncing || !active || room !== state) return;
       state.syncing = true;
@@ -322,11 +358,7 @@ window.Chats = (() => {
         if (!active || room !== state) return;
         receive(state,rows,!state.loaded);
         threads = nextThreads; groups=nextGroups; list();
-        const g=groupFor(state.peer);
-        if(g) $('.chat-threadhead h2').textContent=g.title;
-        state.muted=g?.muted_until && new Date(g.muted_until)>new Date();
-        $('.chat-compose button').disabled=!!state.muted || state.pending || !$('textarea').value.trim();
-        $('.chat-feedback').textContent=state.muted?'Запрет писать до '+new Date(g.muted_until).toLocaleString('ru'):'';
+        applyGroupState(state);
         await fetchAvatars(state);
       } catch (e) {
         if (!active || state!==room) return;
@@ -337,9 +369,12 @@ window.Chats = (() => {
     }
 
     try {
-      me = await DB.rpc('chat_handle');
-      const signedIn = me || await DB.rpc('site_account_signed_in');
-      if (active) { if (me) workspace(); else accountForm(signedIn?'handle':'login'); }
+      const startup=prepared||await prepare(history.state?.chatPeer);
+      if(!active)return;
+      if(startup.error)throw startup.error;
+      me=startup.handle;
+      if(me)workspace(startup.initial);
+      else accountForm(startup.signedIn?'handle':'login');
     } catch (e) {
       if (!active) return;
       root.innerHTML = `<h1>Чаты</h1><p role="alert">${esc(explain(e))}</p><button class="btn">Попробовать снова</button>`;
@@ -347,5 +382,5 @@ window.Chats = (() => {
     }
   }
   window.addEventListener('pagehide', close);
-  return {open, close};
+  return {open, close, prepare};
 })();

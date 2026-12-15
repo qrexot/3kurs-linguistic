@@ -1172,29 +1172,10 @@ body.site-paused{overflow:hidden}
 
 /* ——— APP-LIKE FLUID MOTION & VIEW TRANSITIONS —————————————————— */
 
-#main {
-  transition: opacity 0.12s cubic-bezier(0.16, 1, 0.3, 1), transform 0.12s cubic-bezier(0.16, 1, 0.3, 1);
-  will-change: opacity, transform;
-}
-#main.is-transitioning {
-  opacity: 0.7;
-  transform: translateY(2px);
-}
 @media(prefers-reduced-motion:no-preference){
-  .content-ready {
-    animation: claude-view-in 0.22s cubic-bezier(0.16, 1, 0.3, 1) both;
-  }
+  #main.content-ready{animation:section-arrival 180ms ease-out}
 }
-@keyframes claude-view-in {
-  from {
-    opacity: 0;
-    transform: translateY(6px);
-  }
-  to {
-    opacity: 1;
-    transform: translateY(0);
-  }
-}
+@keyframes section-arrival{from{opacity:.88}to{opacity:1}}
 
 @keyframes spin{to{transform:rotate(360deg)}}
 @keyframes shimmer{to{background-position:-220% 0}}

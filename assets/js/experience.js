@@ -11,7 +11,13 @@ window.UI=(()=>{
  function beginList(){activeListKey=viewKey();initialList=true;return listState()}
  function announce(text){let live=$('#ui-announcement');if(!live){live=document.createElement('div');live.id='ui-announcement';live.className='sr-only';live.role='status';document.body.append(live)}live.textContent=text}
  function saveList(){if(!$('#search'))return;const old=listState();set(activeListKey,{...old,search:$('#search').value,sort:$('#sort').value,subject:$('.chip.active')?.dataset.subject||'',tasksOnly:$('#tasks-only')?.getAttribute('aria-pressed')==='true',visibleLimit:Number($('#list')?.dataset.visibleLimit)||40,y:scrollY})}
- function restoreList(){const state=listState();requestAnimationFrame(()=>{restoreFrame=requestAnimationFrame(()=>{window.scrollTo({top:state.y||0,behavior:'instant'});initialList=false})})}
+ function restoreList(immediate=false){
+  const state=listState();
+  cancelAnimationFrame(restoreFrame);cancelAnimationFrame(restoreInnerFrame);
+  const restore=()=>{window.scrollTo({top:state.y||0,behavior:'instant'});initialList=false};
+  if(immediate)restore();
+  else restoreFrame=requestAnimationFrame(()=>{restoreInnerFrame=requestAnimationFrame(restore)});
+ }
  function listRendered(){
   const state=listState(),closed=new Set(state.closed||[]),query=$('#search')?.value.trim();
   document.querySelectorAll('.date-group').forEach(group=>{
