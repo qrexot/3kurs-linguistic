@@ -24,33 +24,32 @@
         </div>
         <div>
           <h2 id="owner-title">Вход для владельца</h2>
-          <p class="owner-kicker">Панель управления</p>
         </div>
       </div>
       <button type="button" class="owner-close" aria-label="Закрыть окно входа">
         <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M18 6 6 18M6 6l12 12"/></svg>
       </button>
     </div>
-    <p class="owner-description">Введите данные администратора, чтобы открыть редактор и настройки библиотеки.</p>
     <form id="owner-form">
       <label for="owner-email" class="owner-field">
         <span>Почта</span>
-        <input id="owner-email" name="email" type="email" autocomplete="username" placeholder="admin@example.com" required maxlength="254" autocapitalize="none" spellcheck="false">
+        <input id="owner-email" name="email" type="email" autocomplete="username" required maxlength="254" autocapitalize="none" spellcheck="false">
       </label>
-      <label for="owner-password" class="owner-field">
-        <span>Пароль</span>
+      <div class="owner-field">
+        <label for="owner-password">Пароль</label>
         <div class="owner-password-wrap">
-          <input id="owner-password" name="password" type="password" autocomplete="current-password" placeholder="Введите пароль" required maxlength="256">
+          <input id="owner-password" name="password" type="password" autocomplete="current-password" required maxlength="256">
           <button type="button" class="owner-reveal" aria-label="Показать пароль" aria-pressed="false">Показать</button>
         </div>
-      </label>
+      </div>
       <p class="owner-message" role="status" aria-live="polite"></p>
       <button type="submit" class="owner-submit">
-        <span>Войти в кабинет</span>
-        <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M5 12h14m-5-5 5 5-5 5"/></svg>
+        <span class="owner-submit-label">Войти</span>
+        <span class="owner-submit-spinner" aria-hidden="true"></span>
+        <svg class="icon owner-submit-check" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="m5 12 4 4L19 6"/></svg>
+        <svg class="icon owner-submit-arrow" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M5 12h14m-5-5 5 5-5 5"/></svg>
       </button>
     </form>
-    <p class="owner-note">Доступ только для владельца материалов</p>
   </div>
  `;
 
@@ -100,7 +99,8 @@
   controller=null;
   busy=false;
   submit.disabled=false;
-  submit.querySelector('span').textContent='Войти в кабинет';
+  submit.querySelector('.owner-submit-label').textContent='Войти';
+  delete submit.dataset.state;
   form.removeAttribute('aria-busy');
  }
 
@@ -196,7 +196,8 @@
   const timeout=setTimeout(()=>activeController.abort(),20000);
   let session=null,stored=false;
   submit.disabled=true;
-  submit.querySelector('span').textContent='Проверяем доступ…';
+  submit.dataset.state='pending';
+  submit.querySelector('.owner-submit-label').textContent='Проверяем…';
   form.setAttribute('aria-busy','true');
   message.textContent='';
 
@@ -228,7 +229,8 @@
 
    stored=true;
    resetPassword();
-   submit.querySelector('span').textContent='Вход выполнен…';
+   submit.dataset.state='success';
+   submit.querySelector('.owner-submit-label').textContent='Вход выполнен';
    location.assign(new URL('admin/overview.html',location.href).href);
   }catch(error){
    if(controller===activeController&&modal.open&&!closing){
