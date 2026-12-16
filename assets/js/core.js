@@ -21,6 +21,7 @@ window.App = (() => {
   out:'<path d="M9 4H4v16h5m5-13 5 5-5 5m-6-5h11"/>',
   check:'<path d="m5 12 4 4L19 6"/>',
   close:'<path d="m6 6 12 12M6 18 18 6"/>',
+  archive:'<rect x="3" y="4" width="18" height="5" rx="1"/><path d="M5 9v10a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1V9m-9 4h4"/>',
   file:'<path d="M14 3H5v18h14V8Z M14 3v5h5M8 12h8m-8 4h8"/>',
   lock:'<rect x="5" y="10" width="14" height="11" rx="2.5"/><path d="M8 10V7a4 4 0 0 1 8 0v3"/>',
   menu:'<path d="M4 6h16M4 12h16M4 18h16"/>'
