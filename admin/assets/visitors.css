@@ -892,3 +892,14 @@ body:has(.visitor-dialog[open]) {
 .chat-admin-form label { display:grid; gap:5px; font-size:13px; }
 .chat-admin-form :is(select,input) { width:100%; min-height:44px; background:#222; color:#eee; border:1px solid #48443e; border-radius:8px; padding:8px 12px; }
 .chat-admin-form [hidden] { display:none; }
+
+.visitor-access-tabs{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:4px;padding:4px;margin:20px 0;border:1px solid var(--line,#333);border-radius:12px;background:#1c1c1c}
+.visitor-access-tabs button{border:1px solid transparent;border-radius:8px;min-height:44px;padding:8px 10px}
+.visitor-access-tabs button[aria-selected="true"]{border-color:var(--line-strong,#383838);background:#2a2a2a}
+#accounts-panel[hidden],#people-panel[hidden]{display:none!important}
+.visitor-section-note{margin:0 0 16px}
+.reader-accounts-inline.reader-accounts-dialog{width:100%;max-height:none;overflow:visible}
+.reader-accounts-inline>.desk-dialog-body{padding:0}
+.reader-accounts-inline #reader-account-create{padding:16px;margin-bottom:20px;border:1px solid var(--line,#333);border-radius:12px}
+.reader-accounts-inline #reader-account-create>button{justify-self:start}
+.reader-accounts-inline #reader-create-message:empty,.reader-accounts-inline #reader-accounts-error:empty{display:none}
