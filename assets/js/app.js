@@ -829,7 +829,7 @@
  swipeSurface.addEventListener('touchstart',event=>{
   sectionSwipe=null;
   if(locked||!accessReady||event.touches.length!==1||!$('.mobile-nav')?.getClientRects().length)return;
-  if(event.target.closest('input,textarea,select,dialog,[contenteditable],.chips,.table-scroll,.tabs'))return;
+  if(event.target.closest('input,textarea,select,dialog,[contenteditable],.chips,.table-scroll,.tabs,.chat-post'))return;
   if(window.getSelection()?.type==='Range')return;
   const touch=event.touches[0];
   if(touch.clientX<24||touch.clientX>innerWidth-24)return;

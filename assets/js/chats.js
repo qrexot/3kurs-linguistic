@@ -18,9 +18,12 @@ window.Chats = (() => {
     invalid_handle: 'Начните с латинской буквы. Можно использовать цифры и нижнее подчёркивание.',
     unknown_peer: 'Профиль с таким юзернеймом не найден.',
     self_chat: 'Введите юзернейм собеседника.',
+    invalid_reply: 'Исходное сообщение больше недоступно. Уберите цитату и отправьте заново.',
     invalid_message: 'Введите от 1 до 2000 символов.',
     slow_down: 'Отправлено много сообщений подряд. Подождите полминуты.'
   };
+  const replyIcon = '<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9 10-5 5 5 5M4 15h11a5 5 0 0 0 0-10h-2"/></svg>';
+  const quote = (sender, body, me) => `<strong>${sender===me?'Вы':'@'+esc(sender)}</strong><span>${esc(body)}</span>`;
   const explain = error => errors[error.message] || App.errorText(error);
   const clock = new Intl.DateTimeFormat('ru', {hour:'2-digit', minute:'2-digit'});
   const calendar = new Intl.DateTimeFormat('ru', {day:'numeric', month:'long', year:'numeric'});
@@ -49,7 +52,7 @@ window.Chats = (() => {
       const peer=matchMedia(phoneQuery).matches?rememberedPeer||null:null;
       try {
         const [posts,threads,groups]=await Promise.all([
-          DB.rpc('chat_feed',{p_peer:peer,p_after:null}),
+          DB.rpc('chat_feed_with_replies',{p_peer:peer,p_after:null}),
           DB.rpc('chat_threads'),DB.rpc('chat_groups_list')
         ]);
         return {handle,initial:{peer,posts,threads,groups}};
@@ -199,7 +202,7 @@ window.Chats = (() => {
         searchButton.disabled = true;
         $('.chat-search-error').textContent = '';
         try {
-          const rows = await DB.rpc('chat_feed', {p_peer:peer});
+          const rows = await DB.rpc('chat_feed_with_replies', {p_peer:peer});
           if (active) { input.value = ''; input.blur(); select(peer, rows); }
         } catch (e) { if (active) $('.chat-search-error').textContent = explain(e); }
         finally { searchButton.disabled = false; }
@@ -267,20 +270,39 @@ window.Chats = (() => {
       $('.chat-thread').innerHTML = `<header class="chat-threadhead"><button class="chat-back" type="button" aria-label="К списку переписок">${icon('back')}</button>
         ${avatar(peer)}<div><h2>${esc(name)}</h2>${peer ? `<small>${group ? 'Групповой чат' : 'Личная переписка'}</small>` : ''}</div>${group?`<button class="group-info" type="button" aria-label="Участники и настройки группы">${icon('users')}<span>Участники</span></button>`:''}</header>
         <div class="chat-log" tabindex="0" aria-label="История сообщений"><button type="button" class="chat-older chat-link" hidden>Предыдущие сообщения</button><div class="chat-posts"></div></div>
-        <form class="chat-compose"><p class="chat-feedback" role="status"></p><div class="chat-restriction" role="status" hidden></div><div class="chat-inputrow" hidden><textarea disabled rows="1" maxlength="2000" aria-label="Сообщение" placeholder="${group ? 'Сообщение в группу' : peer ? 'Сообщение для @' + esc(peer) : 'Сообщение в глобальный чат'}"></textarea><button type="submit" aria-label="Отправить сообщение" title="Отправить сообщение">${icon('arrow')}</button></div></form>`;
+        <form class="chat-compose"><p class="chat-feedback" role="status"></p><div class="chat-restriction" role="status" hidden></div><div class="chat-reply-draft" hidden><div class="chat-quote"></div><button type="button" aria-label="Убрать цитату" title="Убрать цитату">${icon('close')}</button></div><div class="chat-inputrow" hidden><textarea disabled rows="1" maxlength="2000" aria-label="Сообщение" placeholder="${group ? 'Сообщение в группу' : peer ? 'Сообщение для @' + esc(peer) : 'Сообщение в глобальный чат'}"></textarea><button type="submit" aria-label="Отправить сообщение" title="Отправить сообщение">${icon('arrow')}</button></div></form>`;
       if(group)$('.group-info').onclick=()=>{const g=groupFor(peer);if(g)controls.people(g);};
       const form = $('.chat-compose'), field = $('textarea');
       form.addEventListener('pointerdown', e => {
         if (e.target.closest('button') && document.activeElement === field) e.preventDefault();
       });
       field.value = drafts.get(peer)?.text || '';
-      const button = form.querySelector('button');
+      const button = form.querySelector('[type=submit]');
+      const preview = $('.chat-reply-draft');
+      const renderReply = () => {
+        const reply = drafts.get(peer)?.reply;
+        preview.hidden = !reply || state.checking || !!state.restriction;
+        preview.querySelector('.chat-quote').innerHTML = reply ? quote(reply.sender,reply.body,me) : '';
+      };
+      state.renderReply = renderReply;
+      function saveDraft(reply) {
+        if (field.value || reply) drafts.set(peer,{text:field.value,reply,nonce:crypto.randomUUID()});
+        else drafts.delete(peer);
+      }
+      preview.querySelector('button').onclick = () => { saveDraft(null); renderReply(); field.focus(); };
+      const chooseReply = post => {
+        if (!post || state.checking || state.restriction) return;
+        saveDraft({id:post.id,sender:post.sender,body:post.body.slice(0,180)});
+        renderReply();
+        field.focus({preventScroll:true});
+      };
+      renderReply();
       const update = () => {
         button.disabled = !field.value.trim() || state.pending || state.checking || !!state.restriction;
         field.style.height = 'auto';
         if (field.value) field.style.height = Math.min(field.scrollHeight, 120) + 'px';
       };
-      field.oninput = () => { drafts.set(peer, {text:field.value,nonce:crypto.randomUUID()}); update(); };
+      field.oninput = () => { saveDraft(drafts.get(peer)?.reply); update(); };
       update();
       field.onkeydown = e => {
         if (e.key === 'Enter' && !e.shiftKey && !e.isComposing && !matchMedia('(pointer:coarse)').matches) { e.preventDefault(); if (!button.disabled) form.requestSubmit(); }
@@ -291,10 +313,10 @@ window.Chats = (() => {
         if (!draft?.text.trim() || state.pending || state.checking || state.restriction) return;
         state.pending = true; update();
         try {
-          await DB.rpc('chat_send', {p_peer:peer,p_body:draft.text,p_nonce:draft.nonce});
+          await DB.rpc('chat_send_with_reply', {p_peer:peer,p_body:draft.text,p_nonce:draft.nonce,p_reply_to:draft.reply?.id ?? null});
           if (drafts.get(peer) === draft) {
             drafts.delete(peer);
-            if (active && room.peer === peer) { $('textarea').value = ''; if (room !== state) $('.chat-compose button').disabled = true; }
+            if (active && room.peer === peer) { $('textarea').value = ''; room.renderReply(); if (room !== state) $('.chat-compose [type=submit]').disabled = true; }
           }
           if (active && room === state) { state.scrollEnd = true; await sync(state); }
         } catch (err) {
@@ -309,13 +331,73 @@ window.Chats = (() => {
       };
       $('.chat-back').onclick = backToList;
       $('.chat-older').onclick = () => older(state);
+      wireReplies(state,chooseReply);
       $('.chat-posts').onclick = e => {
         const author = e.target.closest('[data-author]');
-        if (author) select(author.dataset.author);
+        if (author) { select(author.dataset.author); return; }
+        const reply = e.target.closest('[data-reply-action]');
+        if (reply) { chooseReply(state.posts.find(p=>String(p.id)===reply.closest('[data-post-id]').dataset.postId)); return; }
+        const jump = e.target.closest('[data-quote-id]');
+        if (!jump) return;
+        const original = $('.chat-post[data-post-id="'+jump.dataset.quoteId+'"]');
+        if (!original) { $('.chat-feedback').textContent = 'Цитата из более ранней истории. Откройте предыдущие сообщения, чтобы перейти к оригиналу.'; return; }
+        original.scrollIntoView({block:'nearest',behavior:matchMedia('(prefers-reduced-motion: reduce)').matches?'instant':'smooth'});
+        original.animate([{boxShadow:'inset 0 0 0 2px #f0b297'},{boxShadow:'none'}],{duration:1000});
       };
       list();
       if (initial) receive(state,initial,true);
       sync(state);
+    }
+
+    function wireReplies(state, chooseReply) {
+      const log = $('.chat-log'), posts = $('.chat-posts');
+      const menu = document.createElement('div');
+      menu.className = 'chat-reply-menu';
+      menu.setAttribute('popover','auto');
+      menu.innerHTML = `<button type="button">${replyIcon} Ответить</button>`;
+      log.after(menu);
+      let swipe, suppressClickUntil = 0;
+      posts.addEventListener('click',event=>{
+        if (event.detail && performance.now()<suppressClickUntil) { event.preventDefault(); event.stopImmediatePropagation(); }
+      },true);
+      const postFor = bubble => state.posts.find(p=>String(p.id)===bubble.dataset.postId);
+      posts.oncontextmenu = event => {
+        const bubble = event.target.closest('[data-post-id]');
+        if (!bubble || state.restriction || state.checking) return;
+        event.preventDefault();
+        const bounds = bubble.getBoundingClientRect();
+        const x = event.clientX || bounds.left, y = event.clientY || bounds.bottom;
+        menu.style.left = Math.max(8,Math.min(x,innerWidth-150))+'px';
+        menu.style.top = Math.max(8,Math.min(y,innerHeight-58))+'px';
+        menu.querySelector('button').onclick = () => { menu.hidePopover(); chooseReply(postFor(bubble)); };
+        menu.showPopover();
+        menu.querySelector('button').focus();
+      };
+      posts.onpointerdown = event => {
+        const bubble = event.target.closest('[data-post-id]');
+        if (event.pointerType!=='touch' || !event.isPrimary || !bubble || state.checking || state.restriction) return;
+        swipe = {id:event.pointerId,x:event.clientX,y:event.clientY,bubble,dx:0};
+       };
+      const finish = (event, commit) => {
+        if (event.pointerId!==swipe?.id) return;
+        const {bubble,dx} = swipe;
+        swipe = undefined;
+        bubble.style.removeProperty('--reply-swipe');
+        bubble.classList.remove('reply-swiping','reply-armed');
+        if (commit && dx>=56) { suppressClickUntil=performance.now()+300; chooseReply(postFor(bubble)); }
+      };
+      posts.onpointermove = event => {
+        if (event.pointerId!==swipe?.id) return;
+        const dx = event.clientX-swipe.x, dy = event.clientY-swipe.y;
+        if (!swipe.dx && (Math.abs(dy)>12 && Math.abs(dy)>Math.abs(dx) || dx < -12)) { finish(event,false); return; }
+        if (!swipe.dx && (dx<10 || dx<Math.abs(dy)*1.3)) return;
+        swipe.dx = Math.max(0,dx);
+        swipe.bubble.style.setProperty('--reply-swipe',Math.min(swipe.dx,72)+'px');
+        swipe.bubble.classList.add('reply-swiping');
+        swipe.bubble.classList.toggle('reply-armed',swipe.dx>=56);
+      };
+      posts.onpointerup = event => finish(event,true);
+      posts.onpointercancel = event => finish(event,false);
     }
 
     function draw(state) {
@@ -326,7 +408,7 @@ window.Chats = (() => {
         day = date;
         const mine = p.sender === me;
         const author = (!state.peer || isGroup(state.peer)) && !mine ? `<button type="button" data-author="${esc(p.sender)}">@${esc(p.sender)}</button>` : '';
-        return `${divider}<article class="chat-post ${mine ? 'mine' : ''}"><div class="post-sender">${avatar(p.sender)}${author || `<small>${mine?'Вы':'@'+esc(p.sender)}</small>`}</div><p>${esc(p.body)}</p><time datetime="${esc(p.sent_at)}">${clock.format(time)}</time></article>`;
+        return `${divider}<article class="chat-post ${mine ? 'mine' : ''}" data-post-id="${esc(p.id)}"><span class="chat-swipe-reply" aria-hidden="true">${replyIcon}</span><div class="post-sender">${avatar(p.sender)}${author || `<small>${mine?'Вы':'@'+esc(p.sender)}</small>`}</div>${p.reply_id ? `<button type="button" class="chat-quote" data-quote-id="${esc(p.reply_id)}">${quote(p.reply_sender,p.reply_body,me)}</button>` : ''}<p>${esc(p.body)}</p><div class="chat-post-foot"><button type="button" data-reply-action aria-label="Ответить на сообщение" title="Ответить">${replyIcon}</button><time datetime="${esc(p.sent_at)}">${clock.format(time)}</time></div></article>`;
       }).join('');
       $('.chat-posts').innerHTML = html || `<div class="chat-empty"><div class="chat-art" aria-hidden="true"><span class="chat-art-back"></span><span class="chat-art-front"><i></i><i></i><i></i></span></div><h3>${state.peer ? 'Начните переписку' : 'Начните обсуждение'}</h3><p>${isGroup(state.peer) ? 'Отправьте первое сообщение участникам группы.' : state.peer ? 'Отправьте первое сообщение @' + esc(state.peer) + '.' : 'Задайте вопрос или поделитесь новостью с курсом.'}</p></div>`;
       $('.chat-older').hidden = !state.older;
@@ -348,7 +430,7 @@ window.Chats = (() => {
       const log = $('.chat-log'), button = $('.chat-older'), revision = state.revision;
       button.disabled = true;
       try {
-        const rows = await DB.rpc('chat_feed',{p_peer:state.peer,p_before:state.posts[0].id});
+        const rows = await DB.rpc('chat_feed_with_replies',{p_peer:state.peer,p_before:state.posts[0].id});
         if (!active || state !== room || !state.loaded || revision !== state.revision) return;
         const height = log.scrollHeight, top = log.scrollTop;
         state.posts.unshift(...rows.reverse());
@@ -369,6 +451,7 @@ window.Chats = (() => {
       state.checking = false;
       state.restriction = activeRestriction;
       entry.hidden = field.disabled = Boolean(activeRestriction);
+      state.renderReply();
       entry.querySelector('button').disabled = Boolean(activeRestriction) || state.pending || !field.value.trim();
       if ($('.group-info')) $('.group-info').hidden = status.mode === 'ban';
       card.hidden = !activeRestriction;
@@ -389,7 +472,7 @@ window.Chats = (() => {
       state.syncing = true;
       try {
         const [feed, nextThreads, nextGroups, access] = await Promise.allSettled([
-          DB.rpc('chat_feed',{p_peer:state.peer,p_after:state.loaded ? state.posts.at(-1)?.id || 0 : null}),
+          DB.rpc('chat_feed_with_replies',{p_peer:state.peer,p_after:state.loaded ? state.posts.at(-1)?.id || 0 : null}),
           DB.rpc('chat_threads'), DB.rpc('chat_groups_list'),
           DB.rpc('chat_display_status',{p_peer:state.peer})
         ]);
@@ -403,7 +486,7 @@ window.Chats = (() => {
         if (status.mode === 'ban') return;
         if (feed.status === 'rejected') throw feed.reason;
         const replaced = state.loaded && status.revision !== (state.revision || '0');
-        const rows = replaced ? await DB.rpc('chat_feed',{p_peer:state.peer,p_after:null}) : feed.value;
+        const rows = replaced ? await DB.rpc('chat_feed_with_replies',{p_peer:state.peer,p_after:null}) : feed.value;
         if (!active || room !== state) return;
         state.revision = status.revision;
         receive(state,rows,replaced || !state.loaded);
