@@ -1360,3 +1360,8 @@ body.awaiting-access{min-height:100svh;background:radial-gradient(ellipse at 50%
 }
 
 .library-heading:has(.local-weather){row-gap:18px}
+
+.owner-login form[hidden]{display:none!important}
+.owner-recovery-form{display:grid;gap:14px}
+.owner-recover-link,.owner-recovery-back{justify-self:center;padding:8px 10px;border:0;border-radius:6px;background:none;color:#e5ad95;font-size:13px;cursor:pointer}
+.owner-recover-link:hover,.owner-recovery-back:hover{background:#3a2c27;color:#ffe0d2}

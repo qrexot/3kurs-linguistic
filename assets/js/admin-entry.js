@@ -1,6 +1,10 @@
 'use strict';
 (()=>{
  if(window.localRoutePending)return;
+ const callback=new URLSearchParams(location.hash.slice(1));
+ let recoveryToken=callback.get('type')==='recovery'?callback.get('access_token'):null;
+ const recoveryError=callback.get('error_code')==='otp_expired';
+ if(recoveryToken||recoveryError) history.replaceState(history.state,'',location.pathname+location.search);
  const sessionKey='lecture-admin-session';
 
  const button=document.createElement('button');
@@ -49,12 +53,27 @@
         <svg class="icon owner-submit-check" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="m5 12 4 4L19 6"/></svg>
         <svg class="icon owner-submit-arrow" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M5 12h14m-5-5 5 5-5 5"/></svg>
       </button>
+      <button class="owner-recover-link" type="button">Восстановить пароль</button>
+    </form>
+    <form class="owner-recovery-form" hidden>
+      <label class="owner-field"><span>Почта владельца</span><input name="email" type="email" autocomplete="email" required maxlength="254"></label>
+      <button class="owner-submit" type="submit">Отправить ссылку</button>
+      <p class="owner-message" role="status"></p>
+      <button class="owner-recovery-back" type="button">Вернуться ко входу</button>
+    </form>
+    <form class="owner-recovery-form owner-new-password" hidden>
+      <label class="owner-field"><span>Новый пароль</span><input name="newPassword" type="password" autocomplete="new-password" required minlength="8" maxlength="72"></label>
+      <label class="owner-field"><span>Повтори пароль</span><input name="repeatPassword" type="password" autocomplete="new-password" required minlength="8" maxlength="72"></label>
+      <button class="owner-submit" type="submit">Сохранить пароль</button>
+      <p class="owner-message" role="status"></p>
     </form>
   </div>
  `;
 
  document.body.append(modal);
  let controller=null,busy=false,closing=false,closeTimer;
+ const recoverForm=modal.querySelector('.owner-recovery-form'),newForm=modal.querySelector('.owner-new-password'),title=modal.querySelector('#owner-title');
+ let recoveryRequest;
  const form=modal.querySelector('form'),password=form.elements.password,message=modal.querySelector('.owner-message'),submit=modal.querySelector('[type=submit]'),reveal=modal.querySelector('.owner-reveal');
 
  function mount(){
@@ -104,6 +123,20 @@
   form.removeAttribute('aria-busy');
  }
 
+ function mode(next){
+  form.hidden=next!=='login';
+  recoverForm.hidden=next!=='recover';
+  newForm.hidden=next!=='new';
+  title.textContent=next==='new'?'Новый пароль':next==='recover'?'Восстановление пароля':'Вход для владельца';
+ }
+ function cancelRecovery(){
+  recoveryRequest?.abort();
+  recoveryRequest=null;
+  for(const panel of [recoverForm,newForm]){
+   panel.reset();panel.querySelector('[type=submit]').disabled=false;
+   panel.querySelector('[role=status]').textContent='';
+  }
+ }
  function lockScroll(){
   document.documentElement.classList.add('modal-open');
   document.body.classList.add('modal-open');
@@ -116,6 +149,8 @@
  function close(){
   if(!modal.open||closing)return;
   closing=true;
+  if(recoveryToken){void revoke(recoveryToken);recoveryToken=null;}
+  cancelRecovery();
   stop();
   resetPassword();
   unlockScroll();
@@ -134,14 +169,15 @@
   modal.classList.remove('is-closing');
   message.textContent='';
   resetPassword();
+  mode(recoveryToken?'new':'login');
   lockScroll();
   modal.showModal();
-  form.elements.email.focus({preventScroll:true});
+  (recoveryToken?newForm.elements.newPassword:form.elements.email).focus({preventScroll:true});
  };
 
  modal.querySelector('.owner-close').onclick=close;
  modal.addEventListener('cancel',e=>{e.preventDefault();close()});
- modal.addEventListener('close',()=>{unlockScroll();stop();resetPassword()});
+ modal.addEventListener('close',()=>{unlockScroll();stop();resetPassword();cancelRecovery()});
  modal.addEventListener('click',e=>{
   if(e.target===modal){
    const r=modal.querySelector('.owner-modal-card').getBoundingClientRect();
@@ -158,6 +194,54 @@
   password.focus();
  };
 
+ form.querySelector('.owner-recover-link').onclick=()=>{
+  mode('recover');recoverForm.elements.email.value=form.elements.email.value;
+  recoverForm.elements.email.focus();
+ };
+ recoverForm.querySelector('.owner-recovery-back').onclick=()=>{cancelRecovery();mode('login');form.elements.email.focus()};
+ async function runRecovery(panel,action){
+  if(recoveryRequest)return;
+  const controller=new AbortController();
+  recoveryRequest=controller;
+  const submit=panel.querySelector('[type=submit]'),status=panel.querySelector('[role=status]');
+  submit.disabled=true;status.textContent='';
+  const timer=setTimeout(()=>controller.abort(),20000);
+  try{await action(controller.signal,status)}
+  catch(error){if(recoveryRequest===controller)status.textContent=controller.signal.aborted?'Запрос занял слишком много времени. Попробуйте снова.':error instanceof TypeError?'Не удалось подключиться. Попробуйте снова.':error.message;}
+  finally{clearTimeout(timer);if(recoveryRequest===controller){recoveryRequest=null;submit.disabled=false;}}
+ }
+ recoverForm.onsubmit=event=>{
+  event.preventDefault();
+  runRecovery(recoverForm,async(signal,status)=>{
+   const redirect=encodeURIComponent('https://agunotes.ru/');
+   await request('/auth/v1/recover?redirect_to='+redirect,{method:'POST',body:JSON.stringify({email:recoverForm.elements.email.value.trim()})},signal);
+   status.textContent='Если для этой почты доступно восстановление, придёт письмо со ссылкой. Проверь и папку «Спам».';
+  });
+ };
+ newForm.onsubmit=event=>{
+  event.preventDefault();
+  runRecovery(newForm,async(signal)=>{
+   const value=newForm.elements.newPassword.value;
+   if(value!==newForm.elements.repeatPassword.value)throw new Error('Пароли не совпадают.');
+   if(new TextEncoder().encode(value).length>72)throw new Error('Пароль слишком длинный.');
+   const token=recoveryToken;
+   if(!token)throw new Error('Открой новую ссылку для восстановления пароля.');
+   const headers={Authorization:'Bearer '+token};
+   const user=await request('/auth/v1/user',{headers},signal);
+   const profiles=await request('/rest/v1/profiles?select=id,is_admin,blocked&id=eq.'+encodeURIComponent(user.id),{headers},signal);
+   if(!profiles?.some(p=>p.id===user.id&&p.is_admin===true&&p.blocked===false))throw new Error('У этого аккаунта нет доступа к панели управления.');
+   await request('/auth/v1/user',{method:'PUT',headers,body:JSON.stringify({password:value})},signal);
+   recoveryToken=null;void revoke(token);
+   newForm.reset();mode('login');form.elements.email.value=user.email||'';
+   message.textContent='Пароль обновлён. Войди с новым паролем.';
+   password.focus();
+  });
+ };
+ if(recoveryToken||recoveryError){
+  button.onclick();
+  if(recoveryError){mode('recover');recoverForm.querySelector('[role=status]').textContent='Ссылка истекла или уже использована. Запроси новую.';recoverForm.elements.email.focus();}
+ }
+
  async function request(path,options,signal){
   const response=await fetch(CONFIG.url+path,{
    ...options,
@@ -169,6 +253,8 @@
    const error=new Error(
     response.status===429?'Слишком много попыток. Подождите немного и попробуйте снова.':
     response.status>=500?'Сервис входа временно недоступен. Попробуйте позже.':
+    path.startsWith('/auth/v1/recover')?'Не удалось отправить ссылку. Попробуйте позже.':
+    path==='/auth/v1/user'?(response.status===401||response.status===403?'Ссылка недействительна. Закрой окно и запроси новую.':'Попробуй другой пароль.'): 
     'Не удалось войти. Проверьте почту и пароль.'
    );
    throw error;
