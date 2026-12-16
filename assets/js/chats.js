@@ -22,7 +22,7 @@ window.Chats = (() => {
     invalid_message: 'Введите от 1 до 2000 символов.',
     slow_down: 'Отправлено много сообщений подряд. Подождите полминуты.'
   };
-  const replyIcon = '<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9 10-5 5 5 5M4 15h11a5 5 0 0 0 0-10h-2"/></svg>';
+  const replyIcon = '<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9 6-5 5 5 5m-5-5h9a6 6 0 0 1 6 6v1"/></svg>';
   const quote = (sender, body, me) => `<strong>${sender===me?'Вы':'@'+esc(sender)}</strong><span>${esc(body)}</span>`;
   const explain = error => errors[error.message] || App.errorText(error);
   const clock = new Intl.DateTimeFormat('ru', {hour:'2-digit', minute:'2-digit'});
