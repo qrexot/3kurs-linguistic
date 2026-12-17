@@ -59,7 +59,7 @@ window.DB = (()=>{
  function select(table,query=''){return request('/rest/v1/'+table+'?'+query)}
  function rpc(name,args={}){return request('/rest/v1/rpc/'+name,{method:'POST',body:JSON.stringify(args)})}
  function insert(table,data){return request('/rest/v1/'+table,{method:'POST',headers:{Prefer:'return=representation'},body:JSON.stringify(data)})}
- function update(table,id,data){return request('/rest/v1/'+table+'?id=eq.'+encodeURIComponent(id),{method:'PATCH',headers:{Prefer:'return=representation'},body:JSON.stringify(data)})}
+ function update(table,id,data,expected){return request('/rest/v1/'+table+'?id=eq.'+encodeURIComponent(id)+(expected?'&updated_at=eq.'+encodeURIComponent(expected):''),{method:'PATCH',headers:{Prefer:'return=representation'},body:JSON.stringify(data)})}
  function remove(table,id){return request('/rest/v1/'+table+'?id=eq.'+encodeURIComponent(id),{method:'DELETE',headers:{Prefer:'return=representation'}})}
  async function profile(){if(!session?.user?.id)throw new Error('session_expired');const rows=await select('profiles','select=*&id=eq.'+session.user.id);if(!rows[0])throw new Error('Профиль не найден. Проверьте настройку базы.');return rows[0]}
  window.addEventListener('storage',e=>{if(e.key===key){session=App.storage.get(key);if(!session)window.dispatchEvent(new Event('session-lost'))}});

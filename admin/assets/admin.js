@@ -15,7 +15,7 @@
  async function base(){
   [subjects,weeks]=await Promise.all([DB.select('subjects','select=*&order=sort_order.asc,name.asc'),DB.select('weeks','select=*&order=sort_order.desc,starts_on.desc')]);
   lectures=[];let offset=0;
-  while(true){const rows=await DB.select('lectures','select=id,title,summary,subject_id,week_id,lecture_date,starts_at,pair_number,lecture_text,full_text,assignment_text,extra_text,extra_images,published,created_at,updated_at,deleted_at&order=lecture_date.desc,id.asc&limit=1000&offset='+offset);lectures.push(...rows);if(rows.length<1000)break;offset+=1000}
+  while(true){const rows=await DB.select('lectures','select=id,title,summary,subject_id,week_id,lecture_date,starts_at,pair_number,lecture_text,full_text,assignment_text,extra_text,extra_images,presentation_mode,published,created_at,updated_at,deleted_at&order=lecture_date.desc,id.asc&limit=1000&offset='+offset);lectures.push(...rows);if(rows.length<1000)break;offset+=1000}
   if(lectures.length&&!Object.hasOwn(lectures[0],'deleted_at'))throw new Error('Установите обновление 05_admin_workspace.sql из ADMIN_UPDATE.html. Данные сохранятся.');
  }
  async function materials(){await AdminDesk.materials({lectures,subjects,weeks,trash:page==='trash',reload:async()=>{await base();return lectures}})}
@@ -156,7 +156,7 @@ async function editor(){
   if(id&&!item){$('#main').innerHTML=empty('Лекция не найдена');return}
   if(!subjects.length){$('#main').innerHTML=empty('Добавьте структуру','Для занятия нужен хотя бы один предмет.','<a href="structure.html" class="btn primary">Добавить предмет</a>');return}
 
-  const findWeekForDate=d=>weeks.find(w=>d>=w.starts_on&&d<=w.ends_on)?.id||weeks[0]?.id||'';
+  const findWeekForDate=d=>weeks.find(w=>d>=w.starts_on&&d<=w.ends_on)?.id||'';
   const firstOpen=subjects.find(s=>!s.archived_at);
   if(!item&&!firstOpen){$('#main').innerHTML=empty('Все предметы закрыты','Возобновите предмет, чтобы добавить лекцию.','<a class="btn primary" href="structure.html">Открыть предметы</a>');return}
   const l=item||{title:'',subject_id:firstOpen.id,week_id:findWeekForDate(AdminSchedule.today()),lecture_date:AdminSchedule.today(),summary:'',lecture_text:'',full_text:'',assignment_text:'',extra_text:'',extra_images:[],published:false};
@@ -173,6 +173,7 @@ async function editor(){
   let textMode='lecture_text';
   const texts={lecture_text:l.lecture_text||'',full_text:l.full_text||'',assignment_text:l.assignment_text||'',extra_text:l.extra_text||''};
   let timer=null,photos=null,draftTimer=null,submitting=false,editorVersion=0;
+  let expectedUpdatedAt=item?.updated_at||null;
   let draftKey='lecture-draft:'+CONFIG.url+':'+DB.session.user.id+':'+(id||'new');
 
   $('#main').innerHTML=`<div class="editor-header-nav spread">
@@ -350,7 +351,7 @@ async function editor(){
       texts:{...texts},
       extra_images:photos?.get()||[],
       published:l.published,
-      base:item?.updated_at||null,
+      base:expectedUpdatedAt,
       savedAt:new Date().toISOString()
     };
   }
@@ -411,6 +412,7 @@ async function editor(){
     banner.innerHTML=`<div><strong>Есть локальный черновик</strong><p>Он не опубликован. ${(savedDraft.base!==item?.updated_at&&id?'Сохранённая версия могла измениться. ':'')}Восстановите его для проверки или удалите эту локальную копию.</p></div><div class="row"><button type="button" class="btn primary" data-recover>Восстановить</button><button type="button" class="btn ghost" data-discard>Удалить копию</button></div>`;
     $('#editor-form').before(banner);
     banner.querySelector('[data-recover]').onclick=()=>{
+      if(id)expectedUpdatedAt=savedDraft.base||null;
       draftFields.forEach(k=>{if(savedDraft.fields?.[k]!=null)f.elements[k].value=savedDraft.fields[k];});
       texts.lecture_text=savedDraft.texts?.lecture_text||'';
       texts.full_text=savedDraft.texts?.full_text||'';
@@ -484,7 +486,9 @@ async function editor(){
     const clashes=lectures.filter(x=>!x.deleted_at&&x.id!==id&&x.lecture_date===dateVal&&((timeVal&&x.starts_at?.slice(0,5)===timeVal)||(pairVal&&Number(x.pair_number)===Number(pairVal))));
     if(clashes.length&&!await confirmAction('В это время уже есть занятие',clashes.map(x=>x.title).join(', ')+'. Сохранить ещё один материал на эту пару?'))return;
 
+    if(submitting)return;
     submitting=true;
+    const saveVersion=editorVersion;
     const targetBtn=publish?$('#btn-publish-lecture'):$('#btn-save-draft');
     busy(targetBtn,true);
     try{
@@ -492,7 +496,7 @@ async function editor(){
       const payload={
         title:titleVal,
         subject_id:subVal,
-        week_id:targetWeek,
+        week_id:targetWeek||null,
         lecture_date:dateVal,
         starts_at:timeVal||null,
         pair_number:pairVal?Number(pairVal):null,
@@ -505,7 +509,9 @@ async function editor(){
 
       let rows;
       if(id){
-        rows=await DB.update('lectures',id,payload);
+        if(!expectedUpdatedAt)throw new Error('content_conflict');
+        rows=await DB.update('lectures',id,payload,expectedUpdatedAt);
+        if(!rows?.[0])throw new Error('content_conflict');
       }else{
         rows=await DB.insert('lectures',payload);
       }
@@ -518,9 +524,10 @@ async function editor(){
       const previousDraftKey=draftKey;
       item=rows[0];
       id=item.id;
+      expectedUpdatedAt=item.updated_at;
       l.published=payload.published;
       draftKey='lecture-draft:'+CONFIG.url+':'+DB.session.user.id+':'+id;
-      dirty=false;
+      dirty=editorVersion!==saveVersion;
 
       $('#editor-history').disabled=false;
       $('#status-badge').className='lecture-status-badge '+(payload.published?'published':'draft');
@@ -529,15 +536,16 @@ async function editor(){
       $('#save-status').classList.add('saved-ok');
       clearTimeout(draftTimer);
       App.storage.del(previousDraftKey);
-      App.storage.del(draftKey);
-      $('#draft-status').textContent='Все изменения сохранены в базе';
+      if(dirty)persistDraft();else App.storage.del(draftKey);
+      if(!dirty)$('#draft-status').textContent='Все изменения сохранены в базе';
       toast(payload.published?'Лекция опубликована!':'Черновик сохранён!');
       if(!params.get('id')){
         params.set('id',id);
         history.replaceState(null,'','editor.html?id='+encodeURIComponent(id));
       }
     }catch(err){
-      toast(errorText(err));
+      persistDraft();
+      toast(err.message==='content_conflict'?'Лекция изменилась после открытия. Локальный черновик сохранён: откройте актуальную лекцию отдельно и перенесите нужные правки.':errorText(err));
       console.error(err);
     }finally{
       submitting=false;

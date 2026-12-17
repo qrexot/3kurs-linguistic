@@ -47,7 +47,7 @@
  const searchCache=new WeakMap();
  let tasksOnly=false,visibleLimit=40,lastFilter='';
  const singleLecture=l=>l?.presentation_mode==='single';
- const hasTask=l=>!singleLecture(l)&&!!l.assignment_text?.trim();
+ const hasTask=l=>!singleLecture(l)&&(l.has_task??!!l.assignment_text?.trim());
  const favorites=()=>storage.get('lecture-favorites',[]);
  const subjectArchived=id=>!!subjects.find(s=>s.id===id)?.archived_at;
  const belongsToSection=l=>page==='archive'?subjectArchived(l.subject_id):page!=='library'||!subjectArchived(l.subject_id);
@@ -74,12 +74,26 @@
   const loaded=await Promise.all([
    DB.select('subjects','select=*&order=sort_order.asc,name.asc'),
    DB.select('weeks','select=*&order=sort_order.desc,starts_on.desc'),
-   DB.select('lectures','select=id,short_id,subject_id,week_id,title,lecture_date,starts_at,pair_number,summary,lecture_text,full_text,assignment_text,extra_text,extra_images,presentation_mode,published&published=eq.true&order=lecture_date.desc,starts_at.desc&limit=1000')
+   pagedPublished('lecture_catalog_compact','*')
   ]);
   const [newSubs,newWks,newLecs]=loaded;
   newLecs.sort((a,b)=>(b.lecture_date+(b.starts_at||'')).localeCompare(a.lecture_date+(a.starts_at||'')));
   subjects=newSubs;weeks=newWks;lectures=newLecs;
   catalogLoaded=true;
+ }
+ async function pagedPublished(table,columns){
+  const out=[];
+  for(let offset=0;;offset+=200){
+   const rows=await DB.select(table,'select='+columns+'&order=id.asc&limit=200&offset='+offset);
+   out.push(...rows);
+   if(rows.length<200)return out;
+  }
+ }
+ let searchData=null,searchPending=null;
+ async function ensureSearchData(){
+  if(searchData)return;
+  if(!searchPending)searchPending=pagedPublished('lectures','id,lecture_text,full_text,assignment_text,extra_text,extra_images&published=eq.true&deleted_at=is.null').then(rows=>{if(!locked)searchData=new Map(rows.map(x=>[x.id,x]));}).finally(()=>{searchPending=null});
+  return searchPending;
  }
  let navigationId=0, chatWarmup=null;
  function warmChats(){
@@ -189,8 +203,8 @@
     badgeHtml=`<span class="search-match-badge">по предмету</span>`;
    }
   }
-  const extraCount=Extras.normalize(l.extra_images).length;
-  const extraLink=!singleLecture(l)&&(l.extra_text?.trim()||extraCount)?`<a class="extra-link" href="${lectureHref(l,'extra')}">${icon('file')} Доп. материал${extraCount?'<span>'+extraCount+' фото</span>':''}</a>`:'';
+  const extraCount=l.extra_count??Extras.normalize(l.extra_images).length;
+  const extraLink=!singleLecture(l)&&((l.has_extra_text??!!l.extra_text?.trim())||extraCount)?`<a class="extra-link" href="${lectureHref(l,'extra')}">${icon('file')} Доп. материал${extraCount?'<span>'+extraCount+' фото</span>':''}</a>`:'';
   const taskLink=hasTask(l)?`<a class="task-link" href="${lectureHref(l,'assignment')}">${icon('arrow')} Задание</a>`:'';
   const timeStr=l.starts_at?esc(l.starts_at.slice(0,5)):'';
   const pairStr=l.pair_number?`${l.pair_number}-я пара`:'Занятие';
@@ -439,7 +453,8 @@
   $('#search').value=search; $('#sort').value=view.sort||'new';
   let composing=false,searchTimer;const input=$('#search'),field=$('.search-field');
   field.addEventListener('click',e=>{if(e.target===field)input.focus({preventScroll:true})});
-  const runSearch=()=>{clearTimeout(searchTimer);if(!input.isConnected)return;try{drawList(true)}finally{field.classList.remove('is-searching');$('#list').setAttribute('aria-busy','false')}};
+  let searchRun=0;
+  const runSearch=async()=>{const run=++searchRun;clearTimeout(searchTimer);if(!input.isConnected)return;try{if(search.trim())await ensureSearchData();if(run===searchRun&&input.isConnected&&!locked)drawList(true)}catch(err){if(input.isConnected&&run===searchRun&&!locked)toast('Не удалось загрузить тексты для поиска. Повторите поиск.')}finally{if(input.isConnected&&run===searchRun){field.classList.remove('is-searching');$('#list').setAttribute('aria-busy','false')}}};
   const updateSearch=()=>{search=input.value;UI.searchState(search);clearTimeout(searchTimer);field.classList.add('is-searching');$('#list').setAttribute('aria-busy','true');searchTimer=setTimeout(runSearch,160)};
   input.addEventListener('compositionstart',()=>{composing=true;clearTimeout(searchTimer);field.classList.remove('is-searching');$('#list').setAttribute('aria-busy','false')});
   input.addEventListener('compositionend',()=>{composing=false;updateSearch()});
@@ -447,7 +462,7 @@
   $('#clear-search').onclick=()=>{input.value='';search='';UI.searchState('');runSearch();input.focus({preventScroll:true})};
   input.addEventListener('keydown',e=>{if(e.isComposing||composing)return;if(e.key==='Escape'&&input.value){e.preventDefault();$('#clear-search').click()}else if(e.key==='Enter'){e.preventDefault();search=input.value;runSearch()}});
   $('#sort').onchange=drawList;
-  document.querySelectorAll('[data-subject]').forEach(b=>b.onclick=()=>{selected=b.dataset.subject;document.querySelectorAll('[data-subject]').forEach(x=>{x.classList.toggle('active',x===b);x.setAttribute('aria-pressed',String(x===b))});drawList()});SearchUI.init(['sort','mobile-subject']);drawList();
+  document.querySelectorAll('[data-subject]').forEach(b=>b.onclick=()=>{selected=b.dataset.subject;document.querySelectorAll('[data-subject]').forEach(x=>{x.classList.toggle('active',x===b);x.setAttribute('aria-pressed',String(x===b))});drawList()});SearchUI.init(['sort','mobile-subject']);if(search.trim())runSearch();else drawList();
  }
  function drawList(animate=false){
   SearchUI.sync();UI.searchState(search);const filtered=!!(search.trim()||selected||tasksOnly);$('#tasks-only').setAttribute('aria-pressed',String(tasksOnly));const signature=JSON.stringify([search,selected,tasksOnly,$('#sort')?.value]);if(lastFilter&&lastFilter!==signature)visibleLimit=40;lastFilter=signature;$('#reset-filters').hidden=!filtered;$('#list-caption').hidden=filtered;
@@ -462,7 +477,7 @@
    delete l._matchText;
    if(!q)return true;
    let indexed=searchCache.get(l);
-   if(!indexed){const lecture=cleanText(l.lecture_text),full=cleanText(l.full_text),assignment=cleanText(l.assignment_text),extra=cleanText((l.extra_text||'')+' '+Extras.normalize(l.extra_images).map(x=>x.caption).join(' '));indexed={lecture,full,assignment,extra,extraIndex:normalizeSearch(extra),assignmentIndex:normalizeSearch(assignment),meta:normalizeSearch([l.title,l.summary,sub(l.subject_id),l.lecture_date].join(' ')),lectureIndex:normalizeSearch(lecture),fullIndex:normalizeSearch(full)};searchCache.set(l,indexed)}
+   if(!indexed){const content=searchData?.get(l.id)||l;const lecture=cleanText(content.lecture_text),full=cleanText(content.full_text),assignment=cleanText(content.assignment_text),extra=cleanText((content.extra_text||'')+' '+Extras.normalize(content.extra_images).map(x=>x.caption).join(' '));indexed={lecture,full,assignment,extra,extraIndex:normalizeSearch(extra),assignmentIndex:normalizeSearch(assignment),meta:normalizeSearch([l.title,l.summary,sub(l.subject_id),l.lecture_date].join(' ')),lectureIndex:normalizeSearch(lecture),fullIndex:normalizeSearch(full)};if(searchData)searchCache.set(l,indexed)}
    const combined=indexed.combined||(indexed.combined=indexed.meta+' '+indexed.lectureIndex+' '+indexed.fullIndex+' '+indexed.assignmentIndex+' '+indexed.extraIndex);
    if(!words.every(w=>combined.includes(w)))return false;
    if(!words.every(w=>indexed.meta.includes(w))){
@@ -489,10 +504,7 @@
   if(shortId===null&&!id)return null;
   const key=shortId===null?'id':'short_id';
   const value=shortId===null?id:shortId;
-  const cached=lectures.find(lecture=>lecture[key]===value);
-  if(cached)return cached;
-  try{return (await DB.select('lectures','select=*&'+key+'=eq.'+encodeURIComponent(value)+'&published=eq.true'))[0]||null}
-  catch{return null}
+  return (await DB.select('lectures','select=*&'+key+'=eq.'+encodeURIComponent(value)+'&published=eq.true&deleted_at=is.null'))[0]||null;
  }
  async function reader(lecture){
   current=lecture===undefined?await loadLecture(params):lecture;

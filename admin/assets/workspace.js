@@ -2,8 +2,33 @@
 window.AdminDesk=(()=>{
  const {$,esc,icon,toast}=App;
  const normalize=s=>String(s||'').toLowerCase().replace(/ё/g,'е');
- const message=e=>({content_conflict:'Материалы изменены в другой вкладке. Обновите список и повторите.',empty_lecture_text:'Нельзя опубликовать лекцию без основного текста.',restore_from_trash_first:'Сначала восстановите лекцию из корзины.',invalid_material_state:'Статус материала изменился. Обновите список.'}[e.message]||App.errorText(e));
- const saveFile=(name,data)=>{const u=URL.createObjectURL(new Blob([JSON.stringify(data,null,2)],{type:'application/json'}));const a=document.createElement('a');a.href=u;a.download=name;a.click();setTimeout(()=>URL.revokeObjectURL(u),5000)};
+ const message=e=>({content_conflict:'Материалы изменены в другой вкладке. Обновите список и повторите.',empty_lecture_text:'Добавьте текст или фотографии в формате «Только лекция».',invalid_lecture_week:'Дата лекции не входит в выбранную неделю.',restore_from_trash_first:'Сначала восстановите лекцию из корзины.',invalid_material_state:'Статус материала изменился. Обновите список.'}[e.message]||App.errorText(e));
+ const jsonBlob=data=>new Blob([JSON.stringify(data,null,2)],{type:'application/json'});
+ const saveFile=(name,data)=>{const u=URL.createObjectURL(data instanceof Blob?data:jsonBlob(data));const a=document.createElement('a');a.href=u;a.download=name;a.click();setTimeout(()=>URL.revokeObjectURL(u),5000)};
+ // Store-only ZIP uses Blob parts, so photos are not recopied into a single large buffer.
+ const crcTable=Uint32Array.from({length:256},(_,i)=>{for(let j=0;j<8;j++)i=i&1?0xedb88320^(i>>>1):i>>>1;return i>>>0});
+ async function zipArchive(entries){
+  const pieces=[],directory=[];let offset=0,dirSize=0;
+  for(const [name,blob] of entries){
+   const path=new TextEncoder().encode(name);
+   if(offset+blob.size+30+path.length>0xffffffff||entries.length>=65535)throw new Error('Архив слишком большой для выгрузки одним файлом.');
+   let crc=0xffffffff;const reader=blob.stream().getReader();
+   try{for(;;){const {done,value}=await reader.read();if(done)break;for(const byte of value)crc=crcTable[(crc^byte)&255]^(crc>>>8)}}finally{reader.releaseLock()}
+   crc=(crc^0xffffffff)>>>0;
+   const local=new DataView(new ArrayBuffer(30)),central=new DataView(new ArrayBuffer(46));
+   const u16=(v,o,n)=>v.setUint16(o,n,true),u32=(v,o,n)=>v.setUint32(o,n,true);
+   u32(local,0,0x04034b50);u16(local,4,20);u16(local,6,0x0800);u16(local,12,33);u32(local,14,crc);u32(local,18,blob.size);u32(local,22,blob.size);u16(local,26,path.length);
+   u32(central,0,0x02014b50);u16(central,4,20);u16(central,6,20);u16(central,8,0x0800);u16(central,14,33);u32(central,16,crc);u32(central,20,blob.size);u32(central,24,blob.size);u16(central,28,path.length);u32(central,42,offset);
+   pieces.push(local.buffer,path,blob);directory.push(central.buffer,path);offset+=30+path.length+blob.size;dirSize+=46+path.length;
+  }
+  if(offset+dirSize+22>0xffffffff)throw new Error('Архив слишком большой для выгрузки одним файлом.');
+  const end=new DataView(new ArrayBuffer(22));end.setUint32(0,0x06054b50,true);end.setUint16(8,entries.length,true);end.setUint16(10,entries.length,true);end.setUint32(12,dirSize,true);end.setUint32(16,offset,true);
+  return new Blob([...pieces,...directory,end.buffer],{type:'application/zip'});
+ }
+ async function backupRows(){
+  const out=[];
+  for(let offset=0;;offset+=100){const rows=await DB.select('lecture_revisions','select=id,lecture_id,saved_at,snapshot&order=id.asc&limit=100&offset='+offset);out.push(...rows);if(rows.length<100)return out;}
+ }
  function dialog(title){const d=document.createElement('dialog');d.className='desk-dialog';d.innerHTML=`<header><h2>${esc(title)}</h2><button type="button" class="icon-btn" aria-label="Закрыть">${icon('close')}</button></header><div class="desk-dialog-body"></div>`;document.body.append(d);d.querySelector('header button').onclick=()=>d.close();d.addEventListener('close',()=>d.remove());d.showModal();return d}
  async function materials(ctx){
   let data=ctx.lectures,index=0,shown=[],filtered=[],working=false;const selected=new Set(),trash=ctx.trash;
@@ -19,7 +44,7 @@ window.AdminDesk=(()=>{
       <details class="more-menu">
         <summary class="btn ghost" style="min-height:40px">Экспорт ▾</summary>
         <div class="more-menu-popup">
-          <button type="button" class="menu-item" id="desk-export">Выгрузить JSON</button>
+          <button type="button" class="menu-item" id="desk-export">Выгрузить JSON</button><button type="button" class="menu-item" id="desk-backup">Архив лекций и фото (ZIP)</button>
           <button type="button" class="menu-item" id="desk-csv">Выгрузить CSV</button>
           <button type="button" class="menu-item" id="desk-audit">Проверить материалы</button>
         </div>
@@ -286,6 +311,26 @@ window.AdminDesk=(()=>{
       saveFile('materials-'+new Date().toISOString().slice(0,10)+'.json',{format:'lecture-materials-v1',exported_at:new Date().toISOString(),subjects:exportSubjects,weeks:exportWeeks,lectures:rows,about});
       toast('Материалы выгружены');
     }catch(err){toast(message(err));}finally{App.busy(b,false);}
+  };
+
+  $('#desk-backup').onclick=async e=>{
+    const b=e.currentTarget;App.busy(b,true,'Подготовка архива…');
+    try{
+      const lectures=await ctx.reload();
+      const [subjects,weeks,about,revisions]=await Promise.all([DB.select('subjects','select=*'),DB.select('weeks','select=*'),DB.select('site_about','select=*&id=eq.1'),backupRows()]);
+      const paths=[...new Set([...lectures,...revisions.map(r=>r.snapshot)].flatMap(l=>Array.isArray(l?.extra_images)?l.extra_images.map(x=>x?.path).filter(Boolean):[]))];
+      const files=[];
+      for(const [i,path] of paths.entries()){
+        b.textContent='Фото '+(i+1)+' из '+paths.length+'…';
+        files.push(['photos/'+path,await Extras.readBackup(path)]);
+      }
+      const manifest={format:'agu-notes-backup-v1',exported_at:new Date().toISOString(),subjects,weeks,about,lectures,revisions,photo_count:files.length,photo_root:'photos/'};
+      b.textContent='Сборка ZIP…';
+      const archive=await zipArchive([['materials.json',jsonBlob(manifest)],...files]);
+      saveFile('agu-notes-'+new Date().toISOString().slice(0,10)+'.zip',archive);
+      toast('Архив лекций и фотографий готов. Храните его в закрытом месте.');
+    }catch(err){toast('Архив не создан: '+message(err));}
+    finally{App.busy(b,false);b.textContent='Архив лекций и фото (ZIP)';}
   };
 
   draw();

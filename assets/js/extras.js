@@ -57,5 +57,5 @@ window.Extras=(()=>{
   };
   draw();return {get:()=>items.map(x=>({...x})),set:value=>{if(busy)return;items=normalize(value);draw()},get busy(){return busy}};
  }
- return {gallery,editor,normalize};
+ return {gallery,editor,normalize,readBackup:async path=>{const r=await fetch(await signed(path),{credentials:'omit',signal:AbortSignal.timeout(120000)});if(!r.ok)throw new Error('Не удалось скачать фото для архива');return r.blob()}};
 })();
