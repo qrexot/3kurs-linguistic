@@ -1,6 +1,6 @@
 'use strict';
 window.Extras=(()=>{
- const bucket='lecture-extras',cache=new Map(),runs=new WeakMap();
+ const bucket='lecture-extras',cache=new Map(),runs=new WeakMap(),maxPhotoMiB=25,maxPhotoBytes=maxPhotoMiB*1024*1024;
  const validPath=p=>typeof p==='string'&&/^[a-f0-9-]+\/[a-f0-9-]+\.(jpg|png|webp)$/.test(p);
  const normalize=items=>Array.isArray(items)?items.filter(x=>x&&validPath(x.path)).slice(0,20).map(x=>({path:x.path,caption:String(x.caption||'').slice(0,500)})):[];
  const route=p=>p.split('/').map(encodeURIComponent).join('/');
@@ -31,7 +31,7 @@ window.Extras=(()=>{
  }
  function editor(host,initial,onChange){
   let items=normalize(initial),busy=false;
-  host.innerHTML='<div class="extra-upload-head"><div><h3>Фотографии</h3><p>JPG, PNG или WebP · до 8 МБ на фото · до 20 фото</p></div><label class="btn extra-upload-button">Добавить фото<input type="file" accept="image/jpeg,image/png,image/webp" multiple class="extra-files"></label></div><p class="extra-upload-status" role="status" aria-live="polite"></p><div class="extra-edit-list"></div><p class="small muted">Фото появятся на сайте после сохранения лекции. Удаление из списка сохраняет файл для истории версий.</p>';
+  host.innerHTML='<div class="extra-upload-head"><div><h3>Фотографии</h3><p>JPG, PNG или WebP · до '+maxPhotoMiB+' МБ на фото · до 20 фото</p></div><label class="btn extra-upload-button">Добавить фото<input type="file" accept="image/jpeg,image/png,image/webp" multiple class="extra-files"></label></div><p class="extra-upload-status" role="status" aria-live="polite"></p><div class="extra-edit-list"></div><p class="small muted">Фото появятся на сайте после сохранения лекции. Удаление из списка сохраняет файл для истории версий.</p>';
   const list=host.querySelector('.extra-edit-list'),input=host.querySelector('input'),status=host.querySelector('[role=status]');
   function draw(){
    list.innerHTML='';items.forEach((item,i)=>{const row=document.createElement('div');row.className='extra-edit-row';row.innerHTML='<div class="extra-thumb"></div><div class="extra-photo-fields"><label>Подпись к фото '+(i+1)+'<input type="text" maxlength="500" placeholder="Например, страница учебника"></label><div class="extra-photo-actions"><button type="button" class="btn" data-up aria-label="Переместить фото выше">↑</button><button type="button" class="btn" data-down aria-label="Переместить фото ниже">↓</button><button type="button" class="btn" data-remove>Убрать</button></div></div>';
@@ -47,7 +47,7 @@ window.Extras=(()=>{
    busy=true;draw();const errors=[];let added=0;
    try{for(const [i,file] of files.entries()){
     status.textContent='Загрузка '+(i+1)+' из '+files.length+'…';
-    try{if(!['image/jpeg','image/png','image/webp'].includes(file.type))throw new Error('Выберите JPG, PNG или WebP');if(file.size>8388608||!file.size)throw new Error('Размер фото должен быть от 1 байта до 8 МБ');
+    try{if(!['image/jpeg','image/png','image/webp'].includes(file.type))throw new Error('Выберите JPG, PNG или WebP');if(file.size>maxPhotoBytes||!file.size)throw new Error('Размер фото должен быть от 1 байта до '+maxPhotoMiB+' МБ');
      const bytes=new Uint8Array(await file.slice(0,12).arrayBuffer());const ok=file.type==='image/jpeg'?bytes[0]===255&&bytes[1]===216&&bytes[2]===255:file.type==='image/png'?bytes[0]===137&&bytes[1]===80&&bytes[2]===78&&bytes[3]===71:String.fromCharCode(...bytes.slice(0,4))==='RIFF'&&String.fromCharCode(...bytes.slice(8,12))==='WEBP';if(!ok)throw new Error('Файл не соответствует формату изображения');
      const ext={'image/jpeg':'jpg','image/png':'png','image/webp':'webp'}[file.type];const path=DB.session.user.id+'/'+crypto.randomUUID()+'.'+ext;
      await DB.request('/storage/v1/object/'+bucket+'/'+route(path),{method:'POST',headers:{'Content-Type':file.type,'x-upsert':'false'},body:file});
