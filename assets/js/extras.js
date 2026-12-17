@@ -4,21 +4,47 @@ window.Extras=(()=>{
  const validPath=p=>typeof p==='string'&&/^[a-f0-9-]+\/[a-f0-9-]+\.(jpg|png|webp)$/.test(p);
  const normalize=items=>Array.isArray(items)?items.filter(x=>x&&validPath(x.path)).slice(0,20).map(x=>({path:x.path,caption:String(x.caption||'').slice(0,500)})):[];
  const route=p=>p.split('/').map(encodeURIComponent).join('/');
- async function signed(path){
+ async function signed(path,refresh=false){
   if(!validPath(path))throw new Error('Некорректный путь фотографии');
-  const key=(DB.session?.user?.id||'')+':'+path,hit=cache.get(key);if(hit&&hit.until>Date.now())return hit.url;
+  const key=(DB.session?.user?.id||'')+':'+path,hit=cache.get(key);if(!refresh&&hit&&hit.until>Date.now())return hit.url;
   const data=await DB.request('/storage/v1/object/sign/'+bucket+'/'+route(path),{method:'POST',body:JSON.stringify({expiresIn:300})});
   const value=data?.signedURL||data?.signedUrl;if(!value)throw new Error('Не удалось открыть фотографию');
   const url=new URL(value.startsWith('/')?CONFIG.url+'/storage/v1'+value:value,CONFIG.url);
   if(url.origin!==new URL(CONFIG.url).origin)throw new Error('Некорректный адрес фотографии');
   cache.set(key,{url:url.href,until:Date.now()+240000});return url.href;
  }
- function openImage(url,caption){
-  const d=document.createElement('dialog');d.className='photo-dialog';d.setAttribute('aria-label','Просмотр фотографии');
-  d.innerHTML='<button class="photo-close" type="button" aria-label="Закрыть фотографию">'+App.icon('close')+'</button><div class="photo-viewport"><img alt=""></div><p></p>';
-  const image=d.querySelector('img');image.src=url;image.alt=caption||'Дополнительный материал';d.querySelector('p').textContent=caption;
-  document.body.append(d);const old=document.activeElement;
-  d.querySelector('button').onclick=()=>d.close();d.addEventListener('click',e=>{if(e.target===d||e.target.classList.contains('photo-viewport'))d.close()});
+ function photoDownload(url,photo,index){
+  const ext=photo.path.slice(photo.path.lastIndexOf('.')+1);
+  const label=String(photo.caption||'').trim().replace(/[<>:"/\\|?*\u0000-\u001f\u007f]/g,' ').replace(/\s+/g,' ').slice(0,72).replace(/[.\s]+$/,'');
+  const filename=(label||'Фото '+index)+'.'+ext;
+  const target=new URL(url);
+  target.searchParams.set('download',filename);
+  return {href:target.href,filename};
+ }
+ function openImage(url,photo,index){
+  const d=document.createElement('dialog');d.className='photo-dialog photo-dialog-downloadable';d.setAttribute('aria-label','Просмотр фотографии');
+  d.innerHTML='<div class="photo-dialog-tools"><a class="photo-download" referrerpolicy="no-referrer" rel="noreferrer noopener"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v12m-4-4 4 4 4-4M5 16v4h14v-4"/></svg><span>Скачать фото</span></a><button class="photo-close" type="button" aria-label="Закрыть фотографию">'+App.icon('close')+'</button></div><div class="photo-viewport"><img alt=""></div><p class="photo-caption"></p><p class="photo-download-status" role="status" aria-live="polite"></p>';
+  const image=d.querySelector('img'),download=d.querySelector('.photo-download'),status=d.querySelector('.photo-download-status');
+  image.src=url;image.alt=photo.caption||'Фото '+index;d.querySelector('.photo-caption').textContent=photo.caption;
+  const owner=DB.session?.user?.id,old=document.activeElement;
+  let refreshing=false,validUntil=Date.now()+35000;
+  function setDownload(href){
+   const dest=photoDownload(href,photo,index);
+   download.href=dest.href;download.download=dest.filename;
+  }
+  setDownload(url);
+  download.onclick=async e=>{
+   if(owner!==DB.session?.user?.id){e.preventDefault();status.textContent='Сессия изменилась. Откройте фотографию снова.';return;}
+   if(refreshing){e.preventDefault();return;}
+   if(Date.now()<validUntil){status.textContent='';return;}
+   e.preventDefault();refreshing=true;download.setAttribute('aria-busy','true');status.textContent='Обновляю ссылку…';
+   try{const next=await signed(photo.path,true);if(!d.open||owner!==DB.session?.user?.id)return;setDownload(next);validUntil=Date.now()+240000;status.textContent='';refreshing=false;download.click();}
+   catch(err){if(d.open)status.textContent='Скачать не удалось. Попробуйте ещё раз.';}
+   finally{refreshing=false;download.removeAttribute('aria-busy');}
+  };
+  document.body.append(d);
+  d.querySelector('.photo-close').onclick=()=>d.close();
+  d.addEventListener('click',e=>{if(e.target===d||e.target.classList.contains('photo-viewport'))d.close()});
   d.addEventListener('close',()=>{d.remove();old?.isConnected&&old.focus({preventScroll:true})});d.showModal();
  }
  function gallery(host,items){
@@ -26,7 +52,7 @@ window.Extras=(()=>{
   photos.forEach((photo,i)=>{
    const figure=document.createElement('figure');figure.innerHTML='<button type="button" class="photo-open" aria-label="Открыть фотографию '+(i+1)+'"><span class="photo-placeholder">Загрузка фото…</span></button><figcaption></figcaption>';
    figure.querySelector('figcaption').textContent=photo.caption;host.append(figure);const button=figure.querySelector('button');
-   const load=async()=>{button.disabled=true;try{const url=await signed(photo.path);if(runs.get(host)!==token||!host.isConnected)return;const img=document.createElement('img');img.alt=photo.caption||'Фото '+(i+1);img.loading='lazy';img.decoding='async';img.src=url;img.onerror=()=>{if(!img.isConnected)return;button.textContent='Фото не загрузилось. Повторить';cache.delete((DB.session?.user?.id||'')+':'+photo.path);button.onclick=load};button.replaceChildren(img);button.onclick=async()=>{try{openImage(await signed(photo.path),photo.caption)}catch(e){App.toast(App.errorText(e))}}}catch{if(runs.get(host)!==token)return;button.textContent='Не удалось загрузить. Повторить';button.onclick=load}finally{button.disabled=false}};load();
+   const load=async()=>{button.disabled=true;try{const url=await signed(photo.path);if(runs.get(host)!==token||!host.isConnected)return;const img=document.createElement('img');img.alt=photo.caption||'Фото '+(i+1);img.loading='lazy';img.decoding='async';img.src=url;img.onerror=()=>{if(!img.isConnected)return;button.textContent='Фото не загрузилось. Повторить';cache.delete((DB.session?.user?.id||'')+':'+photo.path);button.onclick=load};button.replaceChildren(img);button.onclick=async()=>{try{openImage(await signed(photo.path),photo,i+1)}catch(e){App.toast(App.errorText(e))}}}catch{if(runs.get(host)!==token)return;button.textContent='Не удалось загрузить. Повторить';button.onclick=load}finally{button.disabled=false}};load();
   });
  }
  function editor(host,initial,onChange){
