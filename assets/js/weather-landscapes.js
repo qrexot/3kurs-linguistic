@@ -35,32 +35,42 @@ const tkuarchal=tinted('agwx-t',
 );
 
 const coast=tinted('agwx-s',
- grad('agwx-s-hill',[[0,'#6d8a88'],[1,'#314949']])+
- grad('agwx-s-water',[[0,'#547d81'],[1,'#253e48']])+
- grad('agwx-s-pave',[[0,'#9a8d74'],[1,'#484740']])+
- grad('agwx-s-stone',[[0,'#d6c4a7'],[.47,'#a8a38f'],[1,'#6f776c']])+
- sheen('agwx-s-light','#a9bbae'),
- `<rect width="720" height="185" fill="url(#agwx-s-light)"/>`+
- fill('M0 79c82-16 113-27 155-40 27-7 46 7 69 12 27 6 50-6 74-9 34-3 60 12 103 10 105-4 161-21 319-43v176H0Z','url(#agwx-s-hill)',.41)+
- mist('M0 85c118-17 170-32 249-21s182-8 296-26c64-9 121-10 175-27','#9eb3a9',.34)+
- fill('M0 90c177 3 333 7 490-3 81-5 156-7 230-4v102H0Z','url(#agwx-s-water)',.83)+
- mist('M0 103c98-4 197 4 289 3m-270 9c87-5 137 4 215 2m-184 11 151-3m-189 13 113-1m35-1h62m-125 16 100-1m-178 12 141-3','#a6c0bb',.43)+
- fill('M227 185c49-14 90-24 125-42 41-24 72-53 126-63 72-13 158 4 242 7v98Z','url(#agwx-s-pave)',.82)+
- ink('M224 184c54-15 98-29 131-47 42-25 77-52 125-61 73-14 157 4 240 7','#c3b197',.66,2)+
- ink('M299 185c58-21 100-54 159-70m-91 70c64-25 113-53 164-55m-42 55c46-15 94-29 151-23','#c3b197',.24,1.1)+
- [cypress(372,50,.85,'#4a6257'),cypress(389,34,1.02,'#475e55'),cypress(574,19,1.23,'#405a50'),cypress(598,28,1.15,'#51665c'),cypress(698,30,1.23,'#455e55')].join('')+
- // Seaside colonnade: broad entablature, six open bays, domed pavilion at right.
- fill('M384 94c66-18 157-19 237-3v14c-83-13-158-12-237 6z','url(#agwx-s-stone)')+
- ink('M384 94c66-18 157-19 237-3m-237 17c79-19 154-20 237-6M386 113c81-17 158-18 236-5','#e3d1b5',.89,1.7)+
- [ [395,105,133],[425,100,129],[456,96,127],[489,94,126],[523,93,126],[555,95,128],[590,98,130] ].map(([x,y,h])=>`
-   <path d="M${x-4} ${y}h9l-1 ${h-y}h-7Z" fill="url(#agwx-s-stone)"/>
-   <path d="M${x-6} ${y+2}h13m-1 ${h-y-2}h-11m${5} ${-4}V${y+6}" fill="none" stroke="#ead6b8" stroke-opacity=".67" stroke-width="1.2"/>
- `).join('')+
- fill('M612 88v-9h6c3-16 15-27 32-29 16 2 29 13 34 29h6v9Z','url(#agwx-s-stone)')+
- ink('M609 90h82m-73-11h66m-66 1c5-17 16-27 32-31 15 3 26 13 33 30m-33-33v-7m-11 39c3-15 6-23 11-28 5 7 9 16 12 30','#e4d0b2',.78,1.35)+
- [614,632,666,685].map(x=>`<path d="M${x} 90h6l-1 46h-5Z" fill="url(#agwx-s-stone)"/>`).join('')+
- ink('M609 138h84m-86 5h91M384 135c67-13 145-13 232 2m-230 2c66-11 146-10 229 2','#e2cdb0',.80,1.35)+
- mist('M246 154h74m-179 4h73m322-4 59 3m-80 17 147-4','#ded0ae',.36)
+ grad('agwx-s-hill',[[0,'#78978d'],[1,'#385853']])+
+ grad('agwx-s-water',[[0,'#588789'],[1,'#294956']])+
+ grad('agwx-s-pave',[[0,'#a5957d'],[1,'#4d4e45']])+
+ grad('agwx-s-stone',[[0,'#e0caae'],[.48,'#b9b19b'],[1,'#778476']])+
+ grad('agwx-s-roof',[[0,'#a9ae92'],[1,'#6b7f70']])+
+ sheen('agwx-s-light','#aec5af'),
+ '<rect width="720" height="185" fill="url(#agwx-s-light)"/>'+
+ fill('M0 82c70-13 105-22 144-35 32-11 51 5 75 13 26 8 51 5 84-1 43-9 60 8 113 6 91-4 169-18 304-39v159H0Z','url(#agwx-s-hill)',.43)+
+ mist('M0 91c100-20 157-27 218-25 54 2 106-3 167 1 102 5 184-12 335-34','#b0c4b7',.40)+
+ fill('M0 95c147 3 270 5 397-2 94-5 201-6 323-2v94H0Z','url(#agwx-s-water)',.93)+
+ ink('M0 96c182 4 292 3 430-2m-384 13c79-5 174 1 243-5m-232 19c44-4 123-2 175-3m-232 16c40-3 95 2 141-1m31-1 68-3m-191 24c55-6 123-2 165-6m-173 22 72-4m25-1 41-3','#d0dccc',.56,1.35)+
+ mist('M6 113h42m204 1 95-6m-308 32 63-3m91 18 42-4m-224 22 62-2','#90bcb8',.52)+
+ fill('M188 185c83-12 138-35 186-59 57-30 124-46 208-46 44 0 93 4 138 11v94Z','url(#agwx-s-pave)',.92)+
+ fill('M170 185c96-16 154-37 204-62 69-33 134-44 208-45 45 0 91 5 138 9v7c-51-4-100-9-148-7-71 4-134 20-189 48-57 28-112 44-160 50z','#a7a08a',.68)+
+ ink('M171 184c96-16 154-37 203-62 69-32 135-45 208-45 48 0 95 6 138 10M231 185c57-13 113-34 155-53 62-28 122-43 188-46','#d1bfa4',.76,1.9)+
+ ink('M303 181c50-15 91-27 134-47m-51 51c56-20 107-30 160-38m-52 38c63-15 131-16 196-13m-95 13 121-4','#d3c2a2',.34,1.35)+
+ [cypress(340,73,.77,'#45645a'),cypress(357,47,.98,'#3f5d53'),cypress(575,43,1.11,'#49695d'),cypress(600,49,.94,'#49695d'),cypress(692,54,1.01,'#49675c')].join('')+
+ // One smooth cornice and an evenly spaced row of tapered columns; no segmented outlines.
+ fill('M347 107C412 91 481 84 548 85c26 0 48 2 67 7v12c-19-5-41-7-67-7-67-1-136 6-201 22Z','url(#agwx-s-stone)')+
+ ink('M346 105c65-15 134-23 202-22 27 0 50 3 68 8m-268 23c65-15 134-22 199-22 27 0 49 3 67 8','#f0d9b7',.91,1.9)+
+ ink('M349 118C417 102 480 95 547 96c27 0 47 2 67 7','#69796c',.74,1.2)+
+ [[363,112,150],[396,106,145],[429,101,142],[462,98,140],[495,95,139],[528,94,138],[560,94,138],[592,97,140]].map(([x,y,end])=>
+  fill('M'+(x-4)+' '+(y+4)+'h8l-1 '+(end-y-8)+'h-6Z','url(#agwx-s-stone)')+
+  fill('M'+(x-6)+' '+(y+2)+'h12v3h-12Zm1 '+(end-y-6)+'h10v4h-10Z','#d5c5ac',.94)+
+  ink('M'+(x-1)+' '+(y+7)+'v'+(end-y-12),'#f0dfc1',.55,1.15)
+ ).join('')+
+ ink('M350 151c82-15 169-20 267-9m-270 14c92-16 185-20 271-10','#ebd6b5',.78,1.4)+
+ // Round pavilion at the seaward end: crisp ogee roof and four narrow columns.
+ fill('M606 96v-7h8c4-18 17-27 32-33 16 5 29 14 34 33h8v7Z','url(#agwx-s-roof)')+
+ ink('M610 88h73m-76 8h81m-74-8c4-18 18-27 32-32 17 5 30 14 34 32m-33-33v-8m-17 41c3-14 8-24 16-31 8 7 15 17 20 31','#e4d0ae',.83,1.65)+
+ [ [615,96,138],[631,96,141],[662,96,141],[679,96,138] ].map(([x,y,end])=>
+  fill('M'+x+' '+y+'h6l-1 '+(end-y)+'h-4Z','url(#agwx-s-stone)')+
+  ink('M'+(x-1)+' '+(y+2)+'h8m-7 '+(end-y-4)+'h7','#ebd3b2',.77,1.2)
+ ).join('')+
+ ink('M609 138q36 7 84 0m-88 5q40 7 92 0m-98 5q48 8 101 0','#d9c7a8',.76,1.4)+
+ mist('M185 159l49-9m-88 22 56-9m342-9 53 3m-62 11 89 3','#cfb897',.53)
 );
 
 const gal=tinted('agwx-g',
@@ -89,32 +99,49 @@ const gal=tinted('agwx-g',
  palm(665,81,1.30,-4)+palm(696,87,.82,6)+
  mist('M199 185c134-11 294-24 510-23M257 185c121-9 269-17 439-16m-647-5c80-3 137-4 190-1m-98 12 60-2','#b6aa79',.51)
 );
+// Gudauta: original vector architecture study; reference: Maxim Grachev, Gudauta1.jpg,
+// Wikimedia Commons, CC BY-SA 2.5, https://commons.wikimedia.org/wiki/File:Gudauta1.jpg
 const gudauta=tinted('agwx-gu',
- grad('agwx-gu-distance',[[0,'#8d9c91'],[1,'#536659']])+
- grad('agwx-gu-meadow',[[0,'#65745b'],[1,'#283b34']])+
- grad('agwx-gu-wall',[[0,'#cbb18b'],[1,'#7c7860']])+
- grad('agwx-gu-tiles',[[0,'#a57858'],[1,'#665547']])+
- sheen('agwx-gu-glow','#c2b48b'),
+ grad('agwx-gu-distance',[[0,'#82998f'],[1,'#3a5c55']])+
+ grad('agwx-gu-wood',[[0,'#5e7a66'],[1,'#2d453b']])+
+ grad('agwx-gu-stone',[[0,'#d4bda0'],[.47,'#b0a18b'],[1,'#727568']])+
+ grad('agwx-gu-side',[[0,'#a09b89'],[1,'#656d62']])+
+ grad('agwx-gu-tile',[[0,'#aa7d66'],[1,'#63564f']])+
+ sheen('agwx-gu-glow','#afbb9c'),
  `<rect width="720" height="185" fill="url(#agwx-gu-glow)"/>`+
- fill('M0 69c67-15 118-11 160-24 40-13 66-32 100-30 25 2 46 22 74 27 21 3 48-14 85-16 43-3 61 15 92 20 43 6 104-20 209-32v171H0Z','url(#agwx-gu-distance)',.52)+
- mist('M0 81c104-22 162-18 246-41 32-9 56 2 91 7 50 6 56-12 105-12 40 0 58 13 101 11 58-4 114-18 177-20','#b6bb9c',.53)+
- fill('M0 106c89-15 166-6 213-20 56-17 86-12 126-2 77 20 190-7 255-19 43-8 84 0 126 4v116H0Z','url(#agwx-gu-meadow)',.87)+
- fill('M0 126c107-12 193-11 269-7 75 4 173-1 272-10 80-7 129-8 179-7v83H0Z','#56654f',.62)+
- // Rows of low tiled houses, with the prominent pointed corner tower.
- [[223,115,32,20,.61],[269,119,41,18,.59],[319,113,35,19,.67],[367,111,46,23,.78],[600,106,44,22,.84],[649,113,38,20,.75],[685,102,28,19,.61]].map(([x,y,w,h,a])=>
-   fill(`M${x} ${y}h${w}v${h}h-${w}Z`,'url(#agwx-gu-wall)',a)+
-   fill(`M${x-5} ${y}l${w*.31} -11h${w*.53}l${w*.32} 11z`,'url(#agwx-gu-tiles)',a)+
-   ink(`M${x+w*.24} ${y+7}v5m${w*.30} -5v5m${w*.23} -5v5`,'#3b4a43',a,2)
+ fill('M0 90c72-8 125-21 184-30 59-9 110-23 163-17 55 6 89 15 144 5 65-12 133-28 229-19v156H0Z','url(#agwx-gu-distance)',.56)+
+ mist('M2 95c109-15 142-22 214-36 107-20 123-13 211-4m50-2c73-6 118-26 223-20','#c1cbbb',.42)+
+ fill('M0 110c119-9 172-20 255-17 58 2 89-9 148-13 98-7 177-17 317-17v122H0Z','url(#agwx-gu-wood)',.91)+
+ mist('M31 119c80-8 141-18 203-16m-162 21c61-6 123-12 193-11m292-9c64-13 111-17 158-17','#9eae93',.43)+
+ // Subdued roofline, with even horizontal eaves and quiet details behind the corner house.
+ [[263,128,45,22,10,0.54],[309,115,59,31,13,.66],[365,125,43,22,11,.68],[580,108,66,38,12,.83],[638,126,57,28,14,.71],[704,113,54,32,10,.68]].map(([x,y,w,h,r,a])=>
+   fill(`M${x} ${y}h${w}v${h}h-${w}Z`,'url(#agwx-gu-side)',a)+
+   fill(`M${x-5} ${y}l${r} ${-r}h${w-2*r+10}l${r} ${r}Z`,'url(#agwx-gu-tile)',a)+
+   ink(`M${x-5} ${y}h${w+10}m${-w+14} 9v7m${Math.round(w*.27)} -7v7m${Math.round(w*.27)} -7v7`,'#d4ba9a',a*.6,1.25)
  ).join('')+
- fill('M404 109 457 93 506 96 514 114 565 104 581 108 585 145 405 151Z','url(#agwx-gu-wall)',.91)+
- fill('M452 99v-12l8-9V66l6-6 7-18 5 17 8 7v12l8 8v12Z','#9d9b7b')+
- fill('M460 69l12-24 3-8 3 8 11 24-7-1-7-10-8 10Z','#b2916c')+
- ink('M453 100V87l8-9V69l14-31 13 31v9l7 8v13m-36-11h29m-25-13h19m-15-5v8m11-8v8m-6-17h6','#dfc7a0',.82,1.65)+
- ink('M400 112l55-15m39 0 15 5 7 11 49-10 22 6M406 119l53-15h32l24 13 47-10 19 7m-176 19 54-15h39l18 13 69-15','#d3b891',.63,1.2)+
- [418,433,449,469,486,503,524,541,560,574].map((x,i)=>ink(`M${x} ${i<6?124-(i%3)*2:123-(i-6)*1.8}v6`,'#50604f',.90,2.6)).join('')+
- fill('M0 152c82-8 157-2 232 1 92 3 168-12 239-9 95 6 174 4 249-9v50H0Z','#36483d',.93)+
- mist('M6 163c150-14 218 7 343-5 83-7 203 8 371-12m-606 26c100 6 169 4 232-6m38 8c86-3 141 6 216 0','#b3a77d',.33)+
- [cypress(351,98,.60,'#546551'),cypress(380,105,.47,'#4b5b48'),palm(623,94,.66,-8),palm(704,101,.77,5)].join('')
+ [cypress(358,83,.77,'#4c6856'),cypress(378,91,.59,'#56715c'),cypress(637,69,.99,'#4a6654'),cypress(659,82,.81,'#53715b')].join('')+
+ // Chamfered corner pavilion: horizontal floor lines left, consistent recession right.
+ fill('M390 107h70l24-17h36l55 12v53l-55 9H390Z','url(#agwx-gu-stone)')+
+ fill('M520 98l55 8v49l-55 9Z','url(#agwx-gu-side)')+
+ fill('M386 107l12-13h56l14-10h51l61 18v5l-61-9h-52l-10 9Z','url(#agwx-gu-tile)')+
+ ink('M386 107h71l10-9h52l61 9m-188 4h77m51-11 54 9M391 124h75m-75 18h75m54-23 54 4m-54 15 54-1m-54 18 54-7','#e5ceac',.76,1.4)+
+ [403,421,439,457].map(x=>fill(`M${x} 115h6v8h-6Zm0 15h6v10h-6Zm0 17h6v11h-6Z`,'#4e645b',.89)).join('')+
+ [[531,110],[544,112],[557,114],[568,115]].map(([x,y])=>fill(`M${x} ${y}l5 1v7h-5Zm0 16h5v8h-5Zm0 17h5v8l-5 1Z`,'#44574f',.82)).join('')+
+ // Tall square corner tower, slate-green inset arches, slender finial.
+ fill('M464 161V78l7-4V60l7-3V47h39v10l6 3v14l7 4v77l-10 9h-48Z','url(#agwx-gu-stone)')+
+ fill('M510 48h7v9l6 3v14l7 4v77l-10 9h-8V81l-2-7Z','url(#agwx-gu-side)',.90)+
+ fill('M476 48l19-32 20 32-5 3h-30Z','url(#agwx-gu-tile)')+
+ ink('M475 48l20-32 20 32m-19-32V10m-3 2h6m-29 49h55m-61 17h66m-64 23h62m-62 18h61m-61 21h60m-61 21h54l10-8','#ecd1ad',.92,1.55)+
+ fill('M483 72v-9q0-4 4-6 4 2 4 6v9Zm14 0v-9q0-4 4-6 4 2 4 6v9Zm-17 27V87q0-4 4-6 4 2 4 6v12Zm13 0V87q0-4 4-6 4 2 4 6v12Zm13 0V87q0-4 4-6 4 2 4 6v12Z','#4c675c')+
+ [105,124,145].map(y=>fill(`M478 ${y}h7v9h-7Zm15 0h8v9h-8Zm16 0h7v9h-7Z`,'#4d6c62')).join('')+
+ // Short wraparound balconies: level front rails turn once at the facade edge.
+ [112,132,152].map((y,i)=>
+   fill(`M470 ${y+3}q23 4 49 0l6-4v4l-6 5q-27 4-49 0Z`,'#786f61',.93)+
+   ink(`M470 ${y}q24 4 49 0l6-4m-54 2v3m9-2v4m9-3v4m9-4v4m9-5v4m10-5v4`,i===2?'#cdb69a':'#efd6b2',.75,1.15)
+ ).join('')+
+ fill('M0 166c99-13 190-11 280-6 63 4 123 1 187 4 80 4 166-13 253-14v35H0Z','#34493d',.95)+
+ mist('M0 176c93-14 183-9 256-4m-72 12c108-11 175-7 243-2m110-10c58-3 116-11 182-14m-131 20c41-4 87-8 132-10','#b3ac87',.38)+
+ palm(609,115,.60,5)+palm(680,107,.71,-5)
 );
 
 const ochamchyra=tinted('agwx-oc',
@@ -171,31 +198,58 @@ const afon=tinted('agwx-af',
  mist('M10 163c96-23 204-14 285-4 99 13 148 9 214 3m-473 15c91-9 160-10 246-1m245-16c76-9 125-10 193-30','#a5ab7e',.44)
 );
 
-const gagra=tinted('agwx-ga',
- grad('agwx-ga-hill',[[0,'#748577'],[1,'#344b44']])+
- grad('agwx-ga-water',[[0,'#5e8583'],[1,'#2c4e55']])+
- grad('agwx-ga-pave',[[0,'#98907a'],[1,'#454b43']])+
- grad('agwx-ga-stone',[[0,'#dfc8a4'],[.49,'#b1ab92'],[1,'#7a7e6b']])+
- sheen('agwx-ga-light','#b5b49a'),
- `<rect width="720" height="185" fill="url(#agwx-ga-light)"/>`+
- fill('M0 96c71-9 113-27 172-39 40-8 69-11 104-5 38 6 50 3 75-8 37-17 59-28 90-23 26 5 45 20 74 20 38 0 76-17 116-23 35-5 64-4 89 4v163H0Z','url(#agwx-ga-hill)',.58)+
- fill('M0 111c83-13 160-36 234-38 59-1 89 6 131-3 52-12 87-36 140-36 46 1 77 16 114 9 28-5 62-17 101-13v155H0Z','url(#agwx-ga-hill)',.48)+
- mist('M16 97c82-6 137-35 214-32 64 1 115-1 161-19 46-17 69-19 102-15m63 15c61 4 112-22 164-20','#b6bdac',.36)+
- fill('M0 109c136 2 206-5 310-2 77 2 116 10 155 18v60H0Z','url(#agwx-ga-water)',.81)+
- mist('M2 121c80 4 150-6 233-3m-217 17c70-5 133 3 204-3m-164 17h118m-141 13 96-4','#b9d0c6',.39)+
- fill('M181 185c64-31 109-50 158-56 68-8 150 2 214-6 60-8 99-12 167-10v72Z','url(#agwx-ga-pave)',.91)+
- ink('M182 184c69-35 115-51 163-56 67-6 149 1 204-6m-267 62 100-40m192 39 49-31m-6 29 73-29','#d6c19f',.28,1.15)+
- [cypress(299,51,.96,'#485b4d'),cypress(321,39,1.07,'#465749'),cypress(347,54,.87,'#52624f'),cypress(648,26,1.20,'#4a5c4e'),cypress(672,37,1.11,'#4e6153'),cypress(700,21,1.38,'#435b4d')].join('')+
- // A shallow U-shaped arcade with two square pylons; the fountain sits forward in the plaza.
- fill('M332 82c80 35 228 37 319-7l3 13c-87 47-239 46-323 6Z','url(#agwx-ga-stone)')+
- ink('M332 81c79 37 228 39 319-7m-319 18c83 38 234 44 322-5m-319 13c79 35 230 38 315-6','#efdbb8',.89,1.6)+
- [[341,94,122,17],[369,102,128,18],[399,108,133,20],[431,112,135,20],[465,114,136,21],[501,113,135,21],[537,110,133,20],[572,103,129,19],[604,94,124,18],[633,84,118,12]].map(([x,y,h,w])=>`<path d="M${x} ${h}V${y+7}a${w/2} 8 0 0 1 ${w} 0v${h-y-7}" fill="none" stroke="url(#agwx-ga-stone)" stroke-width="4"/><path d="M${x-2} ${h}h6m${w-6} 0h6m${-w-2} ${y-h+10}a${w/2} 8 0 0 1 ${w} 0" fill="none" stroke="#ead1aa" stroke-opacity=".58" stroke-width="1"/>`).join('')+
- fill('M315 122V79h-6v-7h10V60h24v12h10v7h-6v43h-8V89q-8-11-16 0v33Zm322-3V73h-6v-7h10V54h25v12h10v7h-6v46h-8V85q-8-11-17 0v34Z','url(#agwx-ga-stone)')+
- ink('M307 74h48m-39-15h31m-33 65h34m281-57h49m-39-14h30m-33 68h36M332 126c72 16 137 20 200 13 42-4 86-14 119-22','#e4cfaa',.82,1.35)+
- `<ellipse cx="510" cy="164" rx="72" ry="13" fill="#6f7161" stroke="#dcc6a6" stroke-opacity=".72" stroke-width="1.5"/><ellipse cx="510" cy="160" rx="67" ry="9" fill="url(#agwx-ga-water)" stroke="#8f9e8a" stroke-width="1.2"/>`+
- ink('M505 160h11m-8-1 2-13 2 13m-8-14 6-2 5-4m-5 4 5 2m-5 3q-10-7-20 6m20-6q11-7 20 6m-57 6h17m39 1h20','#ecd6b6',.80,1.1)+
- mist('M355 171h67m-78 5h95m128-27 77-9m-56 31 79-12','#e0caa7',.33)
-);
+const gagra=(()=>{
+ const stone='url(#agwx-ga-stone)';
+ const dado='url(#agwx-ga-dado)';
+ const pavilion=(x,y)=>{
+  const opening=`M${x-10} ${y+50}V${y+30}c0-7 5-12 10-15 5 3 10 8 10 15v20Z`;
+  return `<path d="M${x-19} ${y+50}V${y+11}h-4v-5h5V${y}h36v6h5v5h-4v39Z ${opening}" fill="${stone}" fill-rule="evenodd"/>`+
+   ink(`M${x-22} ${y+6}h44m-43 5h42M${x-10} ${y+49}V${y+30}c0-7 5-12 10-15 5 3 10 8 10 15v19`,'#efdfc4',.76,1.3)+
+   ink(`M${x-17} ${y+17}v32m34-32v32m-38 2h12m18 0h12`,'#f0dec2',.60,1.05)+
+   ink(`M${x-18} ${y}h36m-24 56h15m18 0h15`,'#6c7062',.80,1.15);
+ };
+ const gallery=(from,to,y,slope)=>{
+  const height=28,pitch=(to-from)/8,spread=slope/8;
+  const mask=Array.from({length:8},(_,i)=>{
+   const x=from+i*pitch+1.8,w=pitch-3.6,right=x+w;
+   const yL=y+(x-from)*slope/(to-from)+height,yR=y+(right-from)*slope/(to-from)+height,top=y+i*spread;
+   const t=n=>n.toFixed(2),middle=x+w/2,spring=top+17,crown=top+10;
+   return `M${t(x)} ${t(yL)}V${t(spring)}C${t(x)} ${t(crown+3)} ${t(middle-2)} ${t(crown+1)} ${t(middle)} ${t(crown)}C${t(middle+2)} ${t(crown+1)} ${t(right)} ${t(crown+3)} ${t(right)} ${t(spring)}V${t(yR)}`;
+  });
+  const bands=`M${from} ${y}L${to} ${y+slope}v${height}L${from} ${y+height}Z`;
+  return `<path d="${bands} ${mask.map(d=>d+'Z').join(' ')}" fill="${stone}" fill-rule="evenodd"/>`+
+   ink(`M${from} ${y}L${to} ${y+slope}m${from-to} ${3-slope}L${to} ${y+slope+3}`,'#f0dec2',.8,1.35)+
+   ink(mask.join(' '),'#eddbc0',.49,.75);
+ };
+ return tinted('agwx-ga',
+  grad('agwx-ga-hill',[[0,'#7a8b7e'],[1,'#374f47']])+
+  grad('agwx-ga-water',[[0,'#73918c'],[1,'#385b60']])+
+  grad('agwx-ga-pave',[[0,'#9a907b'],[1,'#4d5347']])+
+  grad('agwx-ga-stone',[[0,'#eddebf'],[.42,'#c1b59b'],[1,'#8c8e78']])+
+  grad('agwx-ga-dado',[[0,'#b6ad96'],[1,'#797d6e']])+
+  sheen('agwx-ga-light','#aebda9'),
+  `<rect width="720" height="185" fill="url(#agwx-ga-light)"/>`+
+  fill('M0 99c91-19 163-51 240-45 66 4 104 20 146-5 51-29 98-26 148-22 55 4 108-29 186-20v178H0Z','url(#agwx-ga-hill)',.53)+
+  fill('M0 111c108-26 176-38 231-27 57 12 90 4 156-15 77-22 115-24 154-22 65 4 127-25 179-22v160H0Z','url(#agwx-ga-hill)',.53)+
+  mist('M14 103c82-11 160-42 233-31 55 8 111 14 169-17 33-17 75-14 118-13m22-4c68-6 116-28 164-27','#b7c5ae',.39)+
+  fill('M0 105c104 1 173 6 246-1l136 25v56H0Z','url(#agwx-ga-water)',.76)+
+  mist('M12 120c91-5 144 2 227 0m-209 13c60 1 94-5 152-4m-133 17 114-4m-124 23 103-4','#cae0d5',.34)+
+  fill('M125 185c88-39 158-51 220-59 74-10 122-4 159-2 37-2 86-8 153 1l63 8v52Z','url(#agwx-ga-pave)',.91)+
+  ink('M134 184c87-38 153-50 213-58 60-7 111-5 157-2m-265 61 101-41m-22 41 71-42m188 41-28-36m112 36-74-38m127 31-79-31','#d1bd9d',.24,1.1)+
+  [cypress(280,50,.99,'#4a6253'),cypress(298,60,.88,'#587261'),cypress(366,58,.71,'#536b5b'),cypress(611,61,.62,'#4c6657'),cypress(706,42,1.13,'#465f52')].join('')+
+  // Four identical arched pavilions and three galleries, foreshortened around the square.
+  gallery(336,423,92,5)+gallery(458,544,97,0)+gallery(578,665,97,-5)+
+  pavilion(319,70)+pavilion(441,75)+pavilion(561,75)+pavilion(682,70)+
+  fill('M299 122l122 7h160l122-7v6l-122 7H421l-122-7Z',dado,.87)+
+  ink('M297 122l124 7h160l124-7m-404 7 120 7h160l120-8','#e1c9a8',.71,1.35)+
+  // Circular basin in perspective; its central pedestal carries a tiny dove silhouette.
+  `<ellipse cx="501" cy="163" rx="66" ry="12.5" fill="${dado}" stroke="#dfc7a4" stroke-opacity=".8" stroke-width="1.3"/><ellipse cx="501" cy="159" rx="62" ry="9.1" fill="url(#agwx-ga-water)" stroke="#d7c9a8" stroke-opacity=".78" stroke-width="1.35"/>`+
+  fill('M493 159h16l-4-4-1-13h-6l-1 13Z','#c6baa2')+
+  fill('M499 142l-5-3-4-5 9 2 3 3 5-3 3-5 2 4 4 1-4 2-3 4-6 2Z','#f2e4cb')+
+  ink('M497 156q-10-9-19-1m27 1q9-9 18-1m-59 5h16m41 0h16m-48 3h23','#d2e1d5',.71,1)+
+  mist('M364 171h61m-43 7h56m125-4 61 1m-51-23 48-5','#dfccb0',.35)
+ );
+})();
 
 const pitsunda=tinted('agwx-p',
  grad('agwx-p-ridge',[[0,'#779891'],[1,'#304d50']])+
