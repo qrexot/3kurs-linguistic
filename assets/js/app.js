@@ -37,16 +37,11 @@
  const pdfAllowed=()=>pdfVisible()&&!copyDisabled;
  function pdfButton(){
   const glyph='<svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v12m-4-4 4 4 4-4M5 16v4h14v-4"/></svg>';
-  return `<div class="reader-pdf-entry" ${pdfVisible()?'':'hidden'}><button type="button" class="reader-pdf-trigger" aria-controls="reader-pdf-feedback" ${copyDisabled?'':'aria-haspopup="dialog"'}>${glyph}<span>Транскрипции в PDF</span></button><div class="reader-pdf-feedback" id="reader-pdf-feedback" role="status" hidden></div></div>`;
+  return `<div class="reader-pdf-entry" ${pdfVisible()?'':'hidden'}><button type="button" class="reader-pdf-trigger" aria-haspopup="dialog" aria-label="Скачать транскрипции в PDF">${glyph}<span>Скачать PDF</span></button></div>`;
  }
  function syncPdfExport(){
   const entry=$('.reader-pdf-entry');
-  if(entry){
-   entry.hidden=!pdfVisible();
-   const button=entry.querySelector('button'),feedback=entry.querySelector('[role=status]');
-   if(copyDisabled)button.removeAttribute('aria-haspopup');
-   else {button.setAttribute('aria-haspopup','dialog');feedback.hidden=true;feedback.textContent='';}
-  }
+  if(entry)entry.hidden=!pdfVisible();
   if(!pdfAllowed())pdfModule?.closeSubjectPdf();
  }
  function bindPdfExport(preferred=()=>null){
@@ -54,17 +49,12 @@
   if(!button)return;
   button.onclick=async()=>{
    if(!pdfVisible()||button.disabled)return;
-   if(copyDisabled){
-    const feedback=$('#reader-pdf-feedback');feedback.hidden=false;
-    feedback.textContent='Для этого аккаунта отключено копирование текста, поэтому скачать PDF нельзя.';
-    return;
-   }
    button.disabled=true;
    try{
-    pdfModule??=await import('./subject-pdf.js?v=20261218-subject-pdf');
-    if(button.isConnected&&pdfAllowed())pdfModule.openSubjectPdf({subjects,initial:preferred(),trigger:button,allowed:pdfAllowed});
+    pdfModule??=await import('./subject-pdf.js?v=20261218-pdf-dialog');
+    if(button.isConnected&&pdfVisible())pdfModule.openSubjectPdf({subjects,initial:preferred(),trigger:button,allowed:pdfAllowed,visible:pdfVisible});
    }catch{
-    if(button.isConnected&&pdfAllowed())toast('Не удалось открыть выгрузку PDF. Попробуй ещё раз.');
+    if(button.isConnected&&pdfVisible())toast('Не удалось открыть выгрузку PDF. Попробуй ещё раз.');
    }finally{button.disabled=false;}
   };
  }
@@ -847,7 +837,7 @@
     const access=await VisitorAccess.status();
     if(!access?.allowed){reloadForLogin();return}
     const nextCopyDisabled=access.copy_disabled===true;
-    if(copyDisabled!==nextCopyDisabled){copyDisabled=nextCopyDisabled;syncCopyButton();syncPdfExport()}
+    if(copyDisabled!==nextCopyDisabled){copyDisabled=nextCopyDisabled;pdfModule?.closeSubjectPdf();syncCopyButton();syncPdfExport()}
     scheduleExpiry(access);
    }catch{ /* Retry on the next check. The local deadline stays in place. */ }
    finally{checkingAccess=false}
