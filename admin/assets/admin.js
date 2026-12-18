@@ -829,39 +829,100 @@ function quickJump(){
   if(!bar||$('#jump-open'))return;
   const button=document.createElement('button');
   button.className='btn ghost';button.id='jump-open';button.type='button';
-  button.title='Поиск по разделам (Ctrl + K)';button.setAttribute('aria-label',button.title);
+  button.title='Поиск по разделам (Ctrl + K)';button.setAttribute('aria-label','Разделы');
+  button.setAttribute('aria-haspopup','dialog');button.setAttribute('aria-controls','admin-jump');
+  button.setAttribute('aria-expanded','false');
   button.innerHTML=icon('search')+'<span>Разделы</span>';
   bar.prepend(button);
+
   const dialog=document.createElement('dialog');
-  dialog.id='admin-jump';dialog.setAttribute('aria-label','Переход к разделу');
-  dialog.innerHTML='<form method="dialog"><input type="search" autocomplete="off" autofocus placeholder="Найти раздел…" aria-label="Найти раздел"><button aria-label="Закрыть" type="button">×</button></form><nav></nav><p hidden>Раздел не найден</p>';
+  dialog.id='admin-jump';dialog.setAttribute('aria-labelledby','admin-jump-title');
+  dialog.innerHTML=`
+    <header class="jump-header">
+      <div class="jump-heading"><span>AGU Notes · Управление</span><h2 id="admin-jump-title">Разделы</h2></div>
+      <button class="jump-close" aria-label="Закрыть" type="button" autofocus><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" aria-hidden="true"><path d="m6 6 12 12M18 6 6 18"/></svg></button>
+      <form class="jump-search" method="dialog">${icon('search')}<input type="search" autocomplete="off" placeholder="Найти раздел…" aria-label="Найти раздел"></form>
+    </header>
+    <div class="jump-scroll"><nav aria-label="Разделы панели управления"></nav>
+      <div class="jump-empty" hidden role="status"><strong>Раздел не найден</strong><span>Попробуй другое название.</span></div>
+    </div>
+    <footer class="jump-footer" aria-hidden="true"><span><kbd>↑</kbd> <kbd>↓</kbd> выбор</span><span><kbd>Enter</kbd> открыть</span><span><kbd>Esc</kbd> закрыть</span></footer>`;
   const input=dialog.querySelector('input'),nav=dialog.querySelector('nav');
-  const links=Array.from(document.querySelectorAll('.sidebar .admin-create-shortcut,.side-nav a[href]'),source=>{
-    const link=document.createElement('a');link.href=source.href;link.textContent=source.textContent.trim();
-    if(source.hasAttribute('aria-current'))link.setAttribute('aria-current','page');
-    nav.append(link);return link;
-  });
+  const scroller=dialog.querySelector('.jump-scroll'),close=dialog.querySelector('.jump-close'),empty=dialog.querySelector('.jump-empty');
+  const links=[],groups=[];
+  const normalize=text=>text.trim().toLocaleLowerCase('ru').replaceAll('ё','е');
+  function add(source,target,featured=false){
+    const link=document.createElement('a');
+    link.className=featured?'jump-link jump-featured':'jump-link';
+    link.href=source.href;
+    const glyph=source.querySelector('svg')?.cloneNode(true);
+    if(glyph){glyph.setAttribute('aria-hidden','true');link.append(glyph);}
+    const label=document.createElement('span');label.className='jump-label';label.textContent=source.textContent.trim();
+    link.append(label);
+    if(source.getAttribute('aria-current')==='page'){
+      link.setAttribute('aria-current','page');
+      const status=document.createElement('span');status.className='jump-current';status.textContent='Сейчас';link.append(status);
+    }else if(featured){
+      const arrow=document.createElement('span');arrow.className='jump-arrow';arrow.setAttribute('aria-hidden','true');arrow.textContent='→';link.append(arrow);
+    }
+    target.append(link);links.push({link,label:normalize(label.textContent)});
+    return link;
+  }
+  const create=$('.sidebar .admin-create-shortcut');
+  if(create)add(create,nav,true);
+  const sections=[...document.querySelectorAll('.side-nav .admin-nav-section')];
+  if(sections.length){
+    sections.forEach((source,i)=>{
+      const group=document.createElement('section');group.className='jump-group';
+      const title=document.createElement('h3');title.id='admin-jump-group-'+i;
+      title.textContent=source.querySelector('.admin-nav-heading')?.textContent.trim()||'Разделы';
+      group.setAttribute('aria-labelledby',title.id);
+      const list=document.createElement('div');list.className='jump-links';
+      group.append(title,list);nav.append(group);
+      groups.push({group,items:[...source.querySelectorAll('a[href]')].map(a=>add(a,list))});
+    });
+  }else{
+    document.querySelectorAll('.side-nav a[href]').forEach(a=>add(a,nav));
+  }
   document.body.append(dialog);
-  input.oninput=()=>{
-    const term=input.value.trim().toLowerCase();
-    links.forEach(link=>link.hidden=!link.textContent.toLowerCase().includes(term));
-    dialog.querySelector('p').hidden=links.some(link=>!link.hidden);
-  };
-  dialog.querySelector('button').onclick=()=>dialog.close();
+  function filter(){
+    const term=normalize(input.value);
+    links.forEach(({link,label})=>link.hidden=!label.includes(term));
+    groups.forEach(({group,items})=>group.hidden=items.every(link=>link.hidden));
+    empty.hidden=links.some(({link})=>!link.hidden);
+    scroller.scrollTop=0;
+  }
+  input.addEventListener('input',filter);
+  close.onclick=()=>dialog.close();
+  dialog.addEventListener('close',()=>{
+    button.setAttribute('aria-expanded','false');
+    if(button.isConnected)button.focus({preventScroll:true});
+  });
+  dialog.addEventListener('click',event=>{
+    if(event.target!==dialog)return;
+    const b=dialog.getBoundingClientRect();
+    if(event.clientX<b.left||event.clientX>b.right||event.clientY<b.top||event.clientY>b.bottom)dialog.close();
+  });
   dialog.addEventListener('keydown',event=>{
-    if(!['ArrowUp','ArrowDown'].includes(event.key))return;
-    const shown=links.filter(link=>!link.hidden);
+    if(!['ArrowUp','ArrowDown'].includes(event.key)||event.altKey||event.ctrlKey||event.metaKey)return;
+    const shown=links.filter(({link})=>!link.hidden).map(({link})=>link);
     if(!shown.length)return;
     event.preventDefault();
     const index=shown.indexOf(document.activeElement);
     const next=index<0?(event.key==='ArrowDown'?0:shown.length-1):(index+(event.key==='ArrowDown'?1:-1)+shown.length)%shown.length;
     shown[next].focus();
   });
-  dialog.querySelector('form').onsubmit=e=>{e.preventDefault();links.find(link=>!link.hidden)?.click()};
-  button.onclick=()=>{input.value='';input.oninput();dialog.showModal();nav.scrollTop=0;input.focus()};
+  dialog.querySelector('form').onsubmit=e=>{e.preventDefault();links.find(({link})=>!link.hidden)?.link.click();};
+  function open(focusSearch){
+    if(dialog.open)return;
+    input.value='';filter();dialog.showModal();
+    button.setAttribute('aria-expanded','true');
+    if(focusSearch)input.focus({preventScroll:true});
+  }
+  button.onclick=()=>open(!matchMedia('(pointer: coarse)').matches);
   document.addEventListener('keydown',e=>{
     if((e.ctrlKey||e.metaKey)&&e.code==='KeyK'&&button.isConnected&&!document.querySelector('dialog[open]')){
-      e.preventDefault();button.click();
+      e.preventDefault();open(true);
     }
   });
  }

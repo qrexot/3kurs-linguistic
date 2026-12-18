@@ -323,10 +323,6 @@ body.admin.quiet-admin #main>.loading:after {
  body.admin.quiet-admin #main>.loading:after {animation:admin-wait 1s ease-in-out infinite alternate}
  @keyframes admin-wait {from{opacity:.55}to{opacity:1}}
 }
-body.admin.quiet-admin #admin-jump nav a[aria-current]::after {content:"Сейчас";margin-left:auto;font-size:11px;color:#d49379}
-body.admin.quiet-admin #admin-jump nav a:focus-visible {outline-offset:-2px}
-body.admin.quiet-admin #admin-jump input {border-radius:9px}
-body.admin.quiet-admin #admin-jump input:focus {outline:1px solid #826054}
 body.admin.quiet-admin #main .quiet-fold {min-width:0}
 body.admin.quiet-admin #main .quiet-fold-body {min-width:0;max-width:100%;box-sizing:border-box}
 body.admin.quiet-admin #main .quiet-danger .btn {max-width:100%;white-space:normal}
