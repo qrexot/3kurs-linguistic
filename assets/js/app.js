@@ -344,7 +344,7 @@
   let dispose,abandoned=false;
   const cancel=()=>{abandoned=true;dispose?.();if(cancelWeather===cancel)cancelWeather=null;};
   cancelWeather=cancel;
-  (weatherModule??=import('./local-weather.js?v=20261218-city-detail')).then(module=>{
+  (weatherModule??=import('./local-weather.js?v=coast-e4e3b05')).then(module=>{
    if(!abandoned&&widget.isConnected)dispose=module.mountWeather(widget);
   }).catch(()=>{
    weatherModule=null;
