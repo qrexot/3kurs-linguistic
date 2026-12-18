@@ -51,7 +51,7 @@
    if(!pdfVisible()||button.disabled)return;
    button.disabled=true;
    try{
-    pdfModule??=await import('./subject-pdf.js?v=20261218-pdf-picker');
+    pdfModule??=await import('./subject-pdf.js?v=20261218-pdf-header');
     if(button.isConnected&&pdfVisible())pdfModule.openSubjectPdf({subjects,initial:preferred(),trigger:button,allowed:pdfAllowed,visible:pdfVisible});
    }catch{
     if(button.isConnected&&pdfVisible())toast('Не удалось открыть выгрузку PDF. Попробуй ещё раз.');

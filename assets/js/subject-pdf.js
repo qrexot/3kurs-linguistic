@@ -189,8 +189,7 @@ export function openSubjectPdf({subjects,initial,trigger,allowed,visible=allowed
  dialog.innerHTML=`
   <form class="subject-pdf-card">
     <header class="subject-pdf-head">
-      <div class="subject-pdf-heading-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M13 3H6a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V10l-7-7Zm0 0v7h7M8 14h8m-8 3h6"/></svg></div>
-      <div><h2 id="subject-pdf-title">Транскрипции в PDF</h2><p>Один предмет, один файл</p></div>
+      <h2 id="subject-pdf-title">Транскрипции в PDF</h2>
       <button class="subject-pdf-close" type="button" aria-label="Закрыть"><svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><path d="m6 6 12 12M18 6 6 18"/></svg></button>
     </header>
     <div class="subject-pdf-body">
@@ -213,11 +212,11 @@ export function openSubjectPdf({subjects,initial,trigger,allowed,visible=allowed
   </form>`;
  const form=dialog.querySelector('form'),status=dialog.querySelector('[role=status]');
  const button=dialog.querySelector('[type=submit]'),ready=dialog.querySelector('.subject-pdf-ready'),label=button.querySelector('span');
- const done=dialog.querySelector('.subject-pdf-done'),picker=dialog.querySelector('.subject-pdf-picker'),notice=dialog.querySelector('.subject-pdf-locked');
+ const done=dialog.querySelector('.subject-pdf-done'),picker=dialog.querySelector('.subject-pdf-picker'),notice=dialog.querySelector('.subject-pdf-locked'),note=dialog.querySelector('.subject-pdf-note');
  let restricted=!allowed();
  const selection=()=>picker.querySelector('input:checked')?.value||'';
  function showLocked(){
-  restricted=true;picker.hidden=true;notice.hidden=false;status.textContent='';button.hidden=true;ready.hidden=true;done.hidden=false;picker.disabled=true;dialog.querySelector('.subject-pdf-note').hidden=true;
+  restricted=true;picker.hidden=true;notice.hidden=false;status.textContent='';button.hidden=true;ready.hidden=true;done.hidden=false;picker.disabled=true;note.hidden=true;
   if(dialog.open)done.focus({preventScroll:true});
  }
  const grouped=[['Активные предметы',subjects.filter(s=>!s.archived_at)],['Архив',subjects.filter(s=>s.archived_at)]];
@@ -243,7 +242,7 @@ export function openSubjectPdf({subjects,initial,trigger,allowed,visible=allowed
  let objectUrl='',run=0,downloaded=false;
  const clear=()=>{
   if(objectUrl){const url=objectUrl;if(downloaded)setTimeout(()=>URL.revokeObjectURL(url),15000);else URL.revokeObjectURL(url);}
-  objectUrl='';downloaded=false;ready.removeAttribute('href');ready.hidden=true;button.hidden=restricted;button.disabled=restricted||!selection();
+  objectUrl='';downloaded=false;ready.removeAttribute('href');ready.hidden=true;button.hidden=restricted;button.disabled=restricted||!selection();note.hidden=restricted;
  };
  button.disabled=!selection();
  if(restricted)showLocked();
@@ -260,6 +259,7 @@ export function openSubjectPdf({subjects,initial,trigger,allowed,visible=allowed
   event.preventDefault();
   const subject=subjects.find(s=>s.id===selection());
   if(!subject||button.disabled||!allowed())return;
+  const moveFocus=button.matches(':focus-visible');
   const token=++run,live=()=>token===run&&dialog.open&&allowed();
   clear();picker.disabled=true;button.disabled=true;form.setAttribute('aria-busy','true');
   label.textContent='Подготовка…';status.textContent='Загружаем транскрипции…';
@@ -276,8 +276,10 @@ export function openSubjectPdf({subjects,initial,trigger,allowed,visible=allowed
    ready.href=objectUrl;
    ready.download=(subject.name.replace(/[\\/:*?"<>|]/g,' ').trim().slice(0,90)||'Предмет')+' — полные транскрипции.pdf';
    ready.hidden=false;button.hidden=true;
-   status.textContent='PDF готов · транскрипций: '+rows.length;
-   ready.focus({preventScroll:true});
+   note.hidden=true;
+   const formForCount={one:'транскрипция',few:'транскрипции',many:'транскрипций'}[new Intl.PluralRules('ru').select(rows.length)]||'транскрипций';
+   status.textContent='PDF готов · '+rows.length+' '+formForCount;
+   if(moveFocus)ready.focus({preventScroll:true});
   }catch(error){
    if(live()&&error.name!=='AbortError')status.textContent='Не удалось подготовить PDF. Попробуй ещё раз.';
   }finally{

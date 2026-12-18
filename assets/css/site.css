@@ -1525,22 +1525,17 @@ body.awaiting-access{min-height:100svh;background:radial-gradient(ellipse at 50%
 .subject-pdf-dialog::backdrop{background:#0b0909c7}
 .subject-pdf-card{display:grid;grid-template-rows:auto minmax(0,1fr) auto;max-height:min(690px,calc(100dvh - 26px));margin:0}
 .subject-pdf-head{
- position:relative;display:grid;grid-template-columns:46px minmax(0,1fr);align-items:center;gap:13px;
- padding:21px 64px 19px 22px;border-bottom:1px solid #433831;
- background:radial-gradient(ellipse at 94% 0%,#3e2c24,transparent 77%),#272220;
+ display:grid;grid-template-columns:minmax(0,1fr) 44px;align-items:center;gap:8px;
+ min-height:60px;padding:7px 12px 7px 22px;border-bottom:1px solid #39322f;background:#242220;
 }
-.subject-pdf-heading-icon{
- display:grid;place-items:center;width:46px;height:46px;border:1px solid #745246;
- border-radius:12px;background:#362923;color:#edaa8e;
+.subject-pdf-head h2{
+ margin:0;color:#f2eeec;font:550 clamp(20px,5.4vw,23px)/1.2 var(--font-display);letter-spacing:-.025em;
 }
-.subject-pdf-heading-icon svg{width:22px;height:22px}
-.subject-pdf-head h2{margin:0;color:#f8efeb;font:550 clamp(21px,5.7vw,27px)/1.16 var(--font-display);letter-spacing:-.033em}
-.subject-pdf-head p{margin:5px 0 0;color:#c9b6ad;font:400 12px/1.35 var(--font-ui)}
 .subject-pdf-close{
- position:absolute;top:10px;right:10px;display:grid;place-items:center;width:44px;height:44px;padding:0;
- border:1px solid transparent;border-radius:9px;background:transparent;color:#dec9bd;cursor:pointer;
+ display:grid;place-items:center;width:44px;height:44px;padding:0;
+ border:0;border-radius:8px;background:transparent;color:#c8bbb5;cursor:pointer;
 }
-.subject-pdf-close:hover{background:#42332c;border-color:#564338}
+.subject-pdf-close:hover{background:#342d29;color:#fff1e8}
 .subject-pdf-close .icon{width:17px;height:17px}
 .subject-pdf-body{
  min-height:0;overflow:auto;overscroll-behavior:contain;padding:17px 22px;
@@ -1581,7 +1576,7 @@ body.awaiting-access{min-height:100svh;background:radial-gradient(ellipse at 50%
 .subject-pdf-picker:disabled input:not(:checked)+.subject-pdf-option-row{opacity:.58}
 .subject-pdf-note,.subject-pdf-status{margin:0;color:#c8bab3;font:400 12px/1.55 var(--font-ui);overflow-wrap:anywhere}
 .subject-pdf-status:empty{display:none}
-.subject-pdf-status:not(:empty){padding:9px 11px;border:1px solid #563d33;border-radius:8px;background:#2d2420;color:#f0bda8}
+.subject-pdf-status:not(:empty){padding:2px 0;color:#e7b6a0}
 .subject-pdf-locked{
  display:grid;grid-template-columns:32px minmax(0,1fr);gap:10px;align-items:start;
  padding:13px;border:1px solid #523d34;border-radius:11px;background:#2b2320;
@@ -1603,9 +1598,7 @@ body.awaiting-access{min-height:100svh;background:radial-gradient(ellipse at 50%
 .reader-pdf-trigger:focus-visible,.subject-pdf-dialog :is(button,a,select):focus-visible{outline:2px solid #efa88b;outline-offset:2px}
 @media (max-width:600px){
  .reader-pdf-trigger{min-height:44px}
- .subject-pdf-head{grid-template-columns:38px minmax(0,1fr);gap:10px;padding:17px 55px 16px 15px}
- .subject-pdf-heading-icon{width:38px;height:38px;border-radius:10px}
- .subject-pdf-heading-icon svg{width:19px;height:19px}
+ .subject-pdf-head{min-height:56px;padding:5px 7px 5px 15px}
  .subject-pdf-body,.subject-pdf-footer{padding-inline:15px}
  .subject-pdf-option-row{min-height:45px}
 }
