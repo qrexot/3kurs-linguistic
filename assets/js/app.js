@@ -148,6 +148,7 @@
    if(deviceId)DB.rpc('record_navigation',{p_device_id:deviceId,p_page:page}).catch(()=>{});
    if(page!=='reader')document.body.classList.remove('reading-focus');
 
+   cancelWeather?.();
    if(page==='subjects')subjectPage();
    else if(page==='reader')await reader(lecture);
    else if(page==='privacy')await privacy(content);
@@ -296,16 +297,17 @@
   daily:'weather_code,temperature_2m_max,temperature_2m_min'
  });
 
+ // Inline symbols share the site's palette. Only the current conditions move.
  const weatherCloud = '<path d="M6 16a3.5 3.5 0 0 1-.4-7 5 5 0 0 1 9.3-1.3A4.2 4.2 0 1 1 18 16Z"/>';
  const weatherIcons = {
   sun:'<circle cx="12" cy="12" r="4"/><path d="M12 2v2m0 16v2M2 12h2m16 0h2M5 5l1.5 1.5m11 11L19 19m0-14-1.5 1.5m-11 11L5 19"/>',
-  moon:'<path d="M20.5 14A8.6 8.6 0 0 1 10 3.5 8.8 8.8 0 1 0 20.5 14Z"/>',
+  moon:'<path d="M17 3v5m-2.5-2.5h5M21 10h.01"/><path d="M20.5 14A8.6 8.6 0 0 1 10 3.5 8.8 8.8 0 1 0 20.5 14Z"/>',
   partial:'<path d="M3 8h1m3-5v1m3.6.4-.7.7M4.4 4.4l.7.7M5 11.5a3.5 3.5 0 0 1 6-3.5M7 18a3 3 0 1 1 .1-6 4.2 4.2 0 0 1 7.6-1.2A3.6 3.6 0 1 1 18 18Z"/>',
   cloud:weatherCloud,
   fog:'<path d="M6 13a3 3 0 0 1-.3-6 5 5 0 0 1 9.2-1 3.6 3.6 0 1 1 3.4 7M4 17h16M7 21h10"/>',
-  rain:weatherCloud+'<path d="m9 18-1 2m5-2-1 2m5-2-1 2"/>',
-  snow:weatherCloud+'<path d="M8 20h.01m4 1h.01m4-1h.01"/>',
-  storm:weatherCloud+'<path d="m13 15-3 4h3l-2 4"/>',
+  rain:weatherCloud+'<path class="wx-drops" d="m8 18-1.4 3m6-3-1.4 3m6-3-1.4 3"/>',
+  snow:weatherCloud+'<path class="wx-drops" stroke-width="2.4" d="M7 19h.01m5 2h.01m5-2h.01"/>',
+  storm:weatherCloud+'<path d="m13 13-4 5h4l-2 4 5-6h-4l1-3" fill="currentColor" stroke-width=".8"/>',
   unknown:'<path d="M9 12h6"/>'
  };
 
@@ -324,7 +326,7 @@
  }
 
  function weatherIcon(name){
-  return `<svg class="local-weather-symbol" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${weatherIcons[name]}</svg>`;
+  return `<svg class="local-weather-symbol wx-${name}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${weatherIcons[name]}</svg>`;
  }
 
  function weatherTemperature(value){
@@ -335,23 +337,40 @@
 
  function localWeatherMarkup(){
   return `<section class="local-weather" aria-labelledby="local-weather-title">
+   <div class="wx-layout">
     <div class="local-weather-now">
-      <div class="local-weather-place"><h2 id="local-weather-title">Сухум</h2><span>Местное время</span></div>
-      <div class="local-weather-live">
-        <time class="local-weather-clock"></time>
-        <div class="local-weather-current" hidden></div>
+      <svg class="wx-horizon" aria-hidden="true" viewBox="0 0 420 54" preserveAspectRatio="none">
+        <path d="M0 29 28 17 46 22 85 11 113 24 134 19 161 29 196 22 217 24 253 7 267 13 277 11 316 25 360 14 374 18 420 3V54H0Z" fill="currentColor" opacity=".07"/>
+        <path d="m0 33 46-9 13 2 22-6 38 12 26-2 17 5 33-5 12 3 35-7 22-9 23 9 18-4 29 5 28-10 14 3 44-11" stroke="currentColor" fill="none" opacity=".27"/>
+        <path d="M0 24q29 4 58 11l55 2 71 5H0Zm420-4-42 10-32 1-25 7-65 4h164Z" fill="currentColor" opacity=".16"/>
+        <path d="M0 42h420M22 47h60m10 0h24m45 3h37m13-4h43m77 2h58" stroke="currentColor" opacity=".22"/>
+      </svg>
+      <div class="wx-local">
+        <h2 id="local-weather-title"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M20 10c0 5-8 12-8 12S4 15 4 10a8 8 0 1 1 16 0Z"/><circle cx="12" cy="10" r="2.8"/></svg>Сухум</h2>
+        <time class="local-weather-clock" aria-label="Местное время"></time>
+        <time class="local-weather-date"></time>
       </div>
-      <p class="local-weather-date"></p>
+      <div class="local-weather-current" hidden></div>
     </div>
     <div class="local-weather-outlook">
-      <header class="local-weather-header"><h3>Прогноз на 4 дня</h3></header>
+      <h3 class="local-weather-header">Прогноз на 4 дня</h3>
       <p class="local-weather-status" role="status">Загружаем прогноз…</p>
       <ul class="local-weather-days" hidden></ul>
     </div>
+   </div>
   </section>`;
  }
 
+ let cancelWeather;
+ function validWeather(data,today){
+  const daily=data?.daily;
+  return !!data?.current && daily?.time?.[0]===today &&
+   ['time','temperature_2m_max','temperature_2m_min','weather_code'].every(key=>Array.isArray(daily[key])&&daily[key].length>=4) &&
+   daily.time.slice(0,4).every(day=>typeof day==='string'&&/^\d{4}-\d{2}-\d{2}$/.test(day)&&Number.isFinite(Date.parse(day+'T00:00:00Z')));
+ }
+
  function startLocalWeather(widget){
+  cancelWeather?.();
   if(!widget) return;
   const clock = widget.querySelector('.local-weather-clock');
   const localDate = widget.querySelector('.local-weather-date');
@@ -364,7 +383,9 @@
    const {daily} = data;
    const now = data.current;
    const [symbol, condition] = weatherCondition(now.weather_code, now.is_day !== 0);
-   current.innerHTML = `${weatherIcon(symbol)}<b>${weatherTemperature(now.temperature_2m)}</b><span>${condition}</span>`;
+   widget.dataset.sky = now.is_day === 0 ? 'night' : 'day';
+   const temperature=weatherTemperature(now.temperature_2m);
+   current.innerHTML = `<div class="wx-reading">${weatherIcon(symbol)}<b>${temperature}${temperature==='—'?'':'<small>C</small>'}</b></div><span>${condition}</span>`;
    current.hidden = false;
    days.innerHTML = daily.time.slice(0,4).map((day,index) => {
     const [mark, description] = weatherCondition(daily.weather_code[index]);
@@ -380,8 +401,8 @@
   async function loadForecast(today){
    loading = true;
    const cached = storage.get(weatherCacheKey);
-   const canReuse = cached?.data?.daily?.time?.[0] === today;
-   if(canReuse) showForecast(cached.data);
+   const canReuse = Number.isFinite(cached?.savedAt) && validWeather(cached.data,today);
+   if(canReuse && days.hidden) showForecast(cached.data);
    try{
     if(canReuse && Date.now() - cached.savedAt < weatherRefresh){
      refreshAt = cached.savedAt + weatherRefresh;
@@ -390,8 +411,7 @@
     const response = await fetch(weatherUrl, {signal:AbortSignal.timeout(8000)});
     if(!response.ok) throw new Error('weather_unavailable');
     const data = await response.json();
-    const daily = data.daily;
-    if(!data.current || !Array.isArray(daily?.time) || daily.time.length < 4 || daily.time[0] !== today) throw new Error('weather_incomplete');
+    if(!validWeather(data,today)) throw new Error('weather_incomplete');
     if(lastDay !== today) return;
     const savedAt = Date.now();
     storage.set(weatherCacheKey,{data,savedAt});
@@ -413,10 +433,12 @@
    if(clock.textContent !== time){
     clock.textContent = time;
     clock.dateTime = time;
+    clock.setAttribute('aria-label','Местное время '+time);
    }
    const today = sukhumDay.format(now);
    if(today !== lastDay){
     lastDay = today;
+    localDate.dateTime = today;
     localDate.textContent = sukhumDate.format(now);
     refreshAt = 0;
     current.hidden = true;
@@ -427,11 +449,25 @@
    if(!loading && Date.now() >= refreshAt) void loadForecast(today);
   }
 
-  const timer = setInterval(() => {
-   if(widget.isConnected) tick();
-   else clearInterval(timer);
-  }, 5000);
-  tick();
+  // Sync to minute boundaries. A hidden tab has no pending clock timer.
+  let timer;
+  function stop(){
+   clearTimeout(timer);
+   document.removeEventListener('visibilitychange',sync);
+   window.removeEventListener('pageshow',sync);
+   if(cancelWeather===stop)cancelWeather=null;
+  }
+  function sync(){
+   clearTimeout(timer);
+   if(!widget.isConnected){stop();return}
+   if(document.hidden)return;
+   tick();
+   timer=setTimeout(sync,60000-Date.now()%60000+25);
+  }
+  cancelWeather=stop;
+  document.addEventListener('visibilitychange',sync);
+  window.addEventListener('pageshow',sync);
+  sync();
  }
 
  function library(){
@@ -878,7 +914,7 @@
   navigateTo(location.href,{pop:true});
  });
 
- window.addEventListener('session-lost',()=>{clearTimeout(accessExpiry);Chats.close();try{sessionStorage.removeItem(CATALOG_CACHE)}catch{}document.body.classList.add('awaiting-access');subjects=[];weeks=[];lectures=[];current=null;locked=true;clearInterval(poll);clearInterval(tracking);$('#main').innerHTML=empty('Сессия завершена','Обновите страницу, чтобы снова открыть материалы.','<button class="btn" onclick="location.reload()">Обновить</button>')});
+ window.addEventListener('session-lost',()=>{cancelWeather?.();clearTimeout(accessExpiry);Chats.close();try{sessionStorage.removeItem(CATALOG_CACHE)}catch{}document.body.classList.add('awaiting-access');subjects=[];weeks=[];lectures=[];current=null;locked=true;clearInterval(poll);clearInterval(tracking);$('#main').innerHTML=empty('Сессия завершена','Обновите страницу, чтобы снова открыть материалы.','<button class="btn" onclick="location.reload()">Обновить</button>')});
  window.addEventListener('offline',()=>toast('Нет интернета. Новые материалы пока не загрузятся.'));
 })();
 

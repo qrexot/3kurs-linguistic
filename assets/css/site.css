@@ -1318,47 +1318,127 @@ body.awaiting-access{min-height:100svh;background:radial-gradient(ellipse at 50%
 
 /* Local time and four-day forecast in the library header. */
 .local-weather{
-  grid-column:1/-1;display:grid;grid-template-columns:minmax(200px,.7fr) minmax(0,2.3fr);
-  gap:0;overflow:hidden;border:1px solid var(--line);border-radius:12px;background:#202020;
+ grid-column:1/-1;min-width:0;container:forecast / inline-size;
+ border:1px solid var(--line);border-radius:15px;overflow:hidden;
+ background:var(--surface-3);font-family:var(--font-ui);font-variant-numeric:tabular-nums;
+ --wx-accent:#ec9c77;--wx-land:#d48c70;
 }
-.local-weather-now{display:flex;flex-direction:column;justify-content:center;gap:8px;padding:16px 20px;border-right:1px solid var(--line)}
-.local-weather-place{display:flex;align-items:baseline;flex-wrap:wrap;gap:5px 9px}
-.local-weather-place h2,.local-weather-header h3{margin:0;color:var(--ink);font:600 13px/1.3 var(--font-ui)}
-.local-weather-place>span,.local-weather-date,.local-weather-status{font:400 11px/1.5 var(--font-ui);color:var(--muted)}
-.local-weather-live{display:flex;align-items:center;gap:12px;flex-wrap:wrap}
-.local-weather-clock{font:500 clamp(30px,3.5vw,44px)/.95 var(--font-display);font-variant-numeric:tabular-nums;color:var(--ink)}
-.local-weather-current{display:grid;grid-template-columns:auto 1fr;align-items:center;column-gap:5px;font:500 13px/1.25 var(--font-ui);color:var(--ink-2)}
-.local-weather-current>span:last-child{grid-column:1/-1;color:var(--muted);font-size:10px}
-.local-weather-date{margin:0;text-transform:capitalize}
-.local-weather-outlook{min-width:0;padding:13px 17px 15px}
-.local-weather-header{display:flex;align-items:baseline;justify-content:space-between;gap:8px;margin-bottom:10px}
-.local-weather-days{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));list-style:none;margin:0;padding:0;gap:7px}
-.local-weather-days li{padding:8px 9px;min-width:0;border:1px solid var(--line-soft);border-radius:8px;background:#242424}
-.local-weather-days li:first-child{border-color:#58433a;background:#27221f}
-.local-weather-day{display:flex;align-items:center;justify-content:space-between;gap:4px;font:500 11px/1.3 var(--font-ui);color:var(--ink-2)}
-.local-weather-day time::first-letter{text-transform:uppercase}
-.local-weather-symbol{width:20px;height:20px;flex:none;color:var(--muted)}
-.local-weather-current .local-weather-symbol,.local-weather-days li:first-child .local-weather-symbol{color:var(--accent)}
-.local-weather-range{display:flex;align-items:baseline;flex-wrap:wrap;gap:2px 7px;margin-top:4px;font:500 12px/1.2 var(--font-ui);font-variant-numeric:tabular-nums;color:var(--muted)}
-.local-weather-range b{font-size:16px;color:var(--ink)}
-.local-weather-condition{display:block;margin-top:4px;color:var(--muted);font:400 10px/1.3 var(--font-ui);overflow-wrap:anywhere}
-.local-weather-status{margin:0 0 6px}
-.local-weather-status:last-of-type:has(+ul[hidden]){min-height:55px}
+.local-weather[data-sky=night]{--wx-accent:#becbea;--wx-land:#93a7cd}
 .local-weather [hidden]{display:none}
-@media(max-width:1100px){
-  .local-weather{grid-template-columns:minmax(0,1fr)}
-  .local-weather-now{flex-direction:row;align-items:center;justify-content:space-between;flex-wrap:wrap;border-right:0;border-bottom:1px solid var(--line);padding:11px 16px}
-  .local-weather-place{display:grid;gap:2px}
-  .local-weather-clock{font-size:30px}
+.wx-layout{display:grid;grid-template-columns:minmax(0,1fr)}
+.local-weather-now{
+ display:flex;align-items:center;justify-content:space-between;gap:8px;
+ position:relative;isolation:isolate;min-width:0;padding:16px 16px 29px;
+ background:linear-gradient(115deg,#252321,#212020 80%);border-bottom:1px solid var(--line);
 }
-@media(max-width:520px){
-  .local-weather-now{display:grid;grid-template-columns:1fr auto;gap:5px 8px;padding:12px}
-  .local-weather-live{gap:8px;justify-content:flex-end}
-  .local-weather-date{grid-column:1/-1}
-  .local-weather-outlook{padding:11px 12px 12px}
-  .local-weather-days{grid-template-columns:repeat(2,minmax(0,1fr));gap:6px}
+.local-weather[data-sky=night] .local-weather-now{background:linear-gradient(115deg,#22252c,#1f2024)}
+.wx-horizon{position:absolute;inset:auto 0 0;z-index:-1;width:100%;height:33px;color:var(--wx-land);pointer-events:none}
+.wx-local{min-width:0;display:grid;justify-items:start;gap:5px}
+.local-weather #local-weather-title{margin:0;display:flex;align-items:center;gap:5px;color:var(--ink);font:600 14px/1.35 var(--font-ui)}
+#local-weather-title svg{width:15px;height:15px;color:var(--wx-accent)}
+.local-weather-clock{font:500 34px/1.12 var(--font-display);letter-spacing:-.025em;font-variant-numeric:tabular-nums;color:var(--ink)}
+.local-weather-date,.local-weather-current>span{font:400 12px/1.35 var(--font-ui);color:#bdb9b6;overflow-wrap:anywhere}
+.local-weather-date::first-letter,.local-weather-day time::first-letter{text-transform:uppercase}
+.local-weather-current{display:grid;align-content:end;justify-items:end;text-align:right;gap:7px;min-width:0;max-width:45%;align-self:end}
+.wx-reading{display:flex;align-items:center;gap:8px;white-space:nowrap;color:var(--ink)}
+.wx-reading b{font:550 27px/1.15 var(--font-ui);letter-spacing:-.04em}
+.wx-reading small{font-size:.78em;margin-left:1px;font-weight:500}
+.local-weather-symbol{display:block;flex:none;width:22px;height:22px;color:#b9bbbf;overflow:visible}
+.wx-reading .local-weather-symbol{width:36px;height:36px;color:var(--wx-accent)}
+.local-weather-symbol.wx-sun,.local-weather-symbol.wx-partial{color:#e3a079}
+.local-weather-symbol:is(.wx-rain,.wx-snow,.wx-storm,.wx-moon){color:#adbfdb}
+.local-weather-symbol.wx-sun circle{fill:currentColor;fill-opacity:.12}
+.local-weather-outlook{min-width:0;padding:14px}
+.local-weather .local-weather-header{font:550 13px/1.4 var(--font-ui);margin:0 0 10px;color:var(--ink-2)}
+.local-weather-days{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin:0;padding:0;list-style:none}
+.local-weather-days li{display:grid;grid-template-rows:auto auto 1fr;gap:5px;min-width:0;padding:10px 11px;border:1px solid #323232;border-radius:10px;background:#262626}
+.local-weather-days li:first-child{background:#302622;border-color:#604439}
+.local-weather-days li:first-child time{color:#f2b196}
+.local-weather-day{display:flex;align-items:center;justify-content:space-between;gap:3px;font:550 12px/1.35 var(--font-ui);color:var(--ink-2)}
+.local-weather-day time{min-width:0}
+.local-weather-range{display:flex;align-items:baseline;flex-wrap:wrap;gap:2px 8px;font:450 13px/1.2 var(--font-ui);color:#b6b6b6}
+.local-weather-range b{font-size:19px;color:var(--ink);font-weight:600;letter-spacing:-.025em}
+.local-weather-condition{color:#b3b3b3;font:400 11px/1.35 var(--font-ui);overflow-wrap:anywhere}
+.local-weather .local-weather-status{font:400 13px/1.45 var(--font-ui);margin:0 0 8px;color:var(--muted)}
+.local-weather-status:has(+ul[hidden]){display:grid;place-items:center;min-height:168px;margin:0;background:#242424;border-radius:10px}
+@container forecast (width < 544px){
+ .local-weather-now{padding:13px 14px 25px}
+ .wx-local{gap:3px}
+ .wx-horizon{height:28px}
+ .local-weather-current{gap:4px}
+ .local-weather-outlook{padding:11px 12px 12px}
+ .local-weather .local-weather-header{margin-bottom:8px}
+ .local-weather-days{gap:7px}
+ .local-weather-days li{gap:3px;padding:8px 10px}
+ .local-weather-day .local-weather-symbol{width:20px;height:20px}
+ .local-weather-range b{font-size:18px}
 }
-
+@container forecast (width < 310px){
+ .local-weather-now{padding:13px 11px 25px;gap:5px}
+ .local-weather-outlook{padding:10px}
+ .local-weather-clock{font-size:29px}
+ .wx-reading{gap:4px}
+ .wx-reading .local-weather-symbol{width:27px;height:27px}
+ .wx-reading b{font-size:22px}
+ .local-weather-date,.local-weather-current>span{font-size:11px}
+ .local-weather-days{gap:6px}
+ .local-weather-days li{padding:8px}
+ .local-weather-day{font-size:11px}
+ .local-weather-day .local-weather-symbol{width:18px;height:18px}
+ .local-weather-range b{font-size:17px}
+}
+@container forecast (width < 246px){
+ .local-weather-days{grid-template-columns:minmax(0,1fr)}
+ .local-weather-now{flex-wrap:wrap}
+ .local-weather-current{max-width:none}
+}
+@container forecast (width >= 544px){
+ .local-weather-days{grid-template-columns:repeat(4,minmax(0,1fr))}
+ .local-weather-outlook{padding:15px 18px 17px}
+ .local-weather-status:has(+ul[hidden]){min-height:90px}
+ .local-weather-now{padding:16px 20px 30px}
+ .wx-reading .local-weather-symbol{width:40px;height:40px}
+ .wx-reading b{font-size:30px}
+ .local-weather-clock{font-size:38px}
+}
+@container forecast (544px <= width < 878px){
+ .wx-local{grid-template-columns:auto auto;column-gap:22px;align-items:center}
+ .local-weather-clock{grid-area:1/1/3/2}
+ .local-weather #local-weather-title{grid-area:1/2}
+ .local-weather-current{display:flex;align-items:center;align-self:center;gap:14px}
+ .local-weather-current[hidden]{display:none}
+ .wx-horizon{height:30px}
+}
+@container forecast (width >= 878px){
+ .wx-layout{grid-template-columns:clamp(306px,32%,380px) minmax(0,1fr)}
+ .local-weather-now{border-bottom:0;border-right:1px solid var(--line);padding:19px 18px 32px}
+ .local-weather-current{align-self:center;max-width:43%}
+ .wx-reading{gap:6px}
+ .wx-reading .local-weather-symbol{width:34px;height:34px}
+ .wx-reading b{font-size:26px}
+ .local-weather-outlook{align-self:center}
+ .wx-horizon{height:40px}
+}
+@container forecast (width >= 1050px){
+ .local-weather-days li{padding:11px 14px}
+ .local-weather-condition{font-size:12px}
+ .local-weather-day{font-size:13px}
+ .local-weather-clock{font-size:42px}
+ .wx-reading .local-weather-symbol{width:40px;height:40px}
+ .wx-reading b{font-size:29px}
+}
+@media(prefers-reduced-motion:no-preference){
+ .wx-reading .wx-sun{animation:wx-turn 5s ease-in-out}
+ .wx-reading :is(.wx-partial,.wx-cloud,.wx-fog,.wx-moon,.wx-storm){animation:wx-drift 3.6s ease-in-out 2}
+ .wx-reading .wx-drops{animation:wx-fall 1.4s ease-in-out 3}
+ @keyframes wx-turn{from{transform:rotate(-45deg)}to{transform:rotate(0)}}
+ @keyframes wx-drift{50%{transform:translate(2px,-2px)}}
+ @keyframes wx-fall{0%,100%{opacity:1}50%{transform:translateY(1.6px);opacity:.4}}
+}
+@media(hover:hover) and (prefers-reduced-motion:no-preference){
+ .local-weather-day svg{transition:transform .24s ease}
+ .local-weather-days li:hover svg{transform:translateY(-2px)}
+}
 .library-heading:has(.local-weather){row-gap:18px}
 
 .owner-login form[hidden]{display:none!important}
