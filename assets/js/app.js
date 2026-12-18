@@ -33,28 +33,35 @@
  let subjects=[],weeks=[],lectures=[],profile=null,deviceId=null,currentIp='',selected=params.get('subject')||'',search='',current=null,mode='lecture',poll=null,tracking=null,accessExpiry=null,activity=Date.now(),hiddenAt=0,locked=false,accessReady=false;
  let copyDisabled=false;
  let pdfModule=null;
- const pdfVisible=()=>accessReady&&!locked&&subjects.length>0;
+ const pdfSubject=()=>accessReady&&!locked&&((page==='library')||(page==='archive'))&&selected
+  ?subjects.find(subject=>subject.id===selected&&!!subject.archived_at===(page==='archive')):null;
+ const pdfVisible=()=>!!pdfSubject();
  const pdfAllowed=()=>pdfVisible()&&!copyDisabled;
- function pdfButton(){
+ function pdfContext(){
   const glyph='<svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v12m-4-4 4 4 4-4M5 16v4h14v-4"/></svg>';
-  return `<div class="reader-pdf-entry" ${pdfVisible()?'':'hidden'}><button type="button" class="reader-pdf-trigger" aria-haspopup="dialog" aria-label="Скачать транскрипции в PDF">${glyph}<span>Скачать PDF</span></button></div>`;
+  return `<div class="reader-pdf-entry" hidden><div class="reader-subject-heading"><span>Предмет</span><h2 class="reader-subject-name"></h2></div><button type="button" class="reader-pdf-trigger" aria-haspopup="dialog" aria-label="Скачать PDF по этому предмету">${glyph}<span>Скачать PDF</span></button></div>`;
  }
  function syncPdfExport(){
-  const entry=$('.reader-pdf-entry');
-  if(entry)entry.hidden=!pdfVisible();
+  const entry=$('.reader-pdf-entry'),subject=pdfSubject();
+  if(entry){
+   entry.hidden=!subject;
+   if(subject)entry.querySelector('.reader-subject-name').textContent=subject.name;
+  }
   if(!pdfAllowed())pdfModule?.closeSubjectPdf();
  }
- function bindPdfExport(preferred=()=>null){
+ function bindPdfExport(){
   const button=$('.reader-pdf-trigger');
   if(!button)return;
   button.onclick=async()=>{
-   if(!pdfVisible()||button.disabled)return;
+   const subject=pdfSubject();
+   if(!subject||button.disabled)return;
    button.disabled=true;
+   const visible=()=>button.isConnected&&pdfSubject()?.id===subject.id;
    try{
-    pdfModule??=await import('./subject-pdf.js?v=20261218-pdf-header');
-    if(button.isConnected&&pdfVisible())pdfModule.openSubjectPdf({subjects,initial:preferred(),trigger:button,allowed:pdfAllowed,visible:pdfVisible});
+    pdfModule??=await import('./subject-pdf.js?v=20261218-subject-only');
+    if(visible())pdfModule.openSubjectPdf({subject,trigger:button,allowed:()=>visible()&&!copyDisabled,visible});
    }catch{
-    if(button.isConnected&&pdfVisible())toast('Не удалось открыть выгрузку PDF. Попробуй ещё раз.');
+    if(visible())toast('Не удалось открыть выгрузку PDF. Попробуй ещё раз.');
    }finally{button.disabled=false;}
   };
  }
@@ -337,7 +344,7 @@
   let dispose,abandoned=false;
   const cancel=()=>{abandoned=true;dispose?.();if(cancelWeather===cancel)cancelWeather=null;};
   cancelWeather=cancel;
-  (weatherModule??=import('./local-weather.js?v=20261218-places')).then(module=>{
+  (weatherModule??=import('./local-weather.js?v=20261218-weather-art2')).then(module=>{
    if(!abandoned&&widget.isConnected)dispose=module.mountWeather(widget);
   }).catch(()=>{
    weatherModule=null;
@@ -350,9 +357,9 @@
   const sectionLectures=lectures.filter(belongsToSection);
   document.title=(archived?'Архив':saved?'Избранное':'Все лекции')+' — Материалы занятий';
   const view=UI.beginList(); selected=params.get('subject')||(params.get('view')==='military'?subjects.find(s=>s.name.trim().toLocaleLowerCase('ru')==='военная кафедра')?.id:'')||view.subject||''; search=view.search||''; tasksOnly=view.tasksOnly===true;visibleLimit=Math.max(40,Number(view.visibleLimit)||40);if(selected&&!listedSubjects.some(s=>s.id===selected))selected='';
-  $('#main').innerHTML=`<div class="page-head library-heading ${saved||archived?'saved-heading':''} ${archived?'archive-heading':''}"><div class="hero-lead">${saved?'<div class="eyebrow"><span class="section-dot" aria-hidden="true"></span>Личная подборка</div>':''}<h1>${archived?'Архив':saved?'Избранное':'Материалы занятий'}</h1>${archived?'<p>Лекции завершённых предметов доступны для чтения.</p>':''}${saved?'<p>Всё, к чему хочется вернуться. Сохранено в этом браузере.</p>':''}${!saved?`<div class="library-counts"><span><b>${sectionLectures.length}</b> ${number(sectionLectures.length,['лекция','лекции','лекций']).split(' ').slice(1).join(' ')}</span><span><b>${listedSubjects.length}</b> ${number(listedSubjects.length,['предмет','предмета','предметов']).split(' ').slice(1).join(' ')}</span></div>${pdfButton()}`:''}</div>${resumeCard()}${saved||archived?'':localWeatherMarkup()}</div><section class="library-browser" aria-label="Список лекций"><div class="filter-panel"><div class="toolbar"><div class="search-field" role="search"><span class="search-symbol" aria-hidden="true">${icon('search')}</span><input id="search" type="search" placeholder="${archived?'Поиск в архиве':'Поиск по лекциям и текстам'}" aria-label="Поиск по теме, словам и тексту лекций" autocomplete="off" spellcheck="false" enterkeyhint="search" aria-controls="list" aria-describedby="search-description"><span class="search-shortcut" aria-hidden="true">/</span><button id="clear-search" class="search-dismiss" type="button" aria-label="Очистить поиск" hidden>${icon('close')}</button></div><button class="btn library-filter-toggle" id="library-filter-toggle" type="button" aria-expanded="false" aria-controls="library-filter-options">${icon('settings')}<span>Фильтры</span><span id="filter-total" hidden></span></button></div><div class="library-filter-options" id="library-filter-options"><div class="custom-select-wrap library-sort"><select id="sort" aria-label="Сортировка"><option value="new">Сначала новые</option><option value="old">Сначала ранние</option></select>${icon('chevron')}</div><div class="mobile-subject-field custom-select-wrap"><select id="mobile-subject" aria-label="Предмет"><option value="">Все предметы</option>${listedSubjects.map(s=>`<option value="${esc(s.id)}">${esc(s.name)}</option>`).join('')}</select>${icon('chevron')}</div><div class="chips-shell"><button class="chip-scroll chip-scroll-prev" type="button" aria-label="Предыдущие предметы">${icon('back')}</button><div class="chips" role="region" tabindex="0" aria-label="Фильтр по предмету. Прокрутите, чтобы увидеть остальные предметы"><button class="chip ${!selected?'active':''}" data-subject="" aria-pressed="${!selected}">Все предметы</button>${listedSubjects.map(s=>`<button class="chip ${s.name.trim().toLocaleLowerCase('ru')==='военная кафедра'?'chip-military':''} ${selected===s.id?'active':''}" data-subject="${esc(s.id)}" aria-pressed="${selected===s.id}">${s.name.trim().toLocaleLowerCase('ru')==='военная кафедра'?icon('shield'):''}${esc(s.name)}</button>`).join('')}</div><button class="chip-scroll chip-scroll-next" type="button" aria-label="Следующие предметы">${icon('arrow')}</button></div><div class="library-quick-filters"><button type="button" class="task-filter" id="tasks-only" aria-pressed="${tasksOnly}">${icon('book')}<span>С заданием</span><span class="task-total">${sectionLectures.filter(hasTask).length}</span></button><span class="search-hint" id="search-description">Ищет во всех текстах и подписях к фото</span></div></div></div><div class="results-line"><button class="text-button reset-filters" id="reset-filters" type="button" hidden>Сбросить фильтры</button><span id="list-caption">Хронология</span><div class="results-actions"><span id="result-count" aria-live="polite"></span><button id="collapse-days" class="text-button" type="button">Свернуть дни</button></div></div><div id="list"></div><div class="load-more" id="load-more-wrap" hidden><span id="shown-count"></span><button class="btn" type="button" id="load-more">Показать ещё</button></div></section>`;
+  $('#main').innerHTML=`<div class="page-head library-heading ${saved||archived?'saved-heading':''} ${archived?'archive-heading':''}"><div class="hero-lead">${saved?'<div class="eyebrow"><span class="section-dot" aria-hidden="true"></span>Личная подборка</div>':''}<h1>${archived?'Архив':saved?'Избранное':'Материалы занятий'}</h1>${archived?'<p>Лекции завершённых предметов доступны для чтения.</p>':''}${saved?'<p>Всё, к чему хочется вернуться. Сохранено в этом браузере.</p>':''}${!saved?`<div class="library-counts"><span><b>${sectionLectures.length}</b> ${number(sectionLectures.length,['лекция','лекции','лекций']).split(' ').slice(1).join(' ')}</span><span><b>${listedSubjects.length}</b> ${number(listedSubjects.length,['предмет','предмета','предметов']).split(' ').slice(1).join(' ')}</span></div>`:''}</div>${resumeCard()}${saved||archived?'':localWeatherMarkup()}</div><section class="library-browser" aria-label="Список лекций"><div class="filter-panel"><div class="toolbar"><div class="search-field" role="search"><span class="search-symbol" aria-hidden="true">${icon('search')}</span><input id="search" type="search" placeholder="${archived?'Поиск в архиве':'Поиск по лекциям и текстам'}" aria-label="Поиск по теме, словам и тексту лекций" autocomplete="off" spellcheck="false" enterkeyhint="search" aria-controls="list" aria-describedby="search-description"><span class="search-shortcut" aria-hidden="true">/</span><button id="clear-search" class="search-dismiss" type="button" aria-label="Очистить поиск" hidden>${icon('close')}</button></div><button class="btn library-filter-toggle" id="library-filter-toggle" type="button" aria-expanded="false" aria-controls="library-filter-options">${icon('settings')}<span>Фильтры</span><span id="filter-total" hidden></span></button></div><div class="library-filter-options" id="library-filter-options"><div class="custom-select-wrap library-sort"><select id="sort" aria-label="Сортировка"><option value="new">Сначала новые</option><option value="old">Сначала ранние</option></select>${icon('chevron')}</div><div class="mobile-subject-field custom-select-wrap"><select id="mobile-subject" aria-label="Предмет"><option value="">Все предметы</option>${listedSubjects.map(s=>`<option value="${esc(s.id)}">${esc(s.name)}</option>`).join('')}</select>${icon('chevron')}</div><div class="chips-shell"><button class="chip-scroll chip-scroll-prev" type="button" aria-label="Предыдущие предметы">${icon('back')}</button><div class="chips" role="region" tabindex="0" aria-label="Фильтр по предмету. Прокрутите, чтобы увидеть остальные предметы"><button class="chip ${!selected?'active':''}" data-subject="" aria-pressed="${!selected}">Все предметы</button>${listedSubjects.map(s=>`<button class="chip ${s.name.trim().toLocaleLowerCase('ru')==='военная кафедра'?'chip-military':''} ${selected===s.id?'active':''}" data-subject="${esc(s.id)}" aria-pressed="${selected===s.id}">${s.name.trim().toLocaleLowerCase('ru')==='военная кафедра'?icon('shield'):''}${esc(s.name)}</button>`).join('')}</div><button class="chip-scroll chip-scroll-next" type="button" aria-label="Следующие предметы">${icon('arrow')}</button></div><div class="library-quick-filters"><button type="button" class="task-filter" id="tasks-only" aria-pressed="${tasksOnly}">${icon('book')}<span>С заданием</span><span class="task-total">${sectionLectures.filter(hasTask).length}</span></button><span class="search-hint" id="search-description">Ищет во всех текстах и подписях к фото</span></div></div></div><div class="results-line"><button class="text-button reset-filters" id="reset-filters" type="button" hidden>Сбросить фильтры</button><span id="list-caption">Хронология</span><div class="results-actions"><span id="result-count" aria-live="polite"></span><button id="collapse-days" class="text-button" type="button">Свернуть дни</button></div></div>${!saved?pdfContext():''}<div id="list"></div><div class="load-more" id="load-more-wrap" hidden><span id="shown-count"></span><button class="btn" type="button" id="load-more">Показать ещё</button></div></section>`;
   startLocalWeather($('.local-weather'));
-  bindPdfExport(()=>selected);
+  bindPdfExport();
   initSubjectScroll();
   const filterToggle=$('#library-filter-toggle'),filterPanel=$('.filter-panel');
   filterToggle.onclick=()=>{const open=filterToggle.getAttribute('aria-expanded')!=='true';filterToggle.setAttribute('aria-expanded',String(open));filterPanel.classList.toggle('filters-expanded',open)};
@@ -376,6 +383,7 @@
   document.querySelectorAll('[data-subject]').forEach(b=>b.onclick=()=>{selected=b.dataset.subject;document.querySelectorAll('[data-subject]').forEach(x=>{x.classList.toggle('active',x===b);x.setAttribute('aria-pressed',String(x===b))});drawList()});SearchUI.init(['sort','mobile-subject']);if(search.trim())runSearch();else drawList();
  }
  function drawList(animate=false){
+  syncPdfExport();
   SearchUI.sync();UI.searchState(search);const filtered=!!(search.trim()||selected||tasksOnly);$('#tasks-only').setAttribute('aria-pressed',String(tasksOnly));const signature=JSON.stringify([search,selected,tasksOnly,$('#sort')?.value]);if(lastFilter&&lastFilter!==signature)visibleLimit=40;lastFilter=signature;$('#reset-filters').hidden=!filtered;$('#list-caption').hidden=filtered;
   const q=normalizeSearch(search).trim();
   const words=q?q.split(/\s+/).filter(Boolean):[];
@@ -405,7 +413,7 @@
   $('#load-more-wrap').hidden=list.length<=visibleLimit;$('#shown-count').textContent=`Показано ${Math.min(visibleLimit,list.length)} из ${list.length}`;$('#list').dataset.visibleLimit=visibleLimit;
   bindSave();UI.listRendered();if(animate===true)UI.searchResults();
  }
- function subjectPage(){const activeSubjects=subjects.filter(s=>!s.archived_at);document.title='Предметы — материалы занятий';$('#main').innerHTML=`<div class="page-head collection-heading"><div class="eyebrow"><span class="section-dot" aria-hidden="true"></span>По дисциплинам</div><h1>Предметы<span class="heading-period" aria-hidden="true">.</span></h1><p>Каждая тема — на своём месте.</p>${pdfButton()}</div>${activeSubjects.length?`<div class="subjects-grid">${activeSubjects.map((s,i)=>{const items=lectures.filter(l=>l.subject_id===s.id),n=items.length;const latest=items[0]?.lecture_date;return `<a class="subject-card ${s.name.trim().toLocaleLowerCase('ru')==='военная кафедра'?'military-card':''}" data-tone="${i%3}" href="index.html?subject=${encodeURIComponent(s.id)}"><div class="subject-cover" aria-hidden="true"><span class="subject-number">${String(i+1).padStart(2,'0')}</span><span class="subject-orbit">${icon(s.name.trim().toLocaleLowerCase('ru')==='военная кафедра'?'shield':'book')}</span></div><h2>${s.archived_at?'<s>'+esc(s.name)+'</s>':esc(s.name)}</h2>${s.archived_at?'<p class="subject-last">Предмет завершён · Только чтение</p>':''}<p class="subject-last">${latest?'Последнее занятие · '+esc(date(latest,true)):'Материалы появятся здесь'}</p><div class="spread"><span>${number(n,['лекция','лекции','лекций'])}</span>${icon('arrow')}</div></a>`}).join('')}</div>`:empty('Предметов пока нет','Они появятся после добавления владельцем.')}`;bindPdfExport()}
+ function subjectPage(){const activeSubjects=subjects.filter(s=>!s.archived_at);document.title='Предметы — материалы занятий';$('#main').innerHTML=`<div class="page-head collection-heading"><div class="eyebrow"><span class="section-dot" aria-hidden="true"></span>По дисциплинам</div><h1>Предметы<span class="heading-period" aria-hidden="true">.</span></h1><p>Каждая тема — на своём месте.</p></div>${activeSubjects.length?`<div class="subjects-grid">${activeSubjects.map((s,i)=>{const items=lectures.filter(l=>l.subject_id===s.id),n=items.length;const latest=items[0]?.lecture_date;return `<a class="subject-card ${s.name.trim().toLocaleLowerCase('ru')==='военная кафедра'?'military-card':''}" data-tone="${i%3}" href="index.html?subject=${encodeURIComponent(s.id)}"><div class="subject-cover" aria-hidden="true"><span class="subject-number">${String(i+1).padStart(2,'0')}</span><span class="subject-orbit">${icon(s.name.trim().toLocaleLowerCase('ru')==='военная кафедра'?'shield':'book')}</span></div><h2>${s.archived_at?'<s>'+esc(s.name)+'</s>':esc(s.name)}</h2>${s.archived_at?'<p class="subject-last">Предмет завершён · Только чтение</p>':''}<p class="subject-last">${latest?'Последнее занятие · '+esc(date(latest,true)):'Материалы появятся здесь'}</p><div class="spread"><span>${number(n,['лекция','лекции','лекций'])}</span>${icon('arrow')}</div></a>`}).join('')}</div>`:empty('Предметов пока нет','Они появятся после добавления владельцем.')}`}
  async function loadLecture(query){
   const code=query.get('l');
   const id=query.get('id');
