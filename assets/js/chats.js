@@ -38,6 +38,21 @@ window.Chats = (() => {
   }
   let dispose;
 
+  function callCard(p,mine) {
+    const c=p.call_event, live=!!c.start;
+    const label=c.video?'Видеозвонок':'Голосовой звонок';
+    const direction=mine?'Исходящий':'Входящий';
+    const status=live?direction:c.reason==='declined'?'Отклонён':mine?'Без ответа':'Пропущен';
+    const seconds=Math.max(0,Math.round((Date.parse(c.end)-Date.parse(c.start))/1000));
+    const length=[seconds>=3600?Math.floor(seconds/3600)+' ч':'',seconds>=60?Math.floor(seconds/60)%60+' мин':'',seconds%60+' сек'].filter(Boolean).join(' ');
+    const stamp=x=>new Date(x).toLocaleTimeString('ru-RU',{hour:'2-digit',minute:'2-digit',second:'2-digit'});
+    const path=c.video?'M15 10l6-4v12l-6-4M3 6h12v12H3z':'M22 16.92v3a2 2 0 0 1-2.18 2 19.79 19.79 0 0 1-8.63-3.07 19.5 19.5 0 0 1-6-6A19.79 19.79 0 0 1 2.12 4.18 2 2 0 0 1 4.11 2h3a2 2 0 0 1 2 1.72c.13.96.36 1.9.68 2.81a2 2 0 0 1-.45 2.11L8.07 9.91a16 16 0 0 0 6 6l1.27-1.27a2 2 0 0 1 2.11-.45c.91.32 1.85.55 2.81.68A2 2 0 0 1 22 16.92Z';
+    return `<details class="call-event ${!live?'unanswered':''}" data-event="${esc(p.id)}">
+      <summary><span class="ce-icon"><svg viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="${path}"/></svg></span>
+      <span class="ce-copy"><strong>${label}</strong><span><svg width="13" height="13" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-label="${direction}"><path d="${mine?'M3 13L13 3M4 3h9v9':'M13 3L3 13M3 4v9h9'}"/></svg>${status}${live?' · '+length:''}</span></span>
+      <time>${clock.format(new Date(c.dial))}</time><i></i></summary>
+      <dl><dt>${direction} вызов</dt><dd>${stamp(c.dial)}</dd>${live?'<dt>Начало разговора</dt><dd>'+stamp(c.start)+'</dd>':''}<dt>Завершение</dt><dd>${stamp(c.end)}</dd></dl></details>`;
+  }
   function close() {
     dispose?.();
     dispose = null;
@@ -52,7 +67,7 @@ window.Chats = (() => {
       const peer=matchMedia(phoneQuery).matches?rememberedPeer||null:null;
       try {
         const [posts,threads,groups]=await Promise.all([
-          DB.rpc('chat_feed_with_replies',{p_peer:peer,p_after:null}),
+          DB.rpc('chat_timeline_v2',{p_peer:peer,p_after:null}),
           DB.rpc('chat_threads'),DB.rpc('chat_groups_list')
         ]);
         return {handle,initial:{peer,posts,threads,groups}};
@@ -203,7 +218,7 @@ window.Chats = (() => {
         searchButton.disabled = true;
         $('.chat-search-error').textContent = '';
         try {
-          const rows = await DB.rpc('chat_feed_with_replies', {p_peer:peer});
+          const rows = await DB.rpc('chat_timeline_v2', {p_peer:peer});
           if (active) { input.value = ''; input.blur(); select(peer, rows); }
         } catch (e) { if (active) $('.chat-search-error').textContent = explain(e); }
         finally { searchButton.disabled = false; }
@@ -246,7 +261,7 @@ window.Chats = (() => {
       const item = (peer, preview, sentAt) => {
         const title = isGroup(peer) ? groupFor(peer)?.title || 'Группа' : peer ? '@' + peer : 'Глобальный чат';
         return `<button type="button" data-room="${esc(peer || '')}" class="chat-row" aria-current="${room.peer === peer}">
-          ${avatar(peer)}<span class="chat-row-text"><b>${esc(title)}</b>${preview ? `<small>${esc(preview)}</small>` : ''}</span>${sentAt ? `<time datetime="${esc(sentAt)}">${new Date(sentAt).toDateString() === new Date().toDateString() ? clock.format(new Date(sentAt)) : App.date(sentAt)}</time>` : ''}</button>`;
+          ${avatar(peer)}<span class="chat-row-text"><b>${esc(title)}</b>${preview ? `<small>${esc(preview.split('\nВызов: ')[0])}</small>` : ''}</span>${sentAt ? `<time datetime="${esc(sentAt)}">${new Date(sentAt).toDateString() === new Date().toDateString() ? clock.format(new Date(sentAt)) : App.date(sentAt)}</time>` : ''}</button>`;
       };
       let rows = threads;
       if (room.peer && !isGroup(room.peer) && !rows.some(t => t.peer === room.peer)) rows = [{peer:room.peer,preview:'Новая переписка'}, ...rows];
@@ -404,15 +419,18 @@ window.Chats = (() => {
 
     function draw(state) {
       let day = '';
+      const expanded = new Set(Array.from(root.querySelectorAll(".call-event[open]"),n=>n.dataset.event));
       const html = state.posts.map(p => {
         const time = new Date(p.sent_at), date = calendar.format(time);
         const divider = day !== date ? `<div class="chat-day">${esc(date)}</div>` : '';
         day = date;
         const mine = p.sender === me;
+        if(p.call_event)return divider+callCard(p,mine);
         const author = (!state.peer || isGroup(state.peer)) && !mine ? `<button type="button" data-author="${esc(p.sender)}">@${esc(p.sender)}</button>` : '';
         return `${divider}<article class="chat-post ${mine ? 'mine' : ''}" data-post-id="${esc(p.id)}"><span class="chat-swipe-reply" aria-hidden="true">${replyIcon}</span><div class="post-sender">${avatar(p.sender)}${author || `<small>${mine?'Вы':'@'+esc(p.sender)}</small>`}</div>${p.reply_id ? `<button type="button" class="chat-quote" data-quote-id="${esc(p.reply_id)}">${quote(p.reply_sender,p.reply_body,me)}</button>` : ''}<p>${esc(p.body)}</p><div class="chat-post-foot"><button type="button" data-reply-action aria-label="Ответить на сообщение" title="Ответить">${replyIcon}</button><time datetime="${esc(p.sent_at)}">${clock.format(time)}</time></div></article>`;
       }).join('');
       $('.chat-posts').innerHTML = html || `<div class="chat-empty"><div class="chat-art" aria-hidden="true"><span class="chat-art-back"></span><span class="chat-art-front"><i></i><i></i><i></i></span></div><h3>${state.peer ? 'Начните переписку' : 'Начните обсуждение'}</h3><p>${isGroup(state.peer) ? 'Отправьте первое сообщение участникам группы.' : state.peer ? 'Отправьте первое сообщение @' + esc(state.peer) + '.' : 'Задайте вопрос или поделитесь новостью с курсом.'}</p></div>`;
+      root.querySelectorAll('.call-event').forEach(n=>{if(expanded.has(n.dataset.event))n.open=true});
       $('.chat-older').hidden = !state.older;
       window.PrivateCalls?.paint();
     }
@@ -433,7 +451,7 @@ window.Chats = (() => {
       const log = $('.chat-log'), button = $('.chat-older'), revision = state.revision;
       button.disabled = true;
       try {
-        const rows = await DB.rpc('chat_feed_with_replies',{p_peer:state.peer,p_before:state.posts[0].id});
+        const rows = await DB.rpc('chat_timeline_v2',{p_peer:state.peer,p_before:state.posts[0].id});
         if (!active || state !== room || !state.loaded || revision !== state.revision) return;
         const height = log.scrollHeight, top = log.scrollTop;
         state.posts.unshift(...rows.reverse());
@@ -476,7 +494,7 @@ window.Chats = (() => {
       state.syncing = true;
       try {
         const [feed, nextThreads, nextGroups, access] = await Promise.allSettled([
-          DB.rpc('chat_feed_with_replies',{p_peer:state.peer,p_after:state.loaded ? state.posts.at(-1)?.id || 0 : null}),
+          DB.rpc('chat_timeline_v2',{p_peer:state.peer,p_after:state.loaded ? state.posts.at(-1)?.id || 0 : null}),
           DB.rpc('chat_threads'), DB.rpc('chat_groups_list'),
           DB.rpc('chat_display_status',{p_peer:state.peer})
         ]);
@@ -490,7 +508,7 @@ window.Chats = (() => {
         if (status.mode === 'ban') return;
         if (feed.status === 'rejected') throw feed.reason;
         const replaced = state.loaded && status.revision !== (state.revision || '0');
-        const rows = replaced ? await DB.rpc('chat_feed_with_replies',{p_peer:state.peer,p_after:null}) : feed.value;
+        const rows = replaced ? await DB.rpc('chat_timeline_v2',{p_peer:state.peer,p_after:null}) : feed.value;
         if (!active || room !== state) return;
         state.revision = status.revision;
         receive(state,rows,replaced || !state.loaded);
