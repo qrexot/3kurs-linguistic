@@ -1,4 +1,4 @@
-import {illustratedCities} from './weather-landscapes.js?v=20261218-city-lineart';
+import {illustratedCities} from './weather-landscapes.js?v=20261218-all-city-scenes';
 import {places,scenery} from './weather-places.js?v=20261218-weather-art2';
  // Inline symbols share the site's palette. Only the current conditions move.
  const weatherCloud = '<path d="M6 16a3.5 3.5 0 0 1-.4-7 5 5 0 0 1 9.3-1.3A4.2 4.2 0 1 1 18 16Z"/>';
