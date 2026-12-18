@@ -304,77 +304,17 @@
   if(window.ResizeObserver)new ResizeObserver((entries,observer)=>{if(!rail.isConnected){observer.disconnect();return}update()}).observe(rail);
   requestAnimationFrame(update);
  }
- const sukhumZone = 'Europe/Moscow';
- const sukhumClock = new Intl.DateTimeFormat('ru-RU', {
-  timeZone:sukhumZone, hour:'2-digit', minute:'2-digit', hourCycle:'h23'
- });
- const sukhumDate = new Intl.DateTimeFormat('ru-RU', {
-  timeZone:sukhumZone, weekday:'long', day:'numeric', month:'long'
- });
- const sukhumDay = new Intl.DateTimeFormat('sv-SE', {
-  timeZone:sukhumZone, year:'numeric', month:'2-digit', day:'2-digit'
- });
- const forecastLabel = new Intl.DateTimeFormat('ru-RU', {
-  timeZone:'UTC', weekday:'short', day:'numeric', month:'short'
- });
- const weatherCacheKey = 'sukhum-forecast-v1';
- const weatherRefresh = 20 * 60 * 1000;
- const weatherUrl = 'https://api.open-meteo.com/v1/forecast?' + new URLSearchParams({
-  latitude:'43.00', longitude:'41.02', timezone:sukhumZone, forecast_days:'4',
-  current:'temperature_2m,weather_code,is_day',
-  daily:'weather_code,temperature_2m_max,temperature_2m_min'
- });
-
- // Inline symbols share the site's palette. Only the current conditions move.
- const weatherCloud = '<path d="M6 16a3.5 3.5 0 0 1-.4-7 5 5 0 0 1 9.3-1.3A4.2 4.2 0 1 1 18 16Z"/>';
- const weatherIcons = {
-  sun:'<circle cx="12" cy="12" r="4"/><path d="M12 2v2m0 16v2M2 12h2m16 0h2M5 5l1.5 1.5m11 11L19 19m0-14-1.5 1.5m-11 11L5 19"/>',
-  moon:'<path d="M17 3v5m-2.5-2.5h5M21 10h.01"/><path d="M20.5 14A8.6 8.6 0 0 1 10 3.5 8.8 8.8 0 1 0 20.5 14Z"/>',
-  partial:'<path d="M3 8h1m3-5v1m3.6.4-.7.7M4.4 4.4l.7.7M5 11.5a3.5 3.5 0 0 1 6-3.5M7 18a3 3 0 1 1 .1-6 4.2 4.2 0 0 1 7.6-1.2A3.6 3.6 0 1 1 18 18Z"/>',
-  cloud:weatherCloud,
-  fog:'<path d="M6 13a3 3 0 0 1-.3-6 5 5 0 0 1 9.2-1 3.6 3.6 0 1 1 3.4 7M4 17h16M7 21h10"/>',
-  rain:weatherCloud+'<path class="wx-drops" d="m8 18-1.4 3m6-3-1.4 3m6-3-1.4 3"/>',
-  snow:weatherCloud+'<path class="wx-drops" stroke-width="2.4" d="M7 19h.01m5 2h.01m5-2h.01"/>',
-  storm:weatherCloud+'<path d="m13 13-4 5h4l-2 4 5-6h-4l1-3" fill="currentColor" stroke-width=".8"/>',
-  unknown:'<path d="M9 12h6"/>'
- };
-
- function weatherCondition(code, isDay = true){
-  if(!Number.isInteger(code)) return ['unknown', 'Нет данных'];
-  if(code === 0) return [isDay ? 'sun' : 'moon', 'Ясно'];
-  if(code <= 2) return [isDay ? 'partial' : 'cloud', code === 1 ? 'Малооблачно' : 'Переменная облачность'];
-  if(code === 3) return ['cloud', 'Пасмурно'];
-  if(code <= 48) return ['fog', 'Туман'];
-  if(code <= 57) return ['rain', 'Морось'];
-  if(code <= 67) return ['rain', 'Дождь'];
-  if(code <= 77 || (code >= 85 && code <= 86)) return ['snow', 'Снег'];
-  if(code <= 82) return ['rain', 'Ливень'];
-  if(code >= 95) return ['storm', 'Гроза'];
-  return ['unknown', 'Нет данных'];
- }
-
- function weatherIcon(name){
-  return `<svg class="local-weather-symbol wx-${name}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${weatherIcons[name]}</svg>`;
- }
-
- function weatherTemperature(value){
-  if(!Number.isFinite(value)) return '—';
-  const degrees = Math.round(value);
-  return (degrees < 0 ? '−' : degrees > 0 ? '+' : '') + Math.abs(degrees) + '°';
- }
-
  function localWeatherMarkup(){
   return `<section class="local-weather" aria-labelledby="local-weather-title">
    <div class="wx-layout">
     <div class="local-weather-now">
-      <svg class="wx-horizon" aria-hidden="true" viewBox="0 0 420 54" preserveAspectRatio="none">
-        <path d="M0 29 28 17 46 22 85 11 113 24 134 19 161 29 196 22 217 24 253 7 267 13 277 11 316 25 360 14 374 18 420 3V54H0Z" fill="currentColor" opacity=".07"/>
-        <path d="m0 33 46-9 13 2 22-6 38 12 26-2 17 5 33-5 12 3 35-7 22-9 23 9 18-4 29 5 28-10 14 3 44-11" stroke="currentColor" fill="none" opacity=".27"/>
-        <path d="M0 24q29 4 58 11l55 2 71 5H0Zm420-4-42 10-32 1-25 7-65 4h164Z" fill="currentColor" opacity=".16"/>
-        <path d="M0 42h420M22 47h60m10 0h24m45 3h37m13-4h43m77 2h58" stroke="currentColor" opacity=".22"/>
-      </svg>
+      <svg class="wx-horizon" aria-hidden="true" viewBox="0 0 420 64" preserveAspectRatio="none"></svg>
       <div class="wx-local">
-        <h2 id="local-weather-title"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M20 10c0 5-8 12-8 12S4 15 4 10a8 8 0 1 1 16 0Z"/><circle cx="12" cy="10" r="2.8"/></svg>Сухум</h2>
+        <h2 id="local-weather-title"><button type="button" class="wx-place-button" aria-haspopup="dialog" aria-expanded="false" disabled>
+         <svg class="wx-pin" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M20 10c0 5-8 12-8 12S4 15 4 10a8 8 0 1 1 16 0Z"/><circle cx="12" cy="10" r="2.8"/></svg>
+         <span class="wx-place-name">Сухум</span>
+         <svg class="wx-place-chevron" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg>
+        </button></h2>
         <time class="local-weather-clock" aria-label="Местное время"></time>
         <time class="local-weather-date"></time>
       </div>
@@ -390,114 +330,20 @@
  }
 
  let cancelWeather;
- function validWeather(data,today){
-  const daily=data?.daily;
-  return !!data?.current && daily?.time?.[0]===today &&
-   ['time','temperature_2m_max','temperature_2m_min','weather_code'].every(key=>Array.isArray(daily[key])&&daily[key].length>=4) &&
-   daily.time.slice(0,4).every(day=>typeof day==='string'&&/^\d{4}-\d{2}-\d{2}$/.test(day)&&Number.isFinite(Date.parse(day+'T00:00:00Z')));
- }
-
+ let weatherModule;
  function startLocalWeather(widget){
   cancelWeather?.();
-  if(!widget) return;
-  const clock = widget.querySelector('.local-weather-clock');
-  const localDate = widget.querySelector('.local-weather-date');
-  const status = widget.querySelector('.local-weather-status');
-  const current = widget.querySelector('.local-weather-current');
-  const days = widget.querySelector('.local-weather-days');
-  let lastDay = '', refreshAt = 0, loading = false;
-
-  function showForecast(data){
-   const {daily} = data;
-   const now = data.current;
-   const [symbol, condition] = weatherCondition(now.weather_code, now.is_day !== 0);
-   widget.dataset.sky = now.is_day === 0 ? 'night' : 'day';
-   const temperature=weatherTemperature(now.temperature_2m);
-   current.innerHTML = `<div class="wx-reading">${weatherIcon(symbol)}<b>${temperature}${temperature==='—'?'':'<small>C</small>'}</b></div><span>${condition}</span>`;
-   current.hidden = false;
-   days.innerHTML = daily.time.slice(0,4).map((day,index) => {
-    const [mark, description] = weatherCondition(daily.weather_code[index]);
-    const label = index === 0 ? 'Сегодня' : index === 1 ? 'Завтра' : forecastLabel.format(new Date(day+'T00:00:00Z'));
-    return `<li><div class="local-weather-day"><time datetime="${esc(day)}">${label}</time>${weatherIcon(mark)}</div>
-      <div class="local-weather-range" aria-label="Максимум и минимум"><b>${weatherTemperature(daily.temperature_2m_max[index])}</b><span>${weatherTemperature(daily.temperature_2m_min[index])}</span></div>
-      <span class="local-weather-condition">${description}</span></li>`;
-   }).join('');
-   days.hidden = false;
-   status.hidden = true;
-  }
-
-  async function loadForecast(today){
-   loading = true;
-   const cached = storage.get(weatherCacheKey);
-   const canReuse = Number.isFinite(cached?.savedAt) && validWeather(cached.data,today);
-   if(canReuse && days.hidden) showForecast(cached.data);
-   try{
-    if(canReuse && Date.now() - cached.savedAt < weatherRefresh){
-     refreshAt = cached.savedAt + weatherRefresh;
-     return;
-    }
-    const response = await fetch(weatherUrl, {signal:AbortSignal.timeout(8000)});
-    if(!response.ok) throw new Error('weather_unavailable');
-    const data = await response.json();
-    if(!validWeather(data,today)) throw new Error('weather_incomplete');
-    if(lastDay !== today) return;
-    const savedAt = Date.now();
-    storage.set(weatherCacheKey,{data,savedAt});
-    refreshAt = savedAt + weatherRefresh;
-    if(widget.isConnected) showForecast(data);
-   }catch{
-    if(lastDay !== today) return;
-    refreshAt = Date.now() + 5 * 60 * 1000;
-    status.textContent = canReuse ? 'Показан последний полученный прогноз' : 'Прогноз пока недоступен';
-    status.hidden = false;
-   }finally{
-    loading = false;
-   }
-  }
-
-  function tick(){
-   const now = new Date();
-   const time = sukhumClock.format(now);
-   if(clock.textContent !== time){
-    clock.textContent = time;
-    clock.dateTime = time;
-    clock.setAttribute('aria-label','Местное время '+time);
-   }
-   const today = sukhumDay.format(now);
-   if(today !== lastDay){
-    lastDay = today;
-    localDate.dateTime = today;
-    localDate.textContent = sukhumDate.format(now);
-    refreshAt = 0;
-    current.hidden = true;
-    days.hidden = true;
-    status.textContent = 'Загружаем прогноз…';
-    status.hidden = false;
-   }
-   if(!loading && Date.now() >= refreshAt) void loadForecast(today);
-  }
-
-  // Sync to minute boundaries. A hidden tab has no pending clock timer.
-  let timer;
-  function stop(){
-   clearTimeout(timer);
-   document.removeEventListener('visibilitychange',sync);
-   window.removeEventListener('pageshow',sync);
-   if(cancelWeather===stop)cancelWeather=null;
-  }
-  function sync(){
-   clearTimeout(timer);
-   if(!widget.isConnected){stop();return}
-   if(document.hidden)return;
-   tick();
-   timer=setTimeout(sync,60000-Date.now()%60000+25);
-  }
-  cancelWeather=stop;
-  document.addEventListener('visibilitychange',sync);
-  window.addEventListener('pageshow',sync);
-  sync();
+  if(!widget)return;
+  let dispose,abandoned=false;
+  const cancel=()=>{abandoned=true;dispose?.();if(cancelWeather===cancel)cancelWeather=null;};
+  cancelWeather=cancel;
+  (weatherModule??=import('./local-weather.js?v=20261218-places')).then(module=>{
+   if(!abandoned&&widget.isConnected)dispose=module.mountWeather(widget);
+  }).catch(()=>{
+   weatherModule=null;
+   if(!abandoned&&widget.isConnected)widget.querySelector('.local-weather-status').textContent='Прогноз пока недоступен';
+  });
  }
-
  function library(){
   const archived=page==='archive',saved=page==='saved';
   const listedSubjects=subjects.filter(s=>saved||!!s.archived_at===archived);
