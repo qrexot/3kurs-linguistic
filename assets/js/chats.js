@@ -140,6 +140,7 @@ window.Chats = (() => {
     window.addEventListener('online', visible);
     dispose = () => {
       active = false;
+      window.PrivateCalls?.unbind();
       clearInterval(timer);
       document.removeEventListener('visibilitychange', visible);
       window.removeEventListener('online', visible);
@@ -271,6 +272,7 @@ window.Chats = (() => {
         ${avatar(peer)}<div><h2>${esc(name)}</h2>${peer ? `<small>${group ? 'Групповой чат' : 'Личная переписка'}</small>` : ''}</div>${group?`<button class="group-info" type="button" aria-label="Участники и настройки группы">${icon('users')}<span>Участники</span></button>`:''}</header>
         <div class="chat-log" tabindex="0" aria-label="История сообщений"><button type="button" class="chat-older chat-link" hidden>Предыдущие сообщения</button><div class="chat-posts"></div></div>
         <form class="chat-compose"><p class="chat-feedback" role="status"></p><div class="chat-restriction" role="status" hidden></div><div class="chat-reply-draft" hidden><div class="chat-quote"></div><button type="button" aria-label="Убрать цитату" title="Убрать цитату">${icon('close')}</button></div><div class="chat-inputrow" hidden><textarea disabled rows="1" maxlength="2000" aria-label="Сообщение" placeholder="${group ? 'Сообщение в группу' : peer ? 'Сообщение для @' + esc(peer) : 'Сообщение в глобальный чат'}"></textarea><button type="submit" aria-label="Отправить сообщение" title="Отправить сообщение">${icon('arrow')}</button></div></form>`;
+      window.PrivateCalls?.bind(peer,state,root);
       if(group)$('.group-info').onclick=()=>{const g=groupFor(peer);if(g)controls.people(g);};
       const form = $('.chat-compose'), field = $('textarea');
       form.addEventListener('pointerdown', e => {
@@ -412,6 +414,7 @@ window.Chats = (() => {
       }).join('');
       $('.chat-posts').innerHTML = html || `<div class="chat-empty"><div class="chat-art" aria-hidden="true"><span class="chat-art-back"></span><span class="chat-art-front"><i></i><i></i><i></i></span></div><h3>${state.peer ? 'Начните переписку' : 'Начните обсуждение'}</h3><p>${isGroup(state.peer) ? 'Отправьте первое сообщение участникам группы.' : state.peer ? 'Отправьте первое сообщение @' + esc(state.peer) + '.' : 'Задайте вопрос или поделитесь новостью с курсом.'}</p></div>`;
       $('.chat-older').hidden = !state.older;
+      window.PrivateCalls?.paint();
     }
 
     function receive(state, rows, first) {
@@ -459,6 +462,7 @@ window.Chats = (() => {
         card.innerHTML = activeRestriction ? restrictionCard(activeRestriction) : '';
         $('.chat-feedback').textContent = '';
       }
+      window.PrivateCalls?.paint();
       if (status.mode === 'ban') {
         state.loaded = false;
         state.posts = [];
