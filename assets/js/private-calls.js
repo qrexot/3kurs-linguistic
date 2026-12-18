@@ -7,7 +7,12 @@ window.PrivateCalls=(()=>{
  let binding=null,status={},call=null,pc=null,stream=null,display=null,cam=null,front=true,remote=new MediaStream(),last=0,ice=[],localIce=[],remoteVideo=false,sending=false,polling=false,working=false,offerMade=false,ready=false,connected=false,connectionTimeout=null,overlay=null,notice=null,typingAt=0,timer=null,ringTimer=null,ac=null,muted=false,stopped=false,failures=0;
  const rpc=(action='tick',params={})=>DB.rpc('chat_call_v1',{p_tab:tab,p_action:action,p_peer:binding?.peer||null,p_after:last,p_typing:!!binding&&Date.now()-typingAt<3500&&document.visibilityState==='visible',p_read:readId(),...params});
  function readId(){if(overlay||!binding||!document.hasFocus()||document.visibilityState!=='visible'||!binding.root.isConnected||binding.root.dataset.pane!=='thread'||binding.state.restriction?.mode==='ban')return null;let log=binding.root.querySelector('.chat-log');if(!log)return null;let r=log.getBoundingClientRect();return Math.max(0,...Array.from(log.querySelectorAll('.chat-post:not(.mine)'),p=>{let q=p.getBoundingClientRect();return q.bottom>r.top&&q.top<r.bottom?Number(p.dataset.postId):0}))||null}
- function showNotice(s){if(!notice){notice=document.createElement('div');notice.className='pc-notice';notice.setAttribute('role','status');document.body.append(notice)}notice.textContent=s;notice.hidden=false;clearTimeout(timer);timer=setTimeout(()=>notice.hidden=true,4600)}
+ function showNotice(s){if(!notice){notice=document.createElement('div');notice.className='pc-notice';notice.setAttribute('role','status');document.body.append(notice)}notice.textContent=s;notice.hidden=false;
+ const r=binding?.root.querySelector('.chat-log')?.getBoundingClientRect();
+ const inChat=!overlay&&r?.width>0&&r.height>100;
+ notice.style.left=inChat?(r.left+r.width/2)+'px':'50%';
+ notice.style.top=inChat?(r.top+12)+'px':'max(20px,env(safe-area-inset-top))';
+ clearTimeout(timer);timer=setTimeout(()=>notice.hidden=true,2400)}
  function paintStatus(){if(!binding||!binding.root.isConnected)return;const {root,state}=binding;let label=root.querySelector('.pc-status');if(label){label.textContent=status.typing?'печатает…':status.online?'В сети':status.last_seen?'Был(а) в сети '+new Date(status.last_seen).toLocaleString('ru-RU',{day:'numeric',month:'short',hour:'2-digit',minute:'2-digit'}):'Не в сети';label.classList.toggle('online',!!status.online)}
  root.querySelectorAll('.pc-start').forEach(b=>{b.disabled=!status.online||!!call||working||!!state.restriction||state.checking;b.title=status.online?b.getAttribute('aria-label'):'Собеседник не в сети'});
  root.querySelectorAll('.chat-post.mine').forEach(p=>{let foot=p.querySelector('.chat-post-foot');if(!foot)return;let el=foot.querySelector('.pc-receipt');if(!el){el=document.createElement('span');el.className='pc-receipt';foot.append(el)}let read=Number(p.dataset.postId)<=Number(status.read_id||0);el.textContent=read?'Прочитано'+(Number(p.dataset.postId)===Number(status.read_id)&&status.read_at?' '+new Date(status.read_at).toLocaleTimeString('ru-RU',{hour:'2-digit',minute:'2-digit'}):''):'Отправлено';el.title=read&&Number(p.dataset.postId)===Number(status.read_id)&&status.read_at?'Прочитано '+new Date(status.read_at).toLocaleString('ru-RU'):'';el.classList.toggle('read',read)})}
@@ -15,13 +20,36 @@ window.PrivateCalls=(()=>{
  function unbind(){binding=null;status={}}
  function unlock(){try{ac||=new (window.AudioContext||window.webkitAudioContext)({latencyHint:'interactive'});if(ac.state==='suspended')ac.resume().catch(()=>{})}catch{}}
  for(const ev of ['pointerdown','keydown'])document.addEventListener(ev,()=>{unlock();if(ringTimer&&ac)ac.resume().then(()=>{if(ringTimer)hint('')}).catch(()=>{})},{passive:true});
- function tone(freq,delay,length,level=.065){if(!ac||ac.state!=='running')return;let o=ac.createOscillator(),g=ac.createGain(),t=ac.currentTime+delay;o.type='sine';o.frequency.value=freq;g.gain.setValueAtTime(0,t);g.gain.linearRampToValueAtTime(level,t+.022);g.gain.exponentialRampToValueAtTime(.001,t+length);o.connect(g);g.connect(ac.destination);ringNodes.push(o);o.onended=()=>{ringNodes=ringNodes.filter(n=>n!==o);o.disconnect();g.disconnect()};o.start(t);o.stop(t+length)}
- function ring(){if(ringTimer)return;previousTitle=document.title;unlock();
- const play=()=>{if(document.hidden)document.title='Входящий вызов · @'+call.peer;
- for(const [f,t] of [[392,0],[493.88,.19],[587.33,.39],[739.99,.78],[587.33,1.03]]){tone(f,t,.95);tone(f*2,t,.38,.013);tone(f/2,t,1.1,.021)}
- if(ac?.state!=='running')hint('Нажмите в окне, чтобы включить звук звонка.')};
- play();ringTimer=setInterval(play,3000)}
- function silence(){if(!ringTimer)return;clearInterval(ringTimer);ringTimer=null;for(const n of ringNodes)try{n.stop()}catch{}if(document.title.startsWith('Входящий вызов'))document.title=previousTitle;hint('')}
+ function ring(){
+   if(ringTimer)return;
+   previousTitle=document.title;unlock();
+   const outgoing=call.outgoing;
+   if(!outgoing&&document.hidden)document.title='Входящий вызов · @'+call.peer;
+   if(!ac)return;
+   const rate=ac.sampleRate, buffer=ac.createBuffer(1,Math.round(rate*(outgoing?4:3.6)),rate),data=buffer.getChannelData(0);
+   function note(start,duration,hz,gain,decay=0){
+     const offset=Math.round(start*rate);
+     for(let i=0;i<duration*rate;i++){
+       const t=i/rate,env=Math.min(1,t/.017,(duration-t)/.045)*Math.exp(-decay*t);
+       data[offset+i]+=gain*env*Math.sin(2*Math.PI*hz*t)
+     }
+   }
+   if(outgoing)note(0,1,425,.105);
+   else for(const start of [0,.92]){
+     for(const [delay,hz] of [[0,659.25],[.165,880],[.33,987.77],[.495,880]]){
+       note(start+delay,.68,hz,.113,5);
+       note(start+delay,.35,hz*2,.027,11);
+       note(start+delay,.78,hz/2,.048,4);
+       note(start+delay+.1,.42,hz,.018,7)
+     }
+   }
+   const source=ac.createBufferSource();source.buffer=buffer;source.loop=true;source.connect(ac.destination);
+   source.onended=()=>{source.disconnect();ringNodes=ringNodes.filter(n=>n!==source)};
+   source.start();ringNodes.push(source);ringTimer=true;
+   if(ac.state!=='running')ac.resume().catch(()=>{});
+   setTimeout(()=>{if(ringNodes.includes(source)&&ac.state!=='running')hint('Нажмите в окне, чтобы включить звук звонка.')},450)
+ }
+ function silence(){if(!ringTimer)return;ringTimer=null;for(const n of ringNodes)try{n.stop()}catch{}if(document.title.startsWith('Входящий вызов'))document.title=previousTitle;hint('')}
 let remoteScreen=false, previousTitle='', ringNodes=[];
  function initPanel(){
    const box=overlay, stage=box.querySelector('.pc-stage');installShare(box);
@@ -74,16 +102,16 @@ let remoteScreen=false, previousTitle='', ringNodes=[];
  $('.pc-window header small').textContent=remoteScreen?'Демонстрация экрана':display?'Вы показываете экран':call.video?'Видеозвонок':'Голосовой звонок';
  $('.pc-remote').classList.toggle('has-video',remoteVideo);let local=display?.getVideoTracks()[0]||cam;$('.pc-local').hidden=!local;if(local&&$('.pc-local').srcObject?.getVideoTracks()[0]!==local){$('.pc-local').srcObject=new MediaStream([local]);$('.pc-local').play().catch(()=>{})}
  let ctl=$('.pc-controls');let signature=[call.id,call.state,call.outgoing,muted,!!cam,!!display].join(':');if(ctl.dataset.signature===signature)return;ctl.dataset.signature=signature;let button=(n,label,fn,klass='',pressed=null)=>{let b=document.createElement('button');b.type='button';b.className='pc-control '+klass;b.innerHTML=icon(n)+'<span>'+E(label)+'</span>';b.setAttribute('aria-label',label);if(pressed!==null)b.setAttribute('aria-pressed',String(pressed));b.onclick=fn;ctl.append(b);return b};ctl.replaceChildren();
- if(!active){if(!call.outgoing)button(call.video?'video':'phone','Ответить',accept,'accept');button('end',call.outgoing?'Отменить':'Отклонить',()=>end(call.outgoing?'end':'decline'),'end');if(!call.outgoing)ring()}
+ if(!active){if(!call.outgoing){button(call.video?'video':'phone',call.video?'С видео':'Ответить',()=>accept(call.video),'accept');if(call.video)button('phone','Без видео',()=>accept(false),'audio-only')}button('end',call.outgoing?'Отменить':'Отклонить',()=>end(call.outgoing?'end':'decline'),'end');ring()}
  else{silence();button('mic',muted?'Включить микрофон':'Микрофон',()=>{muted=!muted;stream?.getAudioTracks().forEach(t=>t.enabled=!muted);render()},muted?'off':'',!muted);button('video',cam?'Выключить камеру':'Камера',toggleCam,cam?'':'off',!!cam);let share=button('screen',display?'Завершить показ':'Показ экрана',toggleScreen,display?'accept':'',!!display);share.disabled=!navigator.mediaDevices?.getDisplayMedia;if(share.disabled)share.title='Браузер не поддерживает демонстрацию экрана';button('flip','Сменить камеру',flipCam).disabled=!cam;button('end','Завершить',()=>end(),'end')}
  }
  function duration(ms){let n=Math.max(0,Math.floor(ms/1000));return [Math.floor(n/60),n%60].map(x=>String(x).padStart(2,'0')).join(':')}
  function hint(s){if(overlay)overlay.querySelector('.pc-hint').textContent=s;else showNotice(s)}
  async function media(video){if(!navigator.mediaDevices?.getUserMedia||!window.RTCPeerConnection)throw Error('unsupported');let m=await navigator.mediaDevices.getUserMedia({audio:microphone(),video:video?{facingMode:{ideal:front?'user':'environment'},width:{ideal:1280},height:{ideal:720}}:false});stream=m;cam=m.getVideoTracks()[0]||null;muted=false}
  async function start(video){if(!binding||!status.online||call||working)return;let peer=binding.peer;working=true;paintStatus();try{unlock();await media(video);let x=await rpc('start',{p_peer:peer,p_video:video});call=x.call;if(!call)throw Error('call_ended');render();schedule(0)}catch(e){cleanup();showNotice(err(e))}finally{working=false;paintStatus()}}
- async function accept(){if(!call||working)return;let id=call.id;working=true;silence();try{unlock();await media(call.video);let x=await rpc('accept',{p_call:id});if(!x.call)throw Error('call_ended');call=x.call;render();schedule(0)}catch(e){cleanup();showNotice(err(e))}finally{working=false}}
+ async function accept(video){if(!call||working)return;let id=call.id;working=true;silence();try{unlock();let fallback=false;try{await media(video)}catch(e){if(!video)throw e;await media(false);fallback=true} let x=await rpc('accept',{p_call:id});if(!x.call)throw Error('call_ended');call=x.call;render();if(fallback)hint('Камера недоступна. Вы подключены без видео.');schedule(0)}catch(e){cleanup();showNotice(err(e))}finally{working=false}}
  function cleanup(){clearMix();remoteScreen=false;silence();clearTimeout(connectionTimeout);connectionTimeout=null;pc?.close();pc=null;for(let t of [...(stream?.getTracks()||[]),...(display?.getTracks()||[]),...(cam?[cam]:[])])t.stop();stream=null;display=null;cam=null;remote=new MediaStream();ice=[];localIce=[];remoteVideo=false;last=0;offerMade=false;ready=false;connected=false;muted=false;call=null;render();paintStatus()}
- async function end(action='end'){if(!call||working)return;let id=call.id;working=true;cleanup();try{await rpc(action,{p_call:id})}catch(e){showNotice(err(e))}finally{working=false;schedule(0)}}
+ async function end(action='end'){if(!call||working)return;let id=call.id;working=true;cleanup();try{await rpc(action,{p_call:id});if(action==='end')showNotice('Вызов завершён.')}catch(e){showNotice(err(e))}finally{working=false;schedule(0)}}
  const send=(kind,data)=>call?rpc('signal',{p_call:call.id,p_kind:kind,p_data:data}):Promise.resolve();
  async function flushIce(){if(sending||!localIce.length||!call||!ready)return;sending=true;let candidates=localIce.splice(0);try{await send('ice',candidates)}catch{if(call)localIce.unshift(...candidates)}finally{sending=false}}
  function setup(){if(pc)return;pc=new RTCPeerConnection({iceServers:[{urls:'stun:stun.l.google.com:19302'}]});let instance=pc;
