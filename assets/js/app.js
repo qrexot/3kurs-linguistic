@@ -39,7 +39,7 @@
  const pdfAllowed=()=>pdfVisible()&&!copyDisabled;
  function pdfContext(){
   const glyph='<svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v12m-4-4 4 4 4-4M5 16v4h14v-4"/></svg>';
-  return `<div class="reader-pdf-entry" hidden><div class="reader-subject-heading"><span>Предмет</span><h2 class="reader-subject-name"></h2></div><button type="button" class="reader-pdf-trigger" aria-haspopup="dialog" aria-label="Скачать PDF по этому предмету">${glyph}<span>Скачать PDF</span></button></div>`;
+  return `<section class="reader-pdf-entry" aria-labelledby="reader-subject-title" hidden><div class="reader-subject-heading"><span class="reader-subject-symbol" aria-hidden="true">${icon('book')}</span><div class="reader-subject-copy"><span class="reader-subject-label">Предмет</span><h2 class="reader-subject-name" id="reader-subject-title"></h2></div></div><button type="button" class="reader-pdf-trigger" aria-haspopup="dialog" aria-label="Скачать PDF по этому предмету">${glyph}<span>Скачать PDF</span></button></section>`;
  }
  function syncPdfExport(){
   const entry=$('.reader-pdf-entry'),subject=pdfSubject();
