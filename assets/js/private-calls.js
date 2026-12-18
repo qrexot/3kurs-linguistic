@@ -120,20 +120,20 @@ let remoteScreen=false, previousTitle='', ringNodes=[];
  const un64=s=>Uint8Array.from(atob(s),c=>c.charCodeAt(0));
  function closeBridge(){
    const b=bridge;bridge=null;if(!b)return;
-   clearInterval(b.timer);b.ws?.close();b.input?.disconnect();b.audio?.disconnect();
+   b.reader?.cancel().catch(()=>{});clearInterval(b.timer);clearInterval(b.pump);resetEncoder(b);if(b.dec?.state==="configured")b.dec.close();b.ws?.close();b.input?.disconnect();b.audio?.disconnect();
    b.video.srcObject=null;b.canvasStream?.getTracks().forEach(t=>t.stop());
    b.sink?.disconnect()
  }
  function prepareBridge(){
    const b=bridge={id:call.id,created:Date.now(),side:call.outgoing?1:2,seq:0,video:document.createElement('video'),canvas:document.createElement('canvas'),out:document.createElement('canvas'),next:0,last:0,ref:0};
-   b.video.muted=true;b.video.playsInline=true;
+   Object.assign(b,{frameId:0,queued:0,decodeErrors:0,sending:Promise.resolve(),waitKey:true,keyAt:0});b.video.muted=true;b.video.playsInline=true;
    b.keys=crypto.subtle.generateKey({name:'ECDH',namedCurve:'P-256'},false,['deriveKey']);
    b.timer=setInterval(()=>{if(bridge!==b)return;
      if(!connected&&Date.now()-b.created>5200&&!b.requested)requestBridge(b);
      if(b.joined){
        if(!b.live||Date.now()-b.last>2000)packet(b,0,new Uint8Array(0));
        if(b.live&&Date.now()-b.last>11000){showNotice('Потеряна связь с собеседником.');end();return}
-       if(b.live)sendFrame(b)
+       if(b.live&&!b.pump)sendFrame(b)
      }
      if(b.ws?.readyState===1&&Date.now()-b.ping>18000){b.ping=Date.now();wire(b,'heartbeat',{},'phoenix')}
    },250)
@@ -143,7 +143,7 @@ let remoteScreen=false, previousTitle='', ringNodes=[];
    try{
      const pub=await crypto.subtle.exportKey('raw',(await b.keys).publicKey);
      if(bridge!==b)return;
-     await send('media',{bridge:bytes64(new Uint8Array(pub))});
+     await send('media',{vp8:!!window.VideoDecoder,bridge:bytes64(new Uint8Array(pub))});
      if(!connected&&!b.live)hint('Подключаем резервный канал…')
    }catch{b.requested=false}
  }
@@ -172,6 +172,10 @@ let remoteScreen=false, previousTitle='', ringNodes=[];
        const seq=new DataView(iv.buffer).getUint32(8),kind=iv[1];
        if(seq<=(b['last'+kind]||0))return;b['last'+kind]=seq;b.last=Date.now();
        if(!b.live){b.live=true;packet(b,0,new Uint8Array(0));activateBridge(b)}
+       if(kind===3)decodePart(b,data);
+       if(kind===4)b.forceKey=true;
+       if(kind===6)b.vp8=false;
+       if(kind===5&&display&&b.format&&b.vp8){const [w,h]=b.format.split('/');hint('У собеседника · '+w+' × '+h+' · '+data[0]+' кадр/с')}
        if(kind===1)playAudio(b,data);
        if(kind===2&&!b.drawing){b.drawing=true;try{
          const im=await createImageBitmap(new Blob([data],{type:'image/jpeg'}));
@@ -179,7 +183,11 @@ let remoteScreen=false, previousTitle='', ringNodes=[];
          im.close()
        }finally{b.drawing=false}}
      }catch{}};
-     ws.onclose=()=>{if(bridge!==b)return;b.joined=false;if(!connected)hint('Резервный канал недоступен. Проверяем сеть…');if(b.live){showNotice('Связь прервалась.');end()}}
+     ws.onclose=()=>{if(bridge!==b)return;b.joined=false;
+       if(!b.live&&!connected&&Date.now()-b.created<30000&&(b.tries||0)<3){
+         b.tries=(b.tries||0)+1;b.ref=0;b.ws=null;
+         setTimeout(()=>{if(bridge===b&&!connected)openBridge(b,pub).catch(()=>{})},800*b.tries);return
+       }if(!connected)hint('Резервный канал недоступен. Проверяем сеть…');if(b.live){showNotice('Связь прервалась.');end()}}
    }finally{b.opening=false}
  }
  async function packet(b,kind,bytes){
@@ -191,7 +199,7 @@ let remoteScreen=false, previousTitle='', ringNodes=[];
  function activateBridge(b){
    clearTimeout(connectionTimeout);connected=true;pc.getSenders().forEach(s=>s.replaceTrack(null).catch(()=>{}));
    const player=overlay.querySelector('.pc-remote');player.muted=true;
-   b.canvasStream=b.out.captureStream(5);player.srcObject=b.canvasStream;player.play().catch(()=>{});
+   player.srcObject=null;b.out.className=player.className;player.replaceWith(b.out);
    b.sink=ac.createGain();b.sink.connect(ac.destination);ac.resume().catch(()=>{});
    const audio=b.audio=ac.createScriptProcessor(4096,1,1);
    audio.onaudioprocess=e=>{
@@ -200,7 +208,7 @@ let remoteScreen=false, previousTitle='', ringNodes=[];
      for(let i=0;i<out.length;i++){let sum=0,n=0;for(let j=Math.floor(i*step);j<Math.min(input.length,Math.floor((i+1)*step));j++){sum+=input[j];n++}out[i]=Math.max(-1,Math.min(1,sum/(n||1)))*32767}
      packet(b,1,new Uint8Array(out.buffer))
    };
-   audio.connect(ac.destination);sendFrame(b);rpc('live',{p_call:b.id}).catch(()=>{});render();hint('Резервная связь · экономное видео')
+   audio.connect(ac.destination);sendFrame(b);b.pump=setInterval(()=>{if(bridge===b)sendFrame(b)},1000/48);rpc('live',{p_call:b.id}).catch(()=>{});render();hint('Резервная связь · экономное видео')
  }
  function playAudio(b,data){
    if(!data.length||data.length>16384||data.length%2)return;
@@ -210,30 +218,116 @@ let remoteScreen=false, previousTitle='', ringNodes=[];
    if(b.next<ac.currentTime||b.next>ac.currentTime+.65)b.next=ac.currentTime+.12;
    src.start(b.next);b.next+=buf.duration
  }
+ function resetEncoder(b){
+   if(b.enc?.state==='configured')b.enc.close();
+   b.enc=null;b.format='';b.forceKey=true
+ }
+ function showDecoded(b,frame){
+   if(bridge===b){
+     if(b.out.width!==frame.displayWidth||b.out.height!==frame.displayHeight){b.out.width=frame.displayWidth;b.out.height=frame.displayHeight}
+     b.out.getContext('2d').drawImage(frame,0,0);remoteVideo=true;
+     overlay?.querySelector('.pc-remote')?.classList.add('has-video');
+     b.frames=(b.frames||0)+1;
+     const now=performance.now();b.sampleAt??=now;
+     if(now-b.sampleAt>1500){
+       packet(b,5,new Uint8Array([Math.min(60,Math.round(b.frames*1000/(now-b.sampleAt)))]));
+       b.frames=0;b.sampleAt=now
+     }
+   }
+   frame.close()
+ }
+ function decodePart(b,d){
+   const id=new DataView(d.buffer).getUint32(0),key=d[4],index=d[5],total=d[6];
+   if(!total||total>12||index>=total)return;
+   if(!index)b.parts={id,parts:[],total};
+   const group=b.parts;
+   if(!group||id!==group.id||group.parts.length!==index)return;
+   group.parts.push(d.subarray(7));if(group.parts.length!==total)return;
+   b.parts=null;
+   const recover=()=>{b.waitKey=true;if(!b.recoverAt||Date.now()-b.recoverAt>500){b.recoverAt=Date.now();packet(b,4,new Uint8Array(0))}};
+   if(!key&&(b.waitKey||id!==b.lastFrame+1||b.dec?.decodeQueueSize>4)){recover();return}
+   try{
+     if(!b.dec||b.dec.state==='closed'){
+       b.dec=new VideoDecoder({output:f=>showDecoded(b,f),error:()=>{if(++b.decodeErrors>=3)packet(b,6,new Uint8Array());else recover()}});
+       b.dec.configure({codec:'vp8',optimizeForLatency:true})
+     }
+     const bytes=new Uint8Array(group.parts.reduce((n,p)=>n+p.length,0));let offset=0;
+     for(const p of group.parts){bytes.set(p,offset);offset+=p.length}
+     b.dec.decode(new EncodedVideoChunk({type:key?'key':'delta',timestamp:id*33000,data:bytes}));
+     b.lastFrame=id;b.waitKey=false
+   }catch{packet(b,6,new Uint8Array())}
+ }
+ function encodeScreen(b,track,raw){
+   const now=performance.now(),v=b.video,limit=constraints(),fps=Math.min(18,limit.frameRate.max),vw=raw?.displayWidth||v.videoWidth,vh=raw?.displayHeight||v.videoHeight;
+   if(now-(b.encodedAt||0)<1000/fps-2||b.enc?.encodeQueueSize>0||b.ws.bufferedAmount>48000||b.queued>1)return;
+   const scale=Math.min(1,limit.width.max/vw,limit.height.max/vh,1280/vw,720/vh);
+   const width=2*Math.round(vw*scale/2),height=2*Math.round(vh*scale/2),format=[width,height,fps].join('/');
+   if(!width||!height)return;
+   if(b.format!==format){
+     resetEncoder(b);
+     const enc=b.enc=new VideoEncoder({error:()=>{if(b.enc===enc)b.vp8=false},output:chunk=>{
+       if(bridge!==b||b.enc!==enc||track!==display?.getVideoTracks()[0])return;
+       const n=++b.frameId,total=Math.ceil(chunk.byteLength/60000);
+       if(total>12){b.forceKey=true;return}
+       const data=new Uint8Array(chunk.byteLength);chunk.copyTo(data);b.queued++;
+       b.sending=b.sending.then(async()=>{
+         for(let i=0;i<total;i++){
+           if(bridge!==b||b.enc!==enc||track!==display?.getVideoTracks()[0])return;
+           const part=data.subarray(i*60000,(i+1)*60000),out=new Uint8Array(part.length+7);
+           new DataView(out.buffer).setUint32(0,n);out[4]=Number(chunk.type==='key');out[5]=i;out[6]=total;out.set(part,7);
+           await packet(b,3,out)
+         }
+       }).catch(()=>{b.forceKey=true}).finally(()=>b.queued--)
+     }});
+     enc.configure({codec:'vp8',width,height,framerate:fps,bitrate:Math.min(2400000,Math.max(520000,width*height*1.65|0)),latencyMode:'realtime'});
+     b.format=format;b.encodedAt=0
+   }
+   if(!raw&&v.readyState<2)return;
+   const frame=new VideoFrame(raw||v,{timestamp:Math.round(now*1000)});
+   try{const key=b.forceKey||now-b.keyAt>4000;b.enc.encode(frame,{keyFrame:key});if(key)b.keyAt=now;b.forceKey=false;b.encodedAt=now}finally{frame.close()}
+ }
  function sendFrame(b){
    const mic=mix?.track||stream?.getAudioTracks()[0];
    if(mic&&mic!==b.mic){b.input?.disconnect();b.mic=mic;b.input=ac.createMediaStreamSource(new MediaStream([mic]));b.input.connect(b.audio)}
    const track=display?.getVideoTracks()[0]||cam;
-   if(track!==b.track){b.track=track;b.video.srcObject=track?new MediaStream([track]):null;if(track)b.video.play().catch(()=>{});return}
-   if(!track||b.encoding||!b.video.videoWidth)return;
-   const c=b.canvas,scale=Math.min(1,(display?800:384)/Math.max(b.video.videoWidth,b.video.videoHeight));
+   if(track!==b.track){
+     b.reader?.cancel().catch(()=>{});b.reader=null;resetEncoder(b);b.track=track;b.video.srcObject=null;
+     if(track&&display&&b.vp8&&window.MediaStreamTrackProcessor){
+       try{
+         const reader=b.reader=new MediaStreamTrackProcessor({track,maxBufferSize:1}).readable.getReader();
+         (async()=>{try{
+           while(bridge===b&&b.reader===reader&&b.vp8){
+             const {done,value}=await reader.read();if(done)break;
+             try{if(bridge===b&&b.reader===reader&&display?.getVideoTracks()[0]===track)encodeScreen(b,track,value)}finally{value.close()}
+           }
+         }catch{b.vp8=false}finally{if(b.reader===reader){b.reader=null;b.track=null;b.vp8=false;reader.cancel().catch(()=>{})}}})();
+         return
+       }catch{b.reader=null}
+     }
+     if(track){b.video.srcObject=new MediaStream([track]);b.video.play().catch(()=>{})}return
+   }
+   if(b.reader)return;
+   if(!track||b.encoding||!b.video.videoWidth||b.video.readyState<2)return;
+   if(display&&b.vp8){try{encodeScreen(b,track);return}catch(e){if(e.name==='InvalidStateError')return;resetEncoder(b);b.vp8=false}}
+   if(performance.now()-(b.jpegAt||0)<(display?120:245))return;b.jpegAt=performance.now();
+   const c=b.canvas,scale=Math.min(1,(display?1120*(b.jpegScale||1):384)/Math.max(b.video.videoWidth,b.video.videoHeight));
    c.width=Math.round(b.video.videoWidth*scale);c.height=Math.round(b.video.videoHeight*scale);c.getContext('2d').drawImage(b.video,0,0,c.width,c.height);
-   b.encoding=true;c.toBlob(async blob=>{try{if(blob&&track===b.track)await packet(b,2,new Uint8Array(await blob.arrayBuffer()))}finally{b.encoding=false}},'image/jpeg',display?.56:.46)
+   b.encoding=true;c.toBlob(async blob=>{try{if(blob&&track===b.track){if(blob.size>68000){b.jpegScale=Math.max(.35,(b.jpegScale||1)*.75);return}await packet(b,2,new Uint8Array(await blob.arrayBuffer()))}}finally{b.encoding=false}},'image/jpeg',display?.75:.46)
  }
  function setup(){if(pc)return;pc=new RTCPeerConnection({iceServers:[{urls:'stun:stun.l.google.com:19302'}]});let instance=pc;prepareBridge();
  pc.onicecandidate=e=>{if(pc!==instance||!e.candidate)return;localIce.push(e.candidate.toJSON());flushIce()};
- pc.ontrack=e=>{if(pc!==instance)return;if(!remote.getTracks().some(t=>t.id===e.track.id))remote.addTrack(e.track);if(e.track.kind==='video'){e.track.onunmute=()=>{if(bridge?.live)return;remoteVideo=true;render()};e.track.onmute=()=>{if(bridge?.live)return;remoteVideo=false;render()}}overlay?.querySelector('.pc-remote')?.play().catch(()=>{})};
+ pc.ontrack=e=>{if(pc!==instance)return;if(!remote.getTracks().some(t=>t.id===e.track.id))remote.addTrack(e.track);if(e.track.kind==='video'){e.track.onunmute=()=>{if(bridge?.live)return;remoteVideo=true;render()};e.track.onmute=()=>{if(bridge?.live)return;remoteVideo=false;render()}}overlay?.querySelector('.pc-remote')?.play?.().catch(()=>{})};
  pc.onconnectionstatechange=()=>{if(pc!==instance||bridge?.live)return;let s=pc.connectionState;if(s==='connected'){connected=true;clearTimeout(connectionTimeout);rpc('live',{p_call:call.id}).catch(()=>{});render()}else if(s==='failed'){requestBridge(bridge)}else if(s==='disconnected'){connected=false;requestBridge(bridge);clearTimeout(connectionTimeout);connectionTimeout=setTimeout(()=>{if(pc===instance&&!connected){showNotice('Соединение прервано.');end()}},18000);render()}};
  connectionTimeout=setTimeout(()=>{if(call&&!connected){showNotice('Соединение не установлено. Возможно, сеть блокирует прямую связь.');end()}},44000)}
  async function replaceVideo(){let t=display?.getVideoTracks()[0]||cam||null,v=pc?.getTransceivers().find(x=>x.receiver.track.kind==='video');if(v&&!bridge?.live)await v.sender.replaceTrack(t);if(ready)await send('media',{video:!!t,screen:!!display});render()}
  async function localTracks(){for(let tr of pc.getTransceivers()){let kind=tr.receiver.track.kind;await tr.sender.replaceTrack(kind==='audio'?mix?.track||stream?.getAudioTracks()[0]||null:display?.getVideoTracks()[0]||cam||null);tr.direction='sendrecv'}}
  async function handleSignals(x){if(!call||call.state==='ringing'||!stream)return;setup();if(call.outgoing&&!offerMade){offerMade=true;pc.addTransceiver('audio',{direction:'sendrecv'});pc.addTransceiver('video',{direction:'sendrecv'});await localTracks();await pc.setLocalDescription(await pc.createOffer());await send('offer',pc.localDescription.toJSON());ready=true;await send('media',{video:!!cam});await flushIce()}
- for(let s of x.signals||[]){if(s.id<=last)continue;if(s.kind==='offer'&&!call.outgoing){await pc.setRemoteDescription(s.data);await localTracks();await pc.setLocalDescription(await pc.createAnswer());await send('answer',pc.localDescription.toJSON());ready=true;await send('media',{video:!!cam});await flushIce()}else if(s.kind==='answer'&&call.outgoing){if(pc.signalingState==='have-local-offer')await pc.setRemoteDescription(s.data)}else if(s.kind==='ice'&&Array.isArray(s.data))ice.push(...s.data);else if(s.kind==='media'&&s.data.bridge){openBridge(bridge,s.data.bridge).catch(()=>{})}else if(s.kind==='media'){remoteScreen=!!s.data.screen;remoteVideo=!!s.data.video;render()}last=s.id}
+ for(let s of x.signals||[]){if(s.id<=last)continue;if(s.kind==='offer'&&!call.outgoing){await pc.setRemoteDescription(s.data);await localTracks();await pc.setLocalDescription(await pc.createAnswer());await send('answer',pc.localDescription.toJSON());ready=true;await send('media',{video:!!cam});await flushIce()}else if(s.kind==='answer'&&call.outgoing){if(pc.signalingState==='have-local-offer')await pc.setRemoteDescription(s.data)}else if(s.kind==='ice'&&Array.isArray(s.data))ice.push(...s.data);else if(s.kind==='media'&&s.data.bridge){bridge.vp8=!!(s.data.vp8&&window.VideoEncoder&&window.VideoFrame);openBridge(bridge,s.data.bridge).catch(()=>{})}else if(s.kind==='media'){remoteScreen=!!s.data.screen;remoteVideo=!!s.data.video;render()}last=s.id}
  if(pc.remoteDescription)while(ice.length){try{await pc.addIceCandidate(ice.shift())}catch{}}await flushIce()}
  async function toggleCam(){if(!call||working)return;working=true;try{if(cam){cam.stop();cam=null}else{let m=await navigator.mediaDevices.getUserMedia({video:{facingMode:{ideal:front?'user':'environment'},width:{ideal:1280},height:{ideal:720}}});cam=m.getVideoTracks()[0]}await replaceVideo()}catch(e){hint(err(e))}finally{working=false;render()}}
  async function flipCam(){if(!cam||working)return;working=true;try{front=!front;cam.stop();cam=null;let m=await navigator.mediaDevices.getUserMedia({video:{facingMode:{ideal:front?'user':'environment'}}});cam=m.getVideoTracks()[0];await replaceVideo()}catch(e){hint(err(e));await replaceVideo().catch(()=>{})}finally{working=false;render()}}
  function constraints(){let h=Number(overlay?.querySelector('.pc-resolution').value||720),fps=Number(overlay?.querySelector('.pc-fps').value||30);return {height:{ideal:h,max:h},width:{ideal:Math.round(h*16/9),max:Math.round(h*16/9)},frameRate:{ideal:fps,max:fps}}}
- async function quality(){if(!display)return;try{await display.getVideoTracks()[0].applyConstraints(constraints());let track=display.getVideoTracks()[0],s=track.getSettings();hint('Экран: '+(s.height||'')+'p · '+Math.round(s.frameRate||0)+' кадр/с')}catch{hint('Выбранное качество недоступно для этого источника.')}}
+ async function quality(){if(!display)return;try{await display.getVideoTracks()[0].applyConstraints(constraints());let track=display.getVideoTracks()[0],s=track.getSettings();if(bridge?.live){hint(bridge.vp8?'Резервная связь · до 720p и 18 кадр/с':'Совместимый режим · до 8 кадр/с');return}hint('Экран: '+(s.height||'')+'p · '+Math.round(s.frameRate||0)+' кадр/с')}catch{hint('Выбранное качество недоступно для этого источника.')}}
  let mix=null,picking=false;
  function microphone(natural=false){return {sampleRate:{ideal:48000},channelCount:{ideal:1},echoCancellation:true,noiseSuppression:!natural,autoGainControl:!natural}}
  function clearMix(){if(!mix)return;for(const node of mix.nodes)node.disconnect();mix.track.stop();mix=null}
