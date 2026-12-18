@@ -1512,7 +1512,10 @@ body.awaiting-access{min-height:100svh;background:radial-gradient(ellipse at 50%
  border:1px solid #59443b;border-radius:9px;background:#27211f;color:#edb39e;
  font:600 12px/1.25 var(--font-ui);cursor:pointer;
 }
-.reader-pdf-trigger[hidden],.subject-pdf-dialog [hidden]{display:none!important}
+.reader-pdf-entry[hidden],.reader-pdf-feedback[hidden],.subject-pdf-dialog [hidden]{display:none!important}
+.reader-pdf-feedback{
+ max-width:45ch;margin-top:7px;color:#dcbaa9;font:400 12px/1.45 var(--font-ui);
+}
 .reader-pdf-trigger:hover{background:#382b25;color:#ffccb7}
 .reader-pdf-trigger:disabled{opacity:.68;cursor:wait}
 .reader-pdf-trigger .icon,.subject-pdf-action .icon{width:16px;height:16px;flex:none}
@@ -1558,4 +1561,4 @@ body.awaiting-access{min-height:100svh;background:radial-gradient(ellipse at 50%
  .subject-pdf-head{padding-inline-start:16px}
  .subject-pdf-body{padding:16px}
 }
-@media print{.reader-pdf-trigger,.subject-pdf-dialog{display:none!important}}
+@media print{.reader-pdf-entry,.subject-pdf-dialog{display:none!important}}

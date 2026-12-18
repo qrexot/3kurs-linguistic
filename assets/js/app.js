@@ -33,21 +33,32 @@
  let subjects=[],weeks=[],lectures=[],profile=null,deviceId=null,currentIp='',selected=params.get('subject')||'',search='',current=null,mode='lecture',poll=null,tracking=null,accessExpiry=null,activity=Date.now(),hiddenAt=0,locked=false,accessReady=false;
  let copyDisabled=false;
  let pdfModule=null;
- const pdfAllowed=()=>accessReady&&!locked&&!copyDisabled;
+ const pdfVisible=()=>accessReady&&!locked&&subjects.length>0;
+ const pdfAllowed=()=>pdfVisible()&&!copyDisabled;
  function pdfButton(){
   const glyph='<svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v12m-4-4 4 4 4-4M5 16v4h14v-4"/></svg>';
-  return `<button type="button" class="reader-pdf-trigger" ${pdfAllowed()&&subjects.length?'':'hidden'} aria-haspopup="dialog">${glyph}<span>Транскрипции в PDF</span></button>`;
+  return `<div class="reader-pdf-entry" ${pdfVisible()?'':'hidden'}><button type="button" class="reader-pdf-trigger" aria-controls="reader-pdf-feedback" ${copyDisabled?'':'aria-haspopup="dialog"'}>${glyph}<span>Транскрипции в PDF</span></button><div class="reader-pdf-feedback" id="reader-pdf-feedback" role="status" hidden></div></div>`;
  }
  function syncPdfExport(){
-  const button=$('.reader-pdf-trigger');
-  if(button)button.hidden=!pdfAllowed()||!subjects.length;
+  const entry=$('.reader-pdf-entry');
+  if(entry){
+   entry.hidden=!pdfVisible();
+   const button=entry.querySelector('button'),feedback=entry.querySelector('[role=status]');
+   if(copyDisabled)button.removeAttribute('aria-haspopup');
+   else {button.setAttribute('aria-haspopup','dialog');feedback.hidden=true;feedback.textContent='';}
+  }
   if(!pdfAllowed())pdfModule?.closeSubjectPdf();
  }
  function bindPdfExport(preferred=()=>null){
   const button=$('.reader-pdf-trigger');
   if(!button)return;
   button.onclick=async()=>{
-   if(!pdfAllowed()||!subjects.length||button.disabled)return;
+   if(!pdfVisible()||button.disabled)return;
+   if(copyDisabled){
+    const feedback=$('#reader-pdf-feedback');feedback.hidden=false;
+    feedback.textContent='Для этого аккаунта отключено копирование текста, поэтому скачать PDF нельзя.';
+    return;
+   }
    button.disabled=true;
    try{
     pdfModule??=await import('./subject-pdf.js?v=20261218-subject-pdf');
