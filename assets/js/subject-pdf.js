@@ -194,47 +194,60 @@ export function openSubjectPdf({subjects,initial,trigger,allowed,visible=allowed
       <button class="subject-pdf-close" type="button" aria-label="Закрыть"><svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><path d="m6 6 12 12M18 6 6 18"/></svg></button>
     </header>
     <div class="subject-pdf-body">
-      <div class="subject-pdf-picker">
-        <label for="subject-pdf-select">Какой предмет скачать?</label>
-        <select id="subject-pdf-select" required><option value="">Выбери предмет</option></select>
-        <p class="subject-pdf-note">В файл войдут только полные транскрипции. Внутри будут оглавление, даты и номера пар.</p>
-      </div>
+      <fieldset class="subject-pdf-picker">
+        <legend class="sr-only">Выбери предмет</legend>
+        <div class="subject-pdf-groups"></div>
+      </fieldset>
       <div class="subject-pdf-locked" hidden>
         <span class="subject-pdf-lock" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"><rect x="5" y="10" width="14" height="11" rx="2"/><path d="M8 10V7a4 4 0 0 1 8 0v3"/></svg></span>
         <div><h3>Скачивание недоступно</h3><p>Для этого аккаунта отключено копирование текста. Разрешить скачивание может владелец сайта.</p></div>
       </div>
-      <p class="subject-pdf-status" role="status" aria-live="polite"></p>
     </div>
     <footer class="subject-pdf-footer">
+      <p class="subject-pdf-note">Только полные транскрипции, с оглавлением и датами пар.</p>
+      <p class="subject-pdf-status" role="status" aria-live="polite"></p>
       <button class="subject-pdf-action" type="submit">${downloadIcon}<span>Подготовить PDF</span></button>
       <a class="subject-pdf-action subject-pdf-ready" download hidden>${downloadIcon}<span>Скачать файл</span></a>
       <button class="subject-pdf-action subject-pdf-done" type="button" hidden>Понятно</button>
     </footer>
   </form>`;
- const form=dialog.querySelector('form'),select=dialog.querySelector('select'),status=dialog.querySelector('[role=status]');
+ const form=dialog.querySelector('form'),status=dialog.querySelector('[role=status]');
  const button=dialog.querySelector('[type=submit]'),ready=dialog.querySelector('.subject-pdf-ready'),label=button.querySelector('span');
  const done=dialog.querySelector('.subject-pdf-done'),picker=dialog.querySelector('.subject-pdf-picker'),notice=dialog.querySelector('.subject-pdf-locked');
  let restricted=!allowed();
+ const selection=()=>picker.querySelector('input:checked')?.value||'';
  function showLocked(){
-  restricted=true;picker.hidden=true;notice.hidden=false;status.textContent='';button.hidden=true;ready.hidden=true;done.hidden=false;select.disabled=true;
+  restricted=true;picker.hidden=true;notice.hidden=false;status.textContent='';button.hidden=true;ready.hidden=true;done.hidden=false;picker.disabled=true;dialog.querySelector('.subject-pdf-note').hidden=true;
   if(dialog.open)done.focus({preventScroll:true});
  }
- const grouped=[['Предметы',subjects.filter(s=>!s.archived_at)],['Архив',subjects.filter(s=>s.archived_at)]];
- for(const [groupName,group] of grouped){
+ const grouped=[['Активные предметы',subjects.filter(s=>!s.archived_at)],['Архив',subjects.filter(s=>s.archived_at)]];
+ const groups=picker.querySelector('.subject-pdf-groups');
+ const bookIcon='<svg class="subject-pdf-book" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 6c-2.2-2.1-5.4-2.6-8-1.5v13.2c2.6-1.1 5.8-.6 8 1.5 2.2-2.1 5.4-2.6 8-1.5V4.5c-2.6-1.1-5.8-.6-8 1.5Zm0 0v13"/></svg>';
+ const checkIcon='<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m4 8 2.6 2.5L12 5"/></svg>';
+ if(!restricted)for(const [groupName,group] of grouped){
   if(!group.length)continue;
-  const container=document.createElement('optgroup');container.label=groupName;
-  for(const s of group)container.append(new Option(s.name,s.id));
-  select.append(container);
+  const section=document.createElement('div');section.className='subject-pdf-group';
+  const heading=document.createElement('h3');heading.textContent=groupName;
+  const items=document.createElement('div');items.className='subject-pdf-options';
+  for(const s of group){
+   const option=document.createElement('label');option.className='subject-pdf-option';
+   const input=document.createElement('input');input.type='radio';input.name='pdf_subject';input.value=s.id;input.required=true;
+   input.checked=s.id===initial;
+   const item=document.createElement('span');item.className='subject-pdf-option-row';
+   item.innerHTML=bookIcon+'<span class="subject-pdf-option-title"></span><span class="subject-pdf-option-indicator">'+checkIcon+'</span>';
+   item.querySelector('.subject-pdf-option-title').textContent=s.name;
+   option.append(input,item);items.append(option);
+  }
+  section.append(heading,items);groups.append(section);
  }
- select.value=subjects.some(s=>s.id===initial)?initial:'';
  let objectUrl='',run=0,downloaded=false;
  const clear=()=>{
   if(objectUrl){const url=objectUrl;if(downloaded)setTimeout(()=>URL.revokeObjectURL(url),15000);else URL.revokeObjectURL(url);}
-  objectUrl='';downloaded=false;ready.removeAttribute('href');ready.hidden=true;button.hidden=restricted;button.disabled=restricted||!select.value;
+  objectUrl='';downloaded=false;ready.removeAttribute('href');ready.hidden=true;button.hidden=restricted;button.disabled=restricted||!selection();
  };
- button.disabled=!select.value;
+ button.disabled=!selection();
  if(restricted)showLocked();
- select.addEventListener('change',()=>{clear();status.textContent='';});
+ picker.addEventListener('change',()=>{clear();status.textContent='';});
  dialog.querySelector('.subject-pdf-close').onclick=done.onclick=()=>dialog.close();
  dialog.addEventListener('click',event=>{if(event.target===dialog)dialog.close();});
  dialog.addEventListener('close',()=>{
@@ -245,10 +258,10 @@ export function openSubjectPdf({subjects,initial,trigger,allowed,visible=allowed
  const permission=async()=>{const access=await VisitorAccess.status();return allowed()&&!!access?.allowed&&access.copy_disabled!==true;};
  form.onsubmit=async event=>{
   event.preventDefault();
-  const subject=subjects.find(s=>s.id===select.value);
+  const subject=subjects.find(s=>s.id===selection());
   if(!subject||button.disabled||!allowed())return;
   const token=++run,live=()=>token===run&&dialog.open&&allowed();
-  clear();select.disabled=true;button.disabled=true;form.setAttribute('aria-busy','true');
+  clear();picker.disabled=true;button.disabled=true;form.setAttribute('aria-busy','true');
   label.textContent='Подготовка…';status.textContent='Загружаем транскрипции…';
   try{
    if(!await permission()){if(live())showLocked();return;}
@@ -268,10 +281,10 @@ export function openSubjectPdf({subjects,initial,trigger,allowed,visible=allowed
   }catch(error){
    if(live()&&error.name!=='AbortError')status.textContent='Не удалось подготовить PDF. Попробуй ещё раз.';
   }finally{
-   if(dialog.open&&token===run){select.disabled=restricted;button.disabled=restricted||!select.value;label.textContent='Подготовить PDF';form.removeAttribute('aria-busy');}
+   if(dialog.open&&token===run){picker.disabled=restricted;button.disabled=restricted||!selection();label.textContent='Подготовить PDF';form.removeAttribute('aria-busy');}
   }
  };
  document.body.append(dialog);active=dialog;dialog.showModal();
  if(restricted)done.focus({preventScroll:true});
- else if(!matchMedia('(pointer: coarse)').matches)select.focus({preventScroll:true});
+ else if(!matchMedia('(pointer: coarse)').matches)(picker.querySelector('input:checked')||picker.querySelector('input'))?.focus();
 }
