@@ -1611,7 +1611,7 @@ body.awaiting-access{min-height:100svh;background:radial-gradient(ellipse at 50%
 }
 .wx-place-dialog::backdrop{background:#0b0909c7}
 .wx-place-dialog [hidden]{display:none!important}
-.wx-picker-card{display:grid;grid-template-rows:auto minmax(0,1fr) auto;max-height:min(615px,calc(100dvh - 26px))}
+.wx-picker-card{display:grid;grid-template-rows:auto minmax(0,1fr);max-height:min(615px,calc(100dvh - 26px))}
 .wx-picker-head{
  display:grid;grid-template-columns:minmax(0,1fr) 44px;align-items:center;gap:7px 10px;
  padding:10px 17px 15px 19px;border-bottom:1px solid #3d3733;background:#242220;
@@ -1662,21 +1662,18 @@ body.awaiting-access{min-height:100svh;background:radial-gradient(ellipse at 50%
  .wx-picker-scroll{padding-inline:13px}
 }
 
-/* Photographs are same-origin WebP files, one for the selected city only. */
-.wx-photo-layer{position:absolute;inset:0;z-index:-1;overflow:hidden;pointer-events:none}
-.wx-photo-layer img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;opacity:0;filter:saturate(.84) brightness(.96)}
-.wx-photo-layer::after{
- content:"";position:absolute;inset:0;opacity:0;
- background:linear-gradient(90deg,#0f1012d9 0%,#1415179c 32%,#15171b30 61%,#1011147a 100%),
-            linear-gradient(0deg,#10111492 0%,transparent 43%,#10111433 100%);
+/* Hand-drawn landmark scenes, with the older horizons retained for other places. */
+.local-weather[data-illustrated=true] .local-weather-now{
+ background:radial-gradient(ellipse at 78% 100%,color-mix(in srgb,var(--wx-place-land) 17%,#262627),transparent 70%),#242426;
 }
-.local-weather[data-photo=ready] .wx-photo-layer img,.local-weather[data-photo=ready] .wx-photo-layer::after{opacity:1}
-.local-weather[data-photo=ready] .wx-horizon{visibility:hidden}
-.local-weather[data-photo=ready] :is(.wx-local,.local-weather-current){text-shadow:0 1px 4px #08090b,0 2px 12px #08090b7a}
-.local-weather[data-photo=ready] :is(.local-weather-date,.local-weather-current>span){color:#ede6e1}
-.local-weather[data-photo=ready] .wx-place-button:not(:disabled):hover{background:#1816158a;border-color:#ffffff34}
-.local-weather[data-photo=ready][data-sky=night] .wx-photo-layer img{filter:saturate(.72) brightness(.83)}
-.wx-picker-credits{margin:0;padding:8px 19px;border-top:1px solid #393330;background:#242220}
-.wx-picker-credits a{display:inline-flex;align-items:center;min-height:24px;color:#c2aaa0;font:500 11px/1.3 var(--font-ui);text-decoration:underline;text-underline-offset:3px}
-.wx-picker-credits a:hover{color:#ffd4c1}
-@media(pointer:coarse){.wx-picker-credits a{min-height:32px}}
+.local-weather[data-illustrated=true] .wx-horizon{height:104px}
+.local-weather[data-illustrated=true] :is(.wx-local,.local-weather-current){text-shadow:0 1px 6px #0b0c10b0}
+.local-weather[data-illustrated=true] .local-weather-clock{color:#faf7f2}
+.local-weather[data-illustrated=true][data-sky=night] .local-weather-now{background:radial-gradient(ellipse at 78% 100%,#30363a,transparent 72%),#202125}
+.local-weather[data-illustrated=true][data-sky=night] .wx-horizon{opacity:.83;filter:saturate(.80)}
+@container forecast (width < 544px){
+ .local-weather[data-illustrated=true] .wx-horizon{height:83px}
+}
+@container forecast (544px <= width < 878px){
+ .local-weather[data-illustrated=true] .wx-horizon{inset:auto 0 0 auto;width:min(100%,540px);height:104px;mask-image:linear-gradient(90deg,transparent,#000 21%)}
+}

@@ -1,3 +1,4 @@
+import {illustratedCities} from './weather-landscapes.js?v=20261218-city-lineart';
 import {places,scenery} from './weather-places.js?v=20261218-weather-art2';
  // Inline symbols share the site's palette. Only the current conditions move.
  const weatherCloud = '<path d="M6 16a3.5 3.5 0 0 1-.4-7 5 5 0 0 1 9.3-1.3A4.2 4.2 0 1 1 18 16Z"/>';
@@ -44,24 +45,6 @@ const localDate=new Intl.DateTimeFormat('ru-RU',{timeZone:zone,weekday:'long',da
 const forecastLabel=new Intl.DateTimeFormat('ru-RU',{timeZone:'UTC',weekday:'short',day:'numeric',month:'short'});
 const refreshEvery=20*60*1000;
 const choiceKey='local-weather-place-v1';
-const cityPhotoFocus={
- sukhum:'51% 48%',gagra:'56% 54%',pitsunda:'54% 53%',gudauta:'55% 51%',
- afon:'55% 43%',ochamchyra:'55% 55%',tkuarchal:'55% 54%',gal:'55% 62%'
-};
-const photoCredits=new URL('../weather-photos/credits.html',import.meta.url).href;
-function setCityPhoto(widget,frame,place){
- delete widget.dataset.photo;
- frame.replaceChildren();
- const focus=cityPhotoFocus[place.id];
- if(!focus)return;
- const image=document.createElement('img');image.alt='';image.decoding='async';image.fetchPriority='low';
- image.style.objectPosition=focus;
- const current=()=>frame.firstElementChild===image&&widget.isConnected&&widget.dataset.place===place.id;
- image.onload=()=>{if(current())widget.dataset.photo='ready';};
- image.onerror=()=>{if(current())frame.replaceChildren();};
- frame.append(image);
- image.src=new URL('../weather-photos/'+place.id+'.webp?v=20261218-city-photos',import.meta.url).href;
-}
 const pin='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true"><path d="M20 10c0 5-8 12-8 12S4 15 4 10a8 8 0 1 1 16 0Z"/><circle cx="12" cy="10" r="2.8"/></svg>';
 const check='<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m4 8 2.6 2.5L12 5"/></svg>';
 const normalize=text=>text.toLocaleLowerCase('ru').replaceAll('ё','е').trim();
@@ -92,10 +75,8 @@ function mountPicker(button,active,select){
     <label class="wx-picker-search"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6.5"/><path d="m16 16 5 5"/></svg><input type="search" aria-label="Найти населённый пункт" placeholder="Город или посёлок" autocomplete="off" spellcheck="false"></label>
    </header>
    <div class="wx-picker-scroll"><div class="wx-picker-groups"></div><p class="wx-picker-empty" role="status" hidden>Ничего не найдено. Попробуй другое название.</p></div>
-   <footer class="wx-picker-credits"><a target="_blank" rel="noopener">Авторы фотографий</a></footer>
   </div>`;
  const groups=dialog.querySelector('.wx-picker-groups'),scroll=dialog.querySelector('.wx-picker-scroll');
- dialog.querySelector('.wx-picker-credits a').href=photoCredits;
  const search=dialog.querySelector('input'),empty=dialog.querySelector('.wx-picker-empty'),close=dialog.querySelector('.wx-picker-close');
  const sections=[];
  for(const [title,urban] of [['Города',true],['Другие населённые пункты',false]]){
@@ -157,7 +138,7 @@ export function mountWeather(widget){
  const clock=widget.querySelector('.local-weather-clock'),date=widget.querySelector('.local-weather-date');
  const status=widget.querySelector('.local-weather-status'),current=widget.querySelector('.local-weather-current');
  const days=widget.querySelector('.local-weather-days'),button=widget.querySelector('.wx-place-button');
- const name=button.querySelector('.wx-place-name'),horizon=widget.querySelector('.wx-horizon'),photo=widget.querySelector('.wx-photo-layer');
+ const name=button.querySelector('.wx-place-name'),horizon=widget.querySelector('.wx-horizon');
  let place=places.find(p=>p.id===read(choiceKey))||places[0];
  let lastDay='',refreshAt=0,request=null,timer,disposed=false;
  function updatePlace(){
@@ -166,8 +147,12 @@ export function mountWeather(widget){
   widget.dataset.place=place.id;
   delete widget.dataset.sky;
   widget.style.setProperty('--wx-place-land',place.color);
-  horizon.innerHTML=scenery[place.id];
-  if(photo)setCityPhoto(widget,photo,place);
+  const artwork=illustratedCities[place.id];
+  if(artwork)widget.dataset.illustrated='true';
+  else delete widget.dataset.illustrated;
+  horizon.setAttribute('viewBox',artwork?'0 0 720 185':'0 0 420 64');
+  horizon.setAttribute('preserveAspectRatio',artwork?'xMaxYMax slice':'none');
+  horizon.innerHTML=artwork||scenery[place.id];
  }
  function resetForecast(){
   current.hidden=true;days.hidden=true;

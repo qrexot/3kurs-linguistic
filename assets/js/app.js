@@ -315,7 +315,6 @@
   return `<section class="local-weather" aria-labelledby="local-weather-title">
    <div class="wx-layout">
     <div class="local-weather-now">
-      <div class="wx-photo-layer" aria-hidden="true"></div>
       <svg class="wx-horizon" aria-hidden="true" viewBox="0 0 420 64" preserveAspectRatio="none"></svg>
       <div class="wx-local">
         <h2 id="local-weather-title"><button type="button" class="wx-place-button" aria-haspopup="dialog" aria-expanded="false" disabled>
@@ -345,7 +344,7 @@
   let dispose,abandoned=false;
   const cancel=()=>{abandoned=true;dispose?.();if(cancelWeather===cancel)cancelWeather=null;};
   cancelWeather=cancel;
-  (weatherModule??=import('./local-weather.js?v=20261218-city-photos')).then(module=>{
+  (weatherModule??=import('./local-weather.js?v=20261218-city-lineart')).then(module=>{
    if(!abandoned&&widget.isConnected)dispose=module.mountWeather(widget);
   }).catch(()=>{
    weatherModule=null;
