@@ -37,7 +37,7 @@ window.AdminStudio=(()=>{
    const bottom=$('.side-bottom');if(bottom)bottom.innerHTML='<a href="../index.html">'+App.icon('out')+'<span>Открыть сайт</span>'+App.icon('arrow')+'</a>';
    const shortcut=make('a','admin-create-shortcut',App.icon('plus')+'<span>Новая лекция</span>');shortcut.href='editor.html';nav.before(shortcut);
   }
-  const crumb=$('.crumb');if(crumb)crumb.innerHTML='<span>Управление</span>'+App.icon('chevron')+'<b>'+e(currentTitle)+'</b>';
+  const crumb=$('.crumb');if(crumb)crumb.title=currentTitle;if(crumb)crumb.innerHTML='<span>Управление</span>'+App.icon('chevron')+'<b>'+e(currentTitle)+'</b>';
   const menu=$('#admin-menu nav');if(menu){menu.setAttribute('aria-label','Разделы панели управления');menu.replaceChildren(...navigation.map(section));const add=make('a','admin-menu-create',App.icon('plus')+'<span>Новая лекция</span>');add.href='editor.html';menu.prepend(add);menu.closest('dialog')?.addEventListener('close',()=>{menu.scrollTop=0})}
   const mobile=$('.mobile-nav'),more=$('#admin-more');if(mobile&&more){
    mobile.replaceChildren();
@@ -55,7 +55,7 @@ window.AdminStudio=(()=>{
  function materials(){const head=$('#main .page-head');if(head)head.querySelector('h1').textContent=document.body.dataset.page==='trash'?'Корзина':'Материалы';}
  function editor(){document.addEventListener('keydown',ev=>{if((ev.ctrlKey||ev.metaKey)&&ev.key==='s'){ev.preventDefault();document.querySelector('#btn-save-draft')?.click();}});}
  function structure(){}
- function settings(){const form=$('#about-form'),control=$('#site-control');if(!form||!control)return;const bar=make('div','quiet-tabs','');[['Общий доступ',control],['Описание сайта',form]].forEach(([label,target],i)=>{const b=make('button','',label);b.type='button';b.onclick=()=>{form.hidden=target!==form;control.hidden=target!==control;bar.querySelectorAll('button').forEach((x,n)=>x.setAttribute('aria-pressed',String(n===i)))};bar.append(b)});control.before(bar);(location.hash==='#description'?bar.lastElementChild:bar.firstElementChild).click();$('.page-head h1').textContent='Настройки сайта';$('.page-head p').textContent='Общий доступ, разрешённые IP, специальный вход и описание сайта.';}
+ function settings(){const form=$('#about-form'),control=$('#site-control');if(!form||!control)return;const bar=make('div','quiet-tabs','');[['Общий доступ',control],['Описание сайта',form]].forEach(([label,target],i)=>{const b=make('button','',label);b.type='button';b.onclick=()=>{form.hidden=target!==form;control.hidden=target!==control;bar.querySelectorAll('button').forEach((x,n)=>x.setAttribute('aria-pressed',String(n===i)))};bar.append(b)});control.before(bar);(location.hash==='#description'?bar.lastElementChild:bar.firstElementChild).click();$('.page-head h1').textContent='Настройки сайта';$('.page-head p').textContent='Управление доступом и описанием сайта.';}
  function enhance(){const main=$('#main');if(!main?.firstElementChild||main.firstElementChild.dataset.quiet)return;main.firstElementChild.dataset.quiet='true';const page=document.body.dataset.page;main.querySelectorAll('.page-head .eyebrow,.page-head .kit-kicker').forEach(x=>x.remove());if(page==='overview')overview();if(['lectures','trash'].includes(page))materials();if(page==='editor')editor();if(page==='structure')structure();if(page==='about')settings();if(page==='visitors'){$('.page-head h1').textContent='Посетители'}if(page==='stats')fold([$('#clear-stats')],'Очистка истории','quiet-danger')}
  return {shell,enhance};
 })();

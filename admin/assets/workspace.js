@@ -54,7 +54,7 @@ window.AdminDesk=(()=>{
   <section class="desk-filters unified-filter-bar">
     <label class="search">
       ${icon('search')}
-      <input id="admin-search" type="search" placeholder="Поиск по названию, предмету, словам…" aria-label="Поиск материалов">
+      <input id="admin-search" type="search" placeholder="Найти материал" aria-label="Поиск материалов">
     </label>
     <button type="button" class="btn desk-filter-toggle" aria-controls="desk-filter-controls" aria-expanded="false">${icon("settings")} Фильтры <span id="desk-filter-total" hidden></span></button>
     <div class="desk-filter-controls" id="desk-filter-controls">
@@ -86,7 +86,7 @@ window.AdminDesk=(()=>{
         ${icon('chevron')}
       </div>
       <button type="button" class="btn ghost icon-btn" id="desk-reset" title="Сбросить фильтры" aria-label="Сбросить фильтры">✕</button>
-      <button type="button" class="btn ghost icon-btn" id="desk-refresh" title="Обновить список" aria-label="Обновить список">${icon('clock')}</button>
+      <button type="button" class="btn ghost icon-btn" id="desk-refresh" title="Обновить список" aria-label="Обновить список"><svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.7" aria-hidden="true"><path d="M20 10a8 8 0 1 0-1 7M20 4v6h-6"/></svg></button>
     </div>
     <input type="hidden" id="desk-week" value="">
     <input type="hidden" id="desk-from" value="">

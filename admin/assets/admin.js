@@ -33,18 +33,11 @@
   $('#main').innerHTML=`<div class="page-head spread">
     <div>
       <h1>Предметы</h1>
-      <p class="muted">Учебные дисциплины и материалы занятий</p>
+      <p class="muted">Закрытые предметы остаются доступными для чтения.</p>
     </div>
   </div>
   <div class="structure-grid structure-subjects-only">
     <section class="panel structure-panel">
-      <div class="structure-panel-head">
-        <div>
-          <h2>Предметы</h2>
-          <p class="muted small">Учебные дисциплины для группировки лекций</p>
-        </div>
-        <span class="structure-badge-pill" id="subjects-badge">0</span>
-      </div>
       <form class="structure-form" id="subject-form">
         <input type="hidden" name="id">
         <label class="form-field">
@@ -56,14 +49,29 @@
           <button class="btn ghost" type="button" id="subject-reset" hidden>Отмена</button>
         </div>
       </form>
+      <div class="subject-find">
+        <label>${icon('search')}<input type="search" id="find-subject" placeholder="Найти предмет" aria-label="Найти предмет"></label>
+        <span id="subjects-badge" role="status"></span>
+      </div>
+      <p hidden id="no-subject-match">Предметы не найдены. Попробуйте другое название.</p>
       <div id="subjects-list" class="structure-items-list"></div>
     </section>
 
 
   </div>`;
 
+  const filterSubjects=()=>{
+    const match=$('#find-subject').value.trim().toLowerCase().replaceAll('ё','е');
+    let visible=0;
+    for(const row of document.querySelectorAll('#subjects-list .structure-item')){
+      row.hidden=!row.querySelector('.structure-item-title').textContent.toLowerCase().replaceAll('ё','е').includes(match);
+      if(!row.hidden)visible++;
+    }
+    $('#subjects-badge').textContent=match?visible+' из '+subjects.length:'Всего '+subjects.length;
+    $('#no-subject-match').hidden=visible>0||!subjects.length;
+  };
+  $('#find-subject').oninput=filterSubjects;
   const draw=()=>{
-    $('#subjects-badge').textContent=subjects.length;
 
     $('#subjects-list').innerHTML=subjects.map(s=>{
       const cnt=lectures.filter(l=>!l.deleted_at&&l.subject_id===s.id).length;
@@ -75,12 +83,13 @@
         </div>
         <div class="structure-item-actions">
           <button class="btn ghost btn-sm" data-archive-sub="${s.id}" type="button">${icon(s.archived_at?'out':'lock')} <span>${s.archived_at?'Возобновить':'Закрыть'}</span></button>
-          <button class="btn ghost btn-sm" data-edit-sub="${s.id}" type="button" aria-label="Изменить ${esc(s.name)}">${icon('settings')} <span>Изменить</span></button>
-          <button class="btn ghost btn-sm btn-icon-only text-danger" data-del-sub="${s.id}" type="button" aria-label="Удалить ${esc(s.name)}">${icon('close')}</button>
+          <button class="btn ghost btn-sm" data-edit-sub="${s.id}" type="button" aria-label="Изменить ${esc(s.name)}"><svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round" aria-hidden="true"><path d="M4 16 16 4a2.8 2.8 0 0 1 4 4L8 20l-5 1zM14 6l4 4"/></svg><span>Изменить</span></button>
+          <button class="btn ghost btn-sm btn-icon-only text-danger" data-del-sub="${s.id}" type="button" aria-label="Удалить ${esc(s.name)}" title="Удалить предмет"><svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" aria-hidden="true"><path d="M3 6h18 M9 6V3h6v3 M5 6l1 14h12l1-14 M10 10v6 M14 10v6"/></svg></button>
         </div>
       </div>`;
     }).join('')||'<p class="muted small">Добавьте первый предмет выше.</p>';
 
+    filterSubjects();
     document.querySelectorAll('[data-archive-sub]').forEach(button=>button.onclick=guard(async()=>{
       const subject=subjects.find(s=>s.id===button.dataset.archiveSub);
       const close=!subject.archived_at;
@@ -189,11 +198,13 @@ async function editor(){
     <a class="back-link" href="index.html">${icon('back')} К материалам</a>
     <div class="row editor-header-badges">
       <span class="lecture-status-badge ${l.published?'published':'draft'}" id="status-badge">${l.published?'● Опубликовано':'○ Черновик'}</span>
-      <a class="btn ghost btn-sm" href="help.html" target="_blank" rel="noopener">Правила оформления →</a>
+      <a class="btn ghost btn-sm" href="help.html" target="_blank" rel="noopener" aria-label="Правила оформления" title="Правила оформления">Правила оформления →</a>
     </div>
   </div>
   <form id="editor-form" class="clean-editor-canvas" autocomplete="off">
-    <label class="sr-only" for="lecture-title-input">Тема занятия</label><textarea name="title" id="lecture-title-input" class="doc-title-input" rows="2" maxlength="180" required placeholder="Тема занятия…" autocomplete="off">${esc(l.title)}</textarea>
+    <label class="sr-only" for="lecture-title-input">Тема занятия</label><textarea name="title" id="lecture-title-input" class="doc-title-input" rows="1" maxlength="180" required placeholder="Тема занятия…" autocomplete="off">${esc(l.title)}</textarea>
+    <button type="button" class="editor-properties" title="Показать или скрыть параметры занятия" id="properties-switch" aria-expanded="true" aria-controls="lesson-properties"><span>Параметры занятия</span>${icon('chevron')}</button>
+    <div id="lesson-properties">
     <div class="property-strip">
       <label class="prop-item">
         <span class="prop-label">Предмет</span>
@@ -211,7 +222,7 @@ async function editor(){
       <label class="prop-item">
         <span class="prop-label">Формат</span>
         <select name="presentation_mode">
-          <option value="standard">Лекция и транскрипция</option>
+          <option value="standard">С транскрипцией</option>
           <option value="single" ${l.presentation_mode==='single'?'selected':''}>Только лекция</option>
         </select>
       </label>
@@ -236,6 +247,7 @@ async function editor(){
           <textarea name="summary" maxlength="500" rows="2" placeholder="О чём это занятие…">${esc(l.summary)}</textarea>
         </label>
       </div>
+    </div>
     </div>
     <div class="editor-grid" id="editor-layout">
       <section class="editor-pane">
@@ -310,6 +322,28 @@ async function editor(){
   </form>`;
 
   const f=$('#editor-form'),source=$('#source-text');
+  const toolIcons={
+    bold:'M7 4h6a4 4 0 0 1 0 8H7z M7 12h7a4 4 0 0 1 0 8H7z',
+    italic:'M10 4h9 M5 20h9 M15 4 9 20',
+    highlight:'m5 13 10-10 6 6-10 10z M6 14l-3 4 3 3 4-3 M13 21h8',
+    heading2:'M3 5v14 M12 5v14 M3 12h9 M16 13c1-3 6-2 5 1l-5 5h5',
+    list:'M4 6h.5 M4 12h.5 M4 18h.5 M9 6h12 M9 12h12 M9 18h12',
+    important:'M12 7v6 M12 17v.2 M21 12a9 9 0 1 1-18 0 9 9 0 0 1 18 0'
+  };
+  f.querySelectorAll('.format-toolbar [data-format]').forEach(b=>{
+    const d=toolIcons[b.dataset.format];
+    if(!d)return;
+    b.setAttribute('aria-label',b.textContent);
+    b.insertAdjacentHTML('afterbegin','<svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="'+d+'"/></svg>');
+  });
+  const properties=$('#lesson-properties'),toggleProperties=$('#properties-switch');
+  function showProperties(open){
+    properties.hidden=!open;
+    toggleProperties.setAttribute('aria-expanded',String(open));
+    toggleProperties.querySelector('span').textContent=open?'Параметры занятия':$('#lecture-subject').selectedOptions[0]?.textContent||'Параметры занятия';
+  }
+  toggleProperties.onclick=()=>showProperties(properties.hidden);
+  properties.addEventListener('invalid',()=>showProperties(true),true);
   const single=()=>f.elements.presentation_mode.value==='single';
   function updateFormat(){
     for(const button of f.querySelectorAll('[data-edit-mode]'))button.hidden=single()&&button.dataset.editMode!=='lecture_text';
@@ -385,6 +419,7 @@ async function editor(){
 
   if((l.starts_at||l.pair_number||l.summary)&&!matchMedia('(max-width: 760px)').matches){
     $('#property-drawer').hidden=false;
+    showProperties(true);
     $('#btn-toggle-extra').setAttribute('aria-expanded','true');
     $('#btn-toggle-extra span').textContent='Детали ▴';
   }
@@ -813,6 +848,15 @@ function quickJump(){
     dialog.querySelector('p').hidden=links.some(link=>!link.hidden);
   };
   dialog.querySelector('button').onclick=()=>dialog.close();
+  dialog.addEventListener('keydown',event=>{
+    if(!['ArrowUp','ArrowDown'].includes(event.key))return;
+    const shown=links.filter(link=>!link.hidden);
+    if(!shown.length)return;
+    event.preventDefault();
+    const index=shown.indexOf(document.activeElement);
+    const next=index<0?(event.key==='ArrowDown'?0:shown.length-1):(index+(event.key==='ArrowDown'?1:-1)+shown.length)%shown.length;
+    shown[next].focus();
+  });
   dialog.querySelector('form').onsubmit=e=>{e.preventDefault();links.find(link=>!link.hidden)?.click()};
   button.onclick=()=>{input.value='';input.oninput();dialog.showModal();nav.scrollTop=0;input.focus()};
   document.addEventListener('keydown',e=>{

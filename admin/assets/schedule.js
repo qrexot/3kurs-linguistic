@@ -61,7 +61,7 @@ window.AdminSchedule=(()=>{
       </div>
       <button type="button" class="btn ghost" id="planner-today">Сегодня</button>
       <div class="planner-nav-spacer"></div>
-      <a class="btn primary" id="planner-new" href="editor.html">${App.icon('plus')} Добавить на этот день</a>
+      <a class="btn primary" id="planner-new" href="editor.html">${App.icon('plus')} Добавить пару</a>
     </div>
     <div id="planner-summary" class="schedule-hint-bar"></div>
     <div id="planner-list" class="planner-items-list"></div>
@@ -93,10 +93,10 @@ window.AdminSchedule=(()=>{
           <div class="planner-item-meta">
             <span class="subject-chip-sm">${e(ctx.subjects.find(s=>s.id===l.subject_id)?.name||'Без предмета')}</span>
             <span class="dot-sep">·</span>
-            <span class="lecture-status-pill ${l.published?'published':'draft'}">${l.published?'● Опубликовано':'○ Черновик'}</span>
+            <span class="lecture-status-pill ${l.published?'published':'draft'}">${l.published?'Опубликовано':'Черновик'}</span>
           </div>
         </div>
-        <span class="btn ghost btn-sm planner-open-btn">Открыть ↗</span>
+        <span class="btn ghost btn-sm planner-open-btn">Открыть ${App.icon("arrow")}</span>
       </a>`;
     }).join('') : '<div class="schedule-empty-clean"><p>На этот день пока нет материалов.</p><a class="btn primary btn-sm" href="editor.html?date='+encodeURIComponent(date)+'">+ Добавить первое занятие</a></div>';
 
@@ -109,7 +109,7 @@ window.AdminSchedule=(()=>{
         </div>
         <div class="planner-subject-foot">
           <span class="muted small">${n.last ? 'Посл.: '+e(App.date(n.last.lecture_date)) : 'Начать с первой'}</span>
-          <span class="planner-add-text">+ Добавить ↗</span>
+          <span class="planner-add-text">Добавить ${App.icon("plus")}</span>
         </div>
       </a>`;
     }).join('');

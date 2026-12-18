@@ -19,7 +19,7 @@ window.AdminKit=(()=>{
   document.querySelector('#main').innerHTML=`<div class="page-head spread kit-overview-head">
     <div>
       <h1>Обзор</h1>
-      <p class="muted">Сводка материалов, статус сайта и расписание занятий</p>
+      <p class="muted">Материалы, занятия и доступ к сайту</p>
     </div>
     <a class="btn primary" href="editor.html">${App.icon('plus')} Новая лекция</a>
   </div>
@@ -27,22 +27,22 @@ window.AdminKit=(()=>{
     <a class="kit-metric-card" href="${filterLink('all')}">
       <span class="kit-metric-label">Материалов</span>
       <strong class="kit-metric-val">${live.length}</strong>
-      <span class="kit-metric-arrow">Список →</span>
+      <span class="kit-metric-arrow" aria-hidden="true">${App.icon("arrow")}</span>
     </a>
     <a class="kit-metric-card" href="${filterLink('published')}">
       <span class="kit-metric-label">Опубликовано</span>
       <strong class="kit-metric-val">${published.length}</strong>
-      <span class="kit-metric-arrow">Список →</span>
+      <span class="kit-metric-arrow" aria-hidden="true">${App.icon("arrow")}</span>
     </a>
     <a class="kit-metric-card" href="${filterLink('draft')}">
       <span class="kit-metric-label">Черновиков</span>
       <strong class="kit-metric-val">${drafts.length}</strong>
-      <span class="kit-metric-arrow">Список →</span>
+      <span class="kit-metric-arrow" aria-hidden="true">${App.icon("arrow")}</span>
     </a>
     <a class="kit-metric-card ${needs.length ? 'has-issues' : ''}" href="${filterLink('issues')}">
       <span class="kit-metric-label">Требуют внимания</span>
       <strong class="kit-metric-val">${needs.length}</strong>
-      <span class="kit-metric-arrow">Список →</span>
+      <span class="kit-metric-arrow" aria-hidden="true">${App.icon("arrow")}</span>
     </a>
   </div>
   <div class="kit-overview-columns">
@@ -61,7 +61,7 @@ window.AdminKit=(()=>{
                   <span class="subject-chip-sm">${e(ctx.subjects.find(s=>s.id===l.subject_id)?.name||'Без предмета')}</span>
                   <span class="dot-sep">·</span>
                   <span>${e(App.date(l.lecture_date))}</span>
-                  <span class="lecture-status-pill ${l.published?'published':'draft'}">${l.published?'● Опубликовано':'○ Черновик'}</span>
+                  <span class="lecture-status-pill ${l.published?'published':'draft'}">${l.published?'Опубликовано':'Черновик'}</span>
                 </div>
               </div>
               <div class="kit-recent-actions">
@@ -163,7 +163,7 @@ window.AdminKit=(()=>{
   const status=document.querySelector('#kit-site-status');
   if(result[0].status==='fulfilled'&&typeof result[0].value?.paused==='boolean'){
     const paused=result[0].value.paused;
-    status.innerHTML='<div class="kit-site-indicator '+(paused?'paused':'')+'"><i></i><div><strong data-access-status>'+(paused?AccessPresentation.closedTitle:AccessPresentation.openTitle)+'</strong><span data-access-summary>'+(paused?'Материалы доступны по разрешённым IP и через специальный вход.':'Посетители могут читать материалы без логина и пароля.')+'</span></div></div>';
+    status.innerHTML='<div class="kit-site-indicator '+(paused?'paused':'')+'"><i></i><div><strong data-access-status>'+(paused?AccessPresentation.closedTitle:AccessPresentation.openTitle)+'</strong><span data-access-summary>'+(paused?'Сайт отключён для читателей.':'Для чтения нужен аккаунт.')+'</span></div></div>';
   }else status.textContent='Не удалось проверить состояние. Откройте настройки сайта.';
   document.querySelector('#kit-pending').textContent=result[1].status==='fulfilled'?String(result[1].value?.summary?.groups??result[1].value?.total??'—'):'—';
 }
