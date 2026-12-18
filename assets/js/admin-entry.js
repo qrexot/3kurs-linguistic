@@ -23,18 +23,25 @@
   <div class="owner-modal-card">
     <div class="owner-card-header">
       <div class="owner-brand">
-        <div class="owner-emblem" aria-hidden="true">
-          <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="5" y="10" width="14" height="11" rx="2"/><path d="M8 10V7a4 4 0 0 1 8 0v3"/></svg>
-        </div>
-        <div>
-          <h2 id="owner-title">Вход для владельца</h2>
-        </div>
+        <div class="owner-eyebrow"><span aria-hidden="true"></span>AGU Notes · Управление</div>
+        <h2 id="owner-title">Вход в админ-панель</h2>
       </div>
+      <svg class="owner-illustration" aria-hidden="true" focusable="false" viewBox="0 0 154 126" fill="none">
+        <circle cx="89" cy="68" r="52" stroke="currentColor" opacity=".23"/>
+        <circle cx="89" cy="68" r="41" stroke="currentColor" opacity=".20"/>
+        <path d="M37 68h104M89 16v104" stroke="currentColor" stroke-dasharray="2 5" opacity=".27"/>
+        <rect x="61" y="46" width="50" height="62" rx="8" transform="rotate(-16 61 46)" fill="#2b2321" stroke="currentColor" opacity=".52"/>
+        <rect x="64" y="34" width="50" height="64" rx="8" fill="#302622" stroke="currentColor"/>
+        <path d="M76 48h25M76 76h25m-25 7h17" stroke="currentColor" stroke-linecap="round" opacity=".65"/>
+        <path d="M76 58h7m-7 6h7" stroke="currentColor" stroke-linecap="round" opacity=".44"/>
+        <path d="M90 62v-2a3.5 3.5 0 0 1 7 0v2m-8 0h9a1 1 0 0 1 1 1v6a1 1 0 0 1-1 1h-9a1 1 0 0 1-1-1v-6a1 1 0 0 1 1-1Z" stroke="currentColor" stroke-linecap="round"/>
+        <path d="M129 37v8m-4-4h8M48 89v6m-3-3h6" stroke="currentColor" stroke-linecap="round" opacity=".64"/>
+      </svg>
       <button type="button" class="owner-close" aria-label="Закрыть окно входа">
         <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M18 6 6 18M6 6l12 12"/></svg>
       </button>
     </div>
-    <form id="owner-form">
+    <form id="owner-form" class="owner-panel-form">
       <label for="owner-email" class="owner-field">
         <span>Почта</span>
         <input id="owner-email" name="email" type="email" autocomplete="username" required maxlength="254" autocapitalize="none" spellcheck="false">
@@ -48,20 +55,22 @@
       </div>
       <p class="owner-message" role="status" aria-live="polite"></p>
       <button type="submit" class="owner-submit">
-        <span class="owner-submit-label">Войти</span>
+        <span class="owner-submit-label">Войти в панель</span>
         <span class="owner-submit-spinner" aria-hidden="true"></span>
         <svg class="icon owner-submit-check" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="m5 12 4 4L19 6"/></svg>
         <svg class="icon owner-submit-arrow" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M5 12h14m-5-5 5 5-5 5"/></svg>
       </button>
       <button class="owner-recover-link" type="button">Восстановить пароль</button>
     </form>
-    <form class="owner-recovery-form" hidden>
+    <form class="owner-panel-form owner-recovery-form" hidden>
+      <p class="owner-form-note">Укажи свою почту. На неё придёт ссылка для смены пароля.</p>
       <label class="owner-field"><span>Почта владельца</span><input name="email" type="email" autocomplete="email" required maxlength="254"></label>
       <button class="owner-submit" type="submit">Отправить ссылку</button>
       <p class="owner-message" role="status"></p>
       <button class="owner-recovery-back" type="button">Вернуться ко входу</button>
     </form>
-    <form class="owner-recovery-form owner-new-password" hidden>
+    <form class="owner-panel-form owner-recovery-form owner-new-password" hidden>
+      <p class="owner-form-note">Придумай пароль длиной не менее 8 символов.</p>
       <label class="owner-field"><span>Новый пароль</span><input name="newPassword" type="password" autocomplete="new-password" required minlength="8" maxlength="72"></label>
       <label class="owner-field"><span>Повтори пароль</span><input name="repeatPassword" type="password" autocomplete="new-password" required minlength="8" maxlength="72"></label>
       <button class="owner-submit" type="submit">Сохранить пароль</button>
@@ -118,7 +127,7 @@
   controller=null;
   busy=false;
   submit.disabled=false;
-  submit.querySelector('.owner-submit-label').textContent='Войти';
+  submit.querySelector('.owner-submit-label').textContent='Войти в панель';
   delete submit.dataset.state;
   form.removeAttribute('aria-busy');
  }
@@ -127,7 +136,7 @@
   form.hidden=next!=='login';
   recoverForm.hidden=next!=='recover';
   newForm.hidden=next!=='new';
-  title.textContent=next==='new'?'Новый пароль':next==='recover'?'Восстановление пароля':'Вход для владельца';
+  title.textContent=next==='new'?'Новый пароль':next==='recover'?'Восстановление пароля':'Вход в админ-панель';
  }
  function cancelRecovery(){
   recoveryRequest?.abort();
