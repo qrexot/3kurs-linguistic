@@ -106,3 +106,27 @@
 .pc-overlay.wide .pc-stage:not(:has(.has-video)) .pc-local{width:100%;height:100%;inset:0;aspect-ratio:auto;border:none;object-fit:contain}
 .pc-overlay.sharing .pc-local{display:none}
 @media(max-width:600px){.pc-picker{display:grid;grid-template-columns:1fr auto;gap:5px;text-align:left;padding:9px 10px}.pc-picker span{grid-column:1/-1;font-size:11px}.pc-picker b{margin-left:0}.pc-choice:first-child .pc-options{left:0;right:auto}.pc-window .pc-phase{grid-column:1/-1}.pc-window header{padding-bottom:10px}.pc-window h2{font-size:17px}.pc-window .pc-settings{gap:7px}.pc-window .pc-control{font-size:10px}.pc-overlay.wide{padding-bottom:env(safe-area-inset-bottom)}}
+
+.pc-overlay .agu-source{box-sizing:border-box;width:min(466px,94vw);padding:22px;color:#f4efe9;background:#232322;border:1px solid #504a45;border-radius:21px;box-shadow:0 24px 80px #0009;margin:auto;font:14px/1.5 var(--font-ui,system-ui);max-height:94dvh;overflow:auto}
+.agu-source::backdrop{background:#10100fd9;backdrop-filter:blur(6px)}
+.agu-source header,.agu-source footer{display:flex;align-items:center;justify-content:space-between;gap:10px}
+.agu-source h3{font:600 18px/1.3 var(--font-ui,system-ui);margin:0}
+.agu-source button,.pc-window .agu-voice{border:1px solid #484541;color:#e8e3de;background:#302f2d;border-radius:11px;padding:10px 15px;font:500 13px var(--font-ui,system-ui)}
+.agu-source header button{padding:0;width:32px;height:32px;font-size:22px}
+.agu-choices{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;padding:5px 0 16px}
+.agu-choices label{display:grid;justify-items:center;align-content:center;position:relative;gap:10px;border:1px solid #474440;border-radius:14px;background:#2c2c2b;min-height:98px;font-size:13px;cursor:pointer}
+.agu-choices input{position:absolute;opacity:0;width:100%;height:100%;margin:0;cursor:pointer}
+.agu-choices label:has(:checked){color:#ffc3a9;border-color:#c18970;background:#41322c}
+.agu-choices label:has(:focus-visible){outline:2px solid #efc1a9}
+.agu-source .agu-sound{display:flex;align-items:center;gap:12px;cursor:pointer;padding:14px 0 0;border-top:1px solid #413e3a}
+.agu-sound input{appearance:none;background:#514e4b;border:0;border-radius:30px;width:38px;height:22px;margin:0;padding:3px;box-sizing:border-box;cursor:pointer;flex:none}
+.agu-sound input:before,.agu-voice:before{content:"";display:block;border-radius:50%;width:16px;height:16px;background:#f1ece9;transition:transform .16s}
+.agu-sound input:checked{background:#af6c52}.agu-sound input:checked:before{transform:translateX(16px)}
+.agu-source p{color:#b6afa8;font:12px/1.5 var(--font-ui,system-ui);margin:9px 0 20px}
+.agu-source footer{justify-content:flex-end}
+.agu-source button[value=go]{color:#261711;background:#ebac90;border-color:#ebac90}
+.agu-source button:hover,.agu-choices label:hover{filter:brightness(1.12)}
+.pc-window .agu-voice{display:flex;align-items:center;gap:8px;margin:12px auto 0;padding:7px 11px;font-size:12px}
+.agu-voice:before{width:7px;height:7px;background:#938e8a}.agu-voice[aria-pressed=true]:before{background:#9bd2aa}
+.ringing .agu-voice,.wide .agu-voice{display:none}
+@media(max-width:480px){.pc-overlay .agu-source{padding:16px}.agu-choices label{font-size:12px;min-height:82px}.agu-source button{padding:10px}.agu-source h3{font-size:16px}}
