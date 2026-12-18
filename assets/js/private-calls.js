@@ -101,7 +101,7 @@ let remoteScreen=false, previousTitle='', ringNodes=[];
  $('.pc-expand').hidden=!remoteVideo&&!display&&!cam&&!overlay.classList.contains('wide');
  $('.pc-window header small').textContent=remoteScreen?'Демонстрация экрана':display?'Вы показываете экран':call.video?'Видеозвонок':'Голосовой звонок';
  $('.pc-remote').classList.toggle('has-video',remoteVideo);let local=display?.getVideoTracks()[0]||cam;$('.pc-local').hidden=!local;if(local&&$('.pc-local').srcObject?.getVideoTracks()[0]!==local){$('.pc-local').srcObject=new MediaStream([local]);$('.pc-local').play().catch(()=>{})}
- let ctl=$('.pc-controls');let signature=[call.id,call.state,call.outgoing,muted,!!cam,!!display].join(':');if(ctl.dataset.signature===signature)return;ctl.dataset.signature=signature;let button=(n,label,fn,klass='',pressed=null)=>{let b=document.createElement('button');b.type='button';b.className='pc-control '+klass;b.innerHTML=icon(n)+'<span>'+E(label)+'</span>';b.setAttribute('aria-label',label);if(pressed!==null)b.setAttribute('aria-pressed',String(pressed));b.onclick=fn;ctl.append(b);return b};ctl.replaceChildren();
+ paintSound();let ctl=$('.pc-controls');let signature=[call.id,call.state,call.outgoing,muted,!!cam,!!display].join(':');if(ctl.dataset.signature===signature)return;ctl.dataset.signature=signature;let button=(n,label,fn,klass='',pressed=null)=>{let b=document.createElement('button');b.type='button';b.className='pc-control '+klass;b.innerHTML=icon(n)+'<span>'+E(label)+'</span>';b.setAttribute('aria-label',label);if(pressed!==null)b.setAttribute('aria-pressed',String(pressed));b.onclick=fn;ctl.append(b);return b};ctl.replaceChildren();
  if(!active){if(!call.outgoing){button(call.video?'video':'phone',call.video?'С видео':'Ответить',()=>accept(call.video),'accept');if(call.video)button('phone','Без видео',()=>accept(false),'audio-only')}button('end',call.outgoing?'Отменить':'Отклонить',()=>end(call.outgoing?'end':'decline'),'end');ring()}
  else{silence();button('mic',muted?'Включить микрофон':'Микрофон',()=>{muted=!muted;stream?.getAudioTracks().forEach(t=>t.enabled=!muted);render()},muted?'off':'',!muted);button('video',cam?'Выключить камеру':'Камера',toggleCam,cam?'':'off',!!cam);let share=button('screen',display?'Завершить показ':'Показ экрана',toggleScreen,display?'accept':'',!!display);share.disabled=!navigator.mediaDevices?.getDisplayMedia;if(share.disabled)share.title='Браузер не поддерживает демонстрацию экрана';button('flip','Сменить камеру',flipCam).disabled=!cam;button('end','Завершить',()=>end(),'end')}
  }
@@ -157,26 +157,34 @@ let remoteScreen=false, previousTitle='', ringNodes=[];
      const natural=voice.getAttribute('aria-pressed')==='true';
      try{await mic.applyConstraints(microphone(natural));voice.setAttribute('aria-pressed',String(!natural));hint(natural?'Естественный голос · лучше в наушниках':'Шумоподавление и регулировка громкости включены')}catch{hint('Микрофон не поддерживает смену режима.')}}
    box.querySelector('.pc-controls').before(voice);
-   const d=document.createElement('dialog');d.className='agu-source';
-   d.innerHTML='<form method="dialog"><header><h3>Демонстрация экрана</h3><button aria-label="Закрыть" value="cancel">×</button></header><div class="agu-choices"></div><label class="agu-sound"><input type="checkbox"><span>Передавать звук источника</span></label><p>Выберите конкретный источник в браузере. Для передачи звука разрешите его и там.</p><footer><button value="cancel">Отмена</button><button value="go">Выбрать источник</button></footer></form>';
-   box.append(d);d.setAttribute('aria-label','Демонстрация экрана');
-   for(const [value,name,path] of [['browser','Вкладка','M3 5h18v14H3zM3 10h18M10 5v5'],['window','Окно','M3 4h18v16H3zM3 9h18M6 6.5h1M10 6.5h1'],['monitor','Весь экран','M2 3h20v14H2zM12 17v4M7 21h10']]){
-     const label=document.createElement('label');
-     label.innerHTML='<input type="radio" name="surface" value="'+value+'" '+(value==='browser'?'checked':'')+'><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round" width="26" height="26"><path d="'+path+'"/></svg>'+name;
-     d.querySelector('.agu-choices').append(label)
-   }
-   d.querySelector('form').onsubmit=e=>{if(e.submitter?.value!=='go')return;e.preventDefault();d.close();captureSource(d.querySelector('input:checked').value,d.querySelector('[type=checkbox]').checked)};
+   const sound=document.createElement('button');
+   sound.type='button';sound.className='pc-source-audio';sound.hidden=true;
+   sound.onclick=()=>{
+     const t=display?.getAudioTracks()[0];
+     if(!t||t.readyState==='ended'||!mix){hint('Остановите показ и снова выберите источник со звуком в браузере.');return}
+     t.enabled=!t.enabled;paintSound();hint('')
+   };
+   voice.after(sound)
  }
- function toggleScreen(){if(!call||picking)return;if(display){stopShare().catch(e=>hint(err(e)));return}overlay.querySelector('.agu-source').showModal()}
- async function captureSource(surface,audio){
+ function paintSound(){
+   const button=overlay?.querySelector('.pc-source-audio');if(!button)return;
+   button.hidden=!display;
+   const t=display?.getAudioTracks()[0],available=!!mix&&t?.readyState==='live';
+   const on=available&&t.enabled;
+   button.textContent=available?(on?'Звук ПК включён':'Звук ПК выключен'):'Звук ПК недоступен';
+   button.setAttribute('aria-pressed',String(!!on));
+   button.title=available?(on?'Выключить звук источника':'Включить звук источника'):'Как включить звук источника'
+ }
+ function toggleScreen(){if(!call||picking)return;if(display){stopShare().catch(e=>hint(err(e)));return}captureSource()}
+ async function captureSource(){
    const id=call?.id;if(!id||picking)return;picking=true;unlock();hint('');
    try{
-     const capture=await navigator.mediaDevices.getDisplayMedia({video:{...constraints(),displaySurface:surface},audio:audio?{suppressLocalAudioPlayback:false}:false,systemAudio:audio?'include':'exclude',selfBrowserSurface:'exclude',surfaceSwitching:'include'});
+     const capture=await navigator.mediaDevices.getDisplayMedia({video:constraints(),audio:{suppressLocalAudioPlayback:false},systemAudio:'include',selfBrowserSurface:'exclude',surfaceSwitching:'include'});
      if(call?.id!==id){capture.getTracks().forEach(t=>t.stop());return}
      display=capture;const v=capture.getVideoTracks()[0];v.contentHint='detail';
      v.onended=()=>{if(display===capture)stopShare().catch(()=>{})};
      await replaceVideo();await quality();
-     if(audio&&display===capture){const ok=await shareAudio(capture);if(!ok)capture.getAudioTracks().forEach(t=>t.stop());hint(ok?'Звук источника передаётся вместе с голосом':'Источник не передал звук. Доступен только микрофон.')}
+     if(display===capture){const ok=await shareAudio(capture);if(display!==capture)return;if(ok)capture.getAudioTracks()[0].onended=paintSound;else capture.getAudioTracks().forEach(t=>t.stop());paintSound()}
    }catch(e){if(call?.id===id){if(display)await stopShare().catch(()=>{});if(e.name!=='NotAllowedError')hint(err(e))}}
    finally{picking=false;render()}
  }
