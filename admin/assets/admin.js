@@ -13,9 +13,18 @@
  function shell(){AdminStudio.shell()}
 
  async function base(){
-  [subjects,weeks]=await Promise.all([DB.select('subjects','select=*&order=sort_order.asc,name.asc'),DB.select('weeks','select=*&order=sort_order.desc,starts_on.desc')]);
-  lectures=[];let offset=0;
-  while(true){const rows=await DB.select('lectures','select=id,title,summary,subject_id,week_id,lecture_date,starts_at,pair_number,lecture_text,full_text,assignment_text,extra_text,extra_images,presentation_mode,published,created_at,updated_at,deleted_at&order=lecture_date.desc,id.asc&limit=1000&offset='+offset);lectures.push(...rows);if(rows.length<1000)break;offset+=1000}
+  const columns=['structure','schedule','editor'].includes(page)
+    ? 'id,title,subject_id,week_id,lecture_date,starts_at,pair_number,published,deleted_at'
+    : 'id,title,summary,subject_id,week_id,lecture_date,starts_at,pair_number,lecture_text,full_text,assignment_text,extra_text,extra_images,presentation_mode,published,created_at,updated_at,deleted_at';
+  async function readLectures(){
+    const result=[];
+    for(let offset=0;;offset+=1000){
+      const rows=await DB.select('lectures','select='+columns+'&order=lecture_date.desc,id.asc&limit=1000&offset='+offset);
+      result.push(...rows);
+      if(rows.length<1000)return result;
+    }
+  }
+  [lectures,subjects,weeks]=await Promise.all([readLectures(),DB.select('subjects','select=*&order=sort_order.asc,name.asc'),DB.select('weeks','select=*&order=sort_order.desc,starts_on.desc')]);
   if(lectures.length&&!Object.hasOwn(lectures[0],'deleted_at'))throw new Error('Установите обновление 05_admin_workspace.sql из ADMIN_UPDATE.html. Данные сохранятся.');
  }
  async function materials(){await AdminDesk.materials({lectures,subjects,weeks,trash:page==='trash',reload:async()=>{await base();return lectures}})}
@@ -780,7 +789,39 @@ function help(){FormatTools.help($('#main'))}
   };
  }
  
-async function start(){shell();if(!DB.session){if(page==='help'){help();AdminStudio.enhance();return}loginScreen();return}try{profile=await DB.profile();if(profile.is_admin!==true||profile.blocked!==false){await DB.logout();loginScreen('У этого аккаунта нет прав администратора.');return}document.body.classList.remove('admin-logged-out');document.querySelectorAll('.account-chip').forEach(x=>x.textContent=profile.display_name||'Администратор');if(['schedule','overview','lectures','trash','structure','editor'].includes(page))await base();await ({schedule:()=>AdminSchedule.planner({lectures,subjects,weeks}),overview:()=>AdminKit.overview({lectures,subjects,weeks}),lectures:materials,trash:materials,structure,editor,visitors,stats,help,about,'chat-moderation':()=>AdminModeration.open()}[page]||materials)();AdminStudio.enhance();SiteControl.summary()}catch(e){$('#main').innerHTML=empty('Не удалось загрузить',(/extra_text|extra_images|lecture-extras/.test(e.message)?'Выполните SQL 07 из EXTRAS_UPDATE.html. Старые данные сохранятся.':/assignment_text/.test(e.message)?'Выполните SQL 06 из TASKS_UPDATE.html. Старые данные сохранятся.':/deleted_at|lecture_revisions|admin_material|schema cache/.test(e.message)?'Примените 05_admin_workspace.sql из ADMIN_UPDATE.html. Не запускайте заново 01_setup.sql.':errorText(e)),' <button class="btn" id="reload">Повторить</button>');$('#reload').onclick=()=>location.reload()}}
+function quickJump(){
+  const bar=$('.top-right');
+  if(!bar||$('#jump-open'))return;
+  const button=document.createElement('button');
+  button.className='btn ghost';button.id='jump-open';button.type='button';
+  button.title='Поиск по разделам (Ctrl + K)';button.setAttribute('aria-label',button.title);
+  button.innerHTML=icon('search')+'<span>Разделы</span>';
+  bar.prepend(button);
+  const dialog=document.createElement('dialog');
+  dialog.id='admin-jump';dialog.setAttribute('aria-label','Переход к разделу');
+  dialog.innerHTML='<form method="dialog"><input type="search" autocomplete="off" autofocus placeholder="Найти раздел…" aria-label="Найти раздел"><button aria-label="Закрыть" type="button">×</button></form><nav></nav><p hidden>Раздел не найден</p>';
+  const input=dialog.querySelector('input'),nav=dialog.querySelector('nav');
+  const links=Array.from(document.querySelectorAll('.sidebar .admin-create-shortcut,.side-nav a[href]'),source=>{
+    const link=document.createElement('a');link.href=source.href;link.textContent=source.textContent.trim();
+    if(source.hasAttribute('aria-current'))link.setAttribute('aria-current','page');
+    nav.append(link);return link;
+  });
+  document.body.append(dialog);
+  input.oninput=()=>{
+    const term=input.value.trim().toLowerCase();
+    links.forEach(link=>link.hidden=!link.textContent.toLowerCase().includes(term));
+    dialog.querySelector('p').hidden=links.some(link=>!link.hidden);
+  };
+  dialog.querySelector('button').onclick=()=>dialog.close();
+  dialog.querySelector('form').onsubmit=e=>{e.preventDefault();links.find(link=>!link.hidden)?.click()};
+  button.onclick=()=>{input.value='';input.oninput();dialog.showModal();nav.scrollTop=0;input.focus()};
+  document.addEventListener('keydown',e=>{
+    if((e.ctrlKey||e.metaKey)&&e.code==='KeyK'&&button.isConnected&&!document.querySelector('dialog[open]')){
+      e.preventDefault();button.click();
+    }
+  });
+ }
+async function start(){shell();if(!DB.session){if(page==='help'){help();AdminStudio.enhance();return}loginScreen();return}try{profile=await DB.profile();if(profile.is_admin!==true||profile.blocked!==false){await DB.logout();loginScreen('У этого аккаунта нет прав администратора.');return}document.body.classList.remove('admin-logged-out');quickJump();document.querySelectorAll('.account-chip').forEach(x=>x.textContent=profile.display_name||'Администратор');if(['schedule','overview','lectures','trash','structure','editor'].includes(page))await base();await ({schedule:()=>AdminSchedule.planner({lectures,subjects,weeks}),overview:()=>AdminKit.overview({lectures,subjects,weeks}),lectures:materials,trash:materials,structure,editor,visitors,stats,help,about,'chat-moderation':()=>AdminModeration.open()}[page]||materials)();AdminStudio.enhance();SiteControl.summary()}catch(e){$('#main').innerHTML=empty('Не удалось загрузить',(/extra_text|extra_images|lecture-extras/.test(e.message)?'Выполните SQL 07 из EXTRAS_UPDATE.html. Старые данные сохранятся.':/assignment_text/.test(e.message)?'Выполните SQL 06 из TASKS_UPDATE.html. Старые данные сохранятся.':/deleted_at|lecture_revisions|admin_material|schema cache/.test(e.message)?'Примените 05_admin_workspace.sql из ADMIN_UPDATE.html. Не запускайте заново 01_setup.sql.':errorText(e)),' <button class="btn" id="reload">Повторить</button>');$('#reload').onclick=()=>location.reload()}}
 
  document.querySelectorAll('[data-admin-logout]').forEach(b=>b.onclick=guard(async()=>{if(dirty&&!await confirmAction('Выйти без сохранения?','Несохранённые изменения будут потеряны.'))return;dirty=false;await DB.logout();loginScreen()}));
  window.addEventListener('session-lost',()=>{window.dispatchEvent(new Event('save-draft-now'));dirty=false;loginScreen('Сессия завершена. Войдите снова.')});

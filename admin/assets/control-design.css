@@ -318,3 +318,36 @@ body.admin.quiet-admin[data-page="trash"] [data-bulk="purge"]:hover {background:
   body.admin.quiet-admin[data-page="trash"] .modern-materials-table tbody tr:has([data-pick]:checked) td {background:transparent}
   body.admin.quiet-admin[data-page="trash"] #desk-selection {align-items:flex-start;flex-wrap:wrap}
 }
+
+/* Common alignment and section finder */
+body.admin.quiet-admin .topbar {gap:10px}
+body.admin.quiet-admin .crumb,body.admin.quiet-admin .crumb b {min-width:0;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
+body.admin.quiet-admin .top-right {display:flex;align-items:center;flex-wrap:nowrap;gap:8px;flex:none}
+body.admin.quiet-admin .top-right .btn {display:inline-flex;align-items:center;justify-content:center;height:40px;min-height:40px;gap:7px;padding:0 13px;border-radius:10px}
+body.admin.quiet-admin .account-chip {max-width:155px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+body.admin.quiet-admin .page-head {align-items:center;gap:14px;flex-wrap:wrap}
+body.admin.quiet-admin .page-head h1 {margin:0;line-height:1.2;overflow-wrap:anywhere}
+body.admin.quiet-admin .page-head .row {display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+body.admin.quiet-admin .admin-nav-link {display:flex;align-items:center;gap:11px;min-height:40px}
+body.admin.quiet-admin .admin-nav-link .icon {width:18px;height:18px;flex:none}
+body.admin.quiet-admin .content :is(.panel,.card,.page-head>*,.custom-select-wrap) {min-width:0}
+body.admin.quiet-admin .desk-row-actions {display:flex;flex-wrap:wrap}
+body.admin.quiet-admin .table-scroll {max-width:100%;overflow-x:auto}
+body.admin.quiet-admin :is(.btn,.admin-nav-link):focus-visible,#admin-jump a:focus-visible {outline:2px solid var(--accent);outline-offset:2px}
+#admin-jump {width:min(440px,92vw);padding:0;background:#222;color:#eee;border:1px solid #464646;border-radius:16px;box-shadow:0 16px 56px #0007}
+#admin-jump::backdrop {background:#0009}
+#admin-jump form {display:flex;align-items:center;border-bottom:1px solid #414141;padding:8px;gap:6px}
+#admin-jump input {background:transparent;min-width:0;flex:1;border:none;color:inherit;font-size:16px;padding:12px}
+#admin-jump button {width:40px;height:40px;background:#303030;border:0;border-radius:10px;color:inherit;font-size:22px;cursor:pointer}
+#admin-jump nav {max-height:50dvh;overflow:auto;overscroll-behavior:contain;padding:8px}
+#admin-jump a:not([hidden]) {display:flex;align-items:center;min-height:44px;padding:8px 12px;border-radius:9px;color:inherit;text-decoration:none}
+#admin-jump a[aria-current] {color:#efa287}
+#admin-jump a:hover,#admin-jump a:focus {background:#343434}
+#admin-jump p {padding:0 20px 18px;color:#bbb}
+@media(max-width:760px){
+ body.admin.quiet-admin .top-right .account-chip,#jump-open span {display:none}
+ body.admin.quiet-admin #jump-open {width:40px;padding:0}
+ body.admin.quiet-admin .page-head {flex-direction:column;align-items:stretch;gap:12px}
+ body.admin.quiet-admin .page-head .row>.btn {flex:1 1 auto;justify-content:center;min-height:44px}
+ body.admin.quiet-admin .content :is(input:not([type=checkbox]),textarea,select) {font-size:16px}
+}
