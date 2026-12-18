@@ -2,9 +2,9 @@
 window.AdminStudio=(()=>{
  const $=s=>document.querySelector(s),e=App.esc;
  const navigation=[
-  {label:'Рабочее пространство',items:[['overview.html','Обзор','grid'],['index.html','Материалы','book'],['structure.html','Предметы','grid'],['schedule.html','Расписание','clock']]},
+  {label:'Рабочее пространство',items:[['overview.html','Обзор','grid'],['index.html','Материалы','book'],['structure.html','Предметы','subjects'],['schedule.html','Расписание','clock']]},
   {label:'Управление сайтом',items:[['visitors.html','Посетители','users'],['chat-moderation.html','Модерация чатов','chat'],['stats.html','Статистика','chart'],['about.html','Настройки сайта','settings']]},
-  {label:'Дополнительно',items:[['help.html','Оформление текста','file'],['trash.html','Корзина','close']]}
+  {label:'Дополнительно',items:[['help.html','Оформление текста','file'],['trash.html','Корзина','trash']]}
  ];
  function make(tag,cls,html){const el=document.createElement(tag);el.className=cls;el.innerHTML=html;return el}
  function fold(nodes,title,cls=''){nodes=nodes.filter(Boolean);if(!nodes.length)return null;const d=make('details','quiet-fold '+cls,'<summary>'+e(title)+'</summary><div class="quiet-fold-body"></div>');nodes[0].before(d);nodes.forEach(n=>d.lastElementChild.append(n));return d}
@@ -15,10 +15,18 @@ window.AdminStudio=(()=>{
   const current=path==='editor.html'?'index.html':path;
   const all=navigation.flatMap(group=>group.items);
   const currentTitle=path==='editor.html'?'Редактор':(all.find(item=>item[0]===path)?.[1]||'Управление');
+  function sectionIcon(name){
+   const paths={
+    subjects:'M3 5h4v15H3z M10 3h4v17h-4z M16 6l3-1 3 14-3 1z',
+    trash:'M3 6h18 M9 6V3h6v3 M5 6l1 14a1 1 0 0 0 1 1h10a1 1 0 0 0 1-1l1-14 M10 10v7 M14 10v7',
+    clock:'M5 5h14a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V7a2 2 0 0 1 2-2 M7 3v4 M17 3v4 M3 10h18 M7 14h2 M12 14h2 M7 17h2'
+   };
+   return paths[name]?'<svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="'+paths[name]+'"/></svg>':App.icon(name);
+  }
   function section(group){
    const el=make('div','admin-nav-section','');
    const title=make('div','admin-nav-heading',e(group.label));el.append(title);
-   group.items.forEach(([href,label,ic])=>{const link=make('a','admin-nav-link',App.icon(ic)+'<span>'+e(label)+'</span>');link.href=href;if(href===current){link.classList.add('active');link.setAttribute('aria-current','page')}el.append(link)});
+   group.items.forEach(([href,label,ic])=>{const link=make('a','admin-nav-link',sectionIcon(ic)+'<span>'+e(label)+'</span>');link.href=href;if(href===current){link.classList.add('active');link.setAttribute('aria-current','page')}el.append(link)});
    return el;
   }
   const nav=$('.side-nav');
@@ -30,7 +38,7 @@ window.AdminStudio=(()=>{
    const shortcut=make('a','admin-create-shortcut',App.icon('plus')+'<span>Новая лекция</span>');shortcut.href='editor.html';nav.before(shortcut);
   }
   const crumb=$('.crumb');if(crumb)crumb.innerHTML='<span>Управление</span>'+App.icon('chevron')+'<b>'+e(currentTitle)+'</b>';
-  const menu=$('#admin-menu nav');if(menu){menu.setAttribute('aria-label','Разделы панели управления');menu.replaceChildren(...navigation.map(section));const add=make('a','admin-menu-create',App.icon('plus')+'<span>Новая лекция</span>');add.href='editor.html';menu.prepend(add)}
+  const menu=$('#admin-menu nav');if(menu){menu.setAttribute('aria-label','Разделы панели управления');menu.replaceChildren(...navigation.map(section));const add=make('a','admin-menu-create',App.icon('plus')+'<span>Новая лекция</span>');add.href='editor.html';menu.prepend(add);menu.closest('dialog')?.addEventListener('close',()=>{menu.scrollTop=0})}
   const mobile=$('.mobile-nav'),more=$('#admin-more');if(mobile&&more){
    mobile.replaceChildren();
    for(const [href,title,ic] of [['overview.html','Обзор','grid'],['index.html','Материалы','book'],['editor.html','Добавить','plus'],['visitors.html','Посетители','users']]){

@@ -107,7 +107,7 @@ body.admin.quiet-admin #main .editor-grid textarea {line-height:1.65;caret-color
 body.admin.quiet-admin #main :is(input,textarea,select,.filter-trigger):focus-visible {
  outline:2px solid #df886b;outline-offset:2px;
 }
-body.admin.quiet-admin :is(.desk-dialog,.reader-accounts-dialog,.reader-confirm,.confirm-dialog,.admin-menu) {
+body.admin.quiet-admin :is(.desk-dialog,.reader-accounts-dialog,.reader-confirm,.confirm-dialog,.visitor-dialog) {
  max-width:calc(100vw - 24px);max-height:calc(100dvh - 32px);box-sizing:border-box;
 }
 @media(min-width:761px){
@@ -159,4 +159,141 @@ body.admin.quiet-admin :is(.desk-dialog,.reader-accounts-dialog,.reader-confirm,
  body.admin.quiet-admin :is(.kit-metric-card,.admin-nav-link,.btn,.planner-subject-card) {
  transition:background-color .14s ease,border-color .14s ease,color .14s ease;
  }
+}
+
+/* One sheet with a fixed header and a single scrolling navigation area. */
+body.admin.quiet-admin #admin-menu {
+ --sheet-pad:20px;
+ box-sizing:border-box;position:fixed;inset:0;margin:auto;
+ width:min(560px,calc(100% - 32px));max-width:none;
+ max-height:88vh;max-height:min(88dvh,800px);height:fit-content;
+ padding:0;overflow:hidden;border:1px solid #424242;border-radius:20px;
+ background:#202020;color:#f3f1ee;box-shadow:0 16px 54px #0006;
+}
+body.admin.quiet-admin #admin-menu[open] {display:flex;flex-direction:column}
+body.admin.quiet-admin #admin-menu::backdrop {background:#000a;backdrop-filter:none}
+body.admin.quiet-admin #admin-menu>header {
+ position:static;flex:none;margin:0;padding:12px var(--sheet-pad);
+ display:flex;align-items:center;justify-content:space-between;
+ background:transparent;border-bottom:1px solid #363636;
+}
+body.admin.quiet-admin #admin-menu-title {font:500 22px/1.3 Literata,Georgia,serif;letter-spacing:-.02em}
+body.admin.quiet-admin #admin-menu-close {
+ display:grid;place-items:center;width:44px;height:44px;min-width:44px;
+ padding:0;border-radius:50%;background:#303030;border:1px solid #414141;
+ color:#ddd;font:400 17px/1 system-ui;
+}
+body.admin.quiet-admin #admin-menu nav {
+ display:flex;flex-direction:column;align-items:stretch;gap:16px;
+ min-height:0;overflow:auto;overscroll-behavior:contain;
+ padding:16px var(--sheet-pad) calc(18px + env(safe-area-inset-bottom,0px));
+ scroll-padding-block:14px;
+}
+body.admin.quiet-admin #admin-menu .admin-menu-create {
+ flex:none;min-height:46px;background:#382922;color:#ffc6b1;border:1px solid #714a3b;
+ border-radius:12px;font-size:14px;font-weight:600;
+}
+body.admin.quiet-admin #admin-menu .admin-nav-section {
+ flex:none;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));
+ gap:7px;margin:0;padding:0;min-width:0;border:0;
+}
+body.admin.quiet-admin #admin-menu .admin-nav-heading {
+ grid-column:1/-1;margin:0;padding:0 3px 2px;color:#b1afac;
+ font:500 12px/1.4 Inter,system-ui,sans-serif;text-transform:none;letter-spacing:.01em;
+}
+body.admin.quiet-admin #admin-menu .admin-nav-link {
+ box-sizing:border-box;display:flex;align-items:center;justify-content:flex-start;
+ gap:9px;min-width:0;min-height:50px;height:auto;padding:9px 11px;
+ margin:0;border-radius:11px;background:#282828;border:1px solid #373737;
+ color:#e2e1df;font-size:14px;line-height:1.28;text-align:left;white-space:normal;
+}
+body.admin.quiet-admin #admin-menu .admin-nav-link span {min-width:0;overflow-wrap:anywhere;text-wrap:balance}
+body.admin.quiet-admin #admin-menu .admin-nav-link .icon {flex:none;width:18px;height:18px;color:#b4b2af}
+body.admin.quiet-admin #admin-menu .admin-nav-link[aria-current="page"] {
+ color:#ffd0bd;background:#3a2a24;border-color:#87543f;font-weight:600;
+}
+body.admin.quiet-admin #admin-menu .admin-nav-link[aria-current="page"] .icon {color:#ee997a}
+body.admin.quiet-admin #admin-menu :is(a,button):active {background:#403631}
+body.admin.quiet-admin #admin-menu :is(a,button):focus-visible {outline:2px solid #e89779;outline-offset:1px}
+@media(max-width:680px){
+ body.admin.quiet-admin #admin-menu {
+  --sheet-pad:clamp(12px,4vw,20px);
+  inset:auto 0 0 0;margin:0 auto;width:100%;max-width:100%;
+  border-radius:21px 21px 0 0;border-width:1px 0 0;
+  max-height:92vh;max-height:calc(100dvh - max(16px,env(safe-area-inset-top,0px)));
+ }
+ body.admin.quiet-admin #admin-menu>header {padding-block:10px}
+ body.admin.quiet-admin #admin-menu nav {gap:14px;padding-top:14px}
+ body.admin.quiet-admin #admin-menu .admin-nav-link {font-size:13px;padding:8px;gap:7px;min-height:48px}
+}
+@media(max-width:339px){
+ body.admin.quiet-admin #admin-menu .admin-nav-section {grid-template-columns:minmax(0,1fr)}
+}
+@media(max-height:520px){
+ body.admin.quiet-admin #admin-menu {max-height:94dvh}
+ body.admin.quiet-admin #admin-menu>header {padding-block:5px}
+}
+@supports selector(body:has(dialog[open])){
+ html:has(body.admin #admin-menu[open]) {overflow:hidden}
+}
+/* Desktop rail and touch navigation */
+body.admin.quiet-admin .sidebar .admin-nav-section {display:grid;gap:3px}
+body.admin.quiet-admin .sidebar .admin-nav-link {min-width:0;line-height:1.35}
+body.admin.quiet-admin .sidebar .admin-nav-link .icon {flex:none}
+body.admin.quiet-admin .sidebar .admin-nav-link span {overflow-wrap:anywhere}
+@media(max-width:680px){
+ body.admin.quiet-admin .mobile-nav {gap:4px;align-items:center;padding-inline:10px}
+ body.admin.quiet-admin .mobile-nav>:is(a,button) {position:relative;min-height:48px;margin:0;padding:0;border-radius:14px}
+ body.admin.quiet-admin .mobile-nav>:is(a,button)>span {
+  position:absolute;width:1px;height:1px;clip-path:inset(50%);overflow:hidden;white-space:nowrap;
+ }
+ body.admin.quiet-admin .mobile-nav>:is(a,button) .icon {width:23px;height:23px}
+ body.admin.quiet-admin .mobile-nav a[href="editor.html"] .icon {
+  box-sizing:border-box;width:38px;height:38px;padding:8px;border-radius:14px;
+  color:#231712;background:#e59274;
+ }
+}
+/* Controls in lists and dialogs */
+body.admin.quiet-admin #main .people-tabs {
+ display:flex;align-items:stretch;gap:4px;margin:18px 0;padding:4px;
+ border:1px solid #383838;border-radius:13px;background:#202020;overflow-x:auto;
+}
+body.admin.quiet-admin #main .people-tabs button {
+ flex:1 0 auto;min-height:44px;border:1px solid transparent;border-radius:9px;
+ padding:8px 12px;font-size:13px;white-space:nowrap;line-height:1.35;
+}
+body.admin.quiet-admin #main .people-tabs button[aria-selected="true"] {
+ background:#333;border-color:#474747;color:#fff;
+}
+body.admin.quiet-admin #main .people-tabs button span {margin-left:5px;font-variant-numeric:tabular-nums}
+body.admin.quiet-admin #main :is(.people-toolbar,.desk-filters,.mod-toolbar) :is(.people-search,.btn,.filter-trigger,select) {
+ box-sizing:border-box;min-height:44px;border-radius:10px;min-width:0;
+}
+body.admin.quiet-admin #main :is(.person-card,.request-card,.mod-panel,.structure-item) :is(p,small,strong) {overflow-wrap:anywhere}
+body.admin.quiet-admin #main .desk-filters .search input {height:46px}
+body.admin.quiet-admin #main .desk-filter-toggle {align-self:stretch;min-height:46px}
+body.admin.quiet-admin #main .desk-filter-controls .icon-btn {width:44px;padding:0}
+body.admin.quiet-admin #main .desk-filter-controls .filter-trigger {width:100%;text-align:left}
+body.admin.quiet-admin #main .desk-filter-controls .filter-trigger span {overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+body.admin.quiet-admin #main :is(.mod-heading,.schedule-section-head) h1 {font:500 clamp(26px,2.6vw,36px)/1.22 Literata,Georgia,serif}
+body.admin.quiet-admin :is(.visitor-dialog,.reader-accounts-dialog,.confirm-dialog,.desk-dialog) {
+ margin:auto;box-sizing:border-box;overflow:auto;overscroll-behavior:contain;border-radius:16px;
+}
+body.admin.quiet-admin :is(.visitor-dialog,.reader-accounts-dialog,.confirm-dialog,.desk-dialog)>header {
+ align-items:center;gap:12px;min-width:0;
+}
+body.admin.quiet-admin :is(.visitor-dialog,.reader-accounts-dialog,.confirm-dialog,.desk-dialog) h2 {overflow-wrap:anywhere;line-height:1.3}
+body.admin.quiet-admin :is(.desk-dialog-actions,.reader-account-actions,.request-actions) {gap:8px;flex-wrap:wrap}
+@media(max-width:760px){
+ body.admin.quiet-admin #main .people-toolbar .people-search {flex:1 1 100%;width:100%}
+ body.admin.quiet-admin #main .people-toolbar :is(.custom-select-wrap,.btn:not(.icon-btn)) {flex:1 1 136px;max-width:100%;min-width:0}
+ body.admin.quiet-admin #main .people-tabs button {padding-inline:10px}
+ body.admin.quiet-admin #main .desk-filter-controls {padding:10px 0 0;background:transparent;border:0;border-top:1px solid #393939;border-radius:0}
+ body.admin.quiet-admin #main .desk-filters .desk-filter-toggle {padding-inline:10px;font-size:13px}
+ body.admin.quiet-admin :is(.desk-dialog-actions,.reader-account-actions,.request-actions) .btn {min-height:44px;white-space:normal;line-height:1.3}
+ body.admin.quiet-admin :is(.desk-dialog,.visitor-dialog,.reader-accounts-dialog,.confirm-dialog) {padding:16px;max-height:calc(100dvh - 32px - env(safe-area-inset-bottom,0px))}
+}
+@media(hover:hover){
+ body.admin.quiet-admin #admin-menu .admin-nav-link:not(.active):hover,
+ body.admin.quiet-admin #admin-menu-close:hover {background:#343434;border-color:#505050}
 }
