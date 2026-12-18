@@ -1,0 +1,162 @@
+/* Admin layout. Keep auth, visibility and editor state rules intact. */
+body.admin.quiet-admin {
+ --gutter:clamp(22px,3vw,48px);
+ --space:18px;
+ --inset:22px;
+ --surface:#212121;
+ --edge:#393939;
+ --radius:15px;
+ --reading-width:1360px;
+}
+body.admin.quiet-admin:not(.admin-logged-out) .shell {min-width:0}
+body.admin.quiet-admin:not(.admin-logged-out) .topbar {
+ padding-inline:max(var(--gutter),calc((100% - var(--reading-width))/2 + var(--gutter)));
+ min-height:66px;box-sizing:border-box;background:#191919;border-color:#303030;
+}
+body.admin.quiet-admin:not(.admin-logged-out) .content {
+ box-sizing:border-box;max-width:var(--reading-width);margin-inline:auto;
+ padding-inline:var(--gutter);padding-top:clamp(22px,3vw,40px);min-width:0;
+}
+body.admin.quiet-admin .sidebar .admin-nav-section+.admin-nav-section {
+ margin-top:18px;padding-top:16px;border-top:1px solid #333;
+}
+body.admin.quiet-admin .sidebar .admin-nav-heading {
+ padding-inline:12px;font-size:11px;letter-spacing:.045em;color:#a4a4a4;margin-bottom:7px;
+}
+body.admin.quiet-admin .sidebar .admin-nav-link {
+ min-height:41px;border-radius:10px;font-size:13.5px;padding-inline:12px;
+}
+body.admin.quiet-admin .sidebar .admin-nav-link.active,
+body.admin.quiet-admin .admin-menu .admin-nav-link.active {
+ color:#f6d2c6;background:#392b26;border-color:#553b32;box-shadow:none;
+}
+body.admin.quiet-admin .sidebar .admin-create-shortcut {border-radius:10px;min-height:44px}
+body.admin.quiet-admin .top-right .btn {border-radius:10px;font-size:13px}
+body.admin.quiet-admin .top-right #jump-open {border:1px solid #424242;background:#242424}
+body.admin.quiet-admin .top-right #jump-open:hover {background:#303030}
+body.admin.quiet-admin #main .page-head {gap:16px;margin:0 0 24px}
+body.admin.quiet-admin #main .page-head h1 {
+ font-family:Literata,Georgia,serif;font-size:clamp(26px,2.6vw,36px);font-weight:500;
+ line-height:1.22;letter-spacing:-.025em;text-wrap:balance;
+}
+body.admin.quiet-admin #main .page-head p {line-height:1.55;color:#b3b3b3;margin:7px 0 0}
+body.admin.quiet-admin #main :is(.page-head,.desk-filters,.people-toolbar,.mod-toolbar) .btn {
+ min-height:42px;align-items:center;justify-content:center;gap:8px;border-radius:10px;
+}
+body.admin.quiet-admin #main :is(.kit-section,.planner-panel,.planner-subjects-panel,.stats-section,.stats-modes,.about-preview,.mod-panel,.person-card,.request-card,.structure-panel,.desk-table) {
+ border:1px solid var(--edge);border-radius:var(--radius);background:var(--surface);box-shadow:none;min-width:0;
+}
+body.admin.quiet-admin #main :is(.kit-section,.stats-section,.planner-panel,.planner-subjects-panel,.about-preview) {padding:var(--inset)}
+body.admin.quiet-admin #main :is(.kit-section>header,.schedule-section-head,.structure-panel-head,.mod-heading,.person-heading) {
+ align-items:center;gap:12px;flex-wrap:wrap;min-width:0;
+}
+body.admin.quiet-admin #main :is(.kit-section,.stats-section,.planner-panel,.planner-subjects-panel,.structure-panel) h2 {
+ font-size:19px;line-height:1.35;letter-spacing:-.015em;overflow-wrap:anywhere;
+}
+/* Overview and statistics */
+body.admin.quiet-admin #main :is(.kit-overview-metrics,.stats-summary-grid) {
+ display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:14px;margin:0 0 var(--space);
+}
+body.admin.quiet-admin #main :is(.kit-metric-card,.stats-metric-card) {
+ display:flex;flex-direction:column;align-items:flex-start;gap:8px;
+ padding:var(--inset);min-width:0;border-radius:var(--radius);border:1px solid var(--edge);
+ background:var(--surface);box-shadow:none;text-align:left;
+}
+body.admin.quiet-admin #main :is(.kit-metric-label,.stats-metric-label) {
+ font:500 13px/1.35 Inter,system-ui,sans-serif;letter-spacing:0;text-transform:none;
+ color:#c2c2c2;overflow-wrap:anywhere;
+}
+body.admin.quiet-admin #main :is(.kit-metric-val,.stats-metric-val) {
+ font:500 clamp(26px,2.5vw,36px)/1.16 Literata,Georgia,serif;
+ font-variant-numeric:tabular-nums;margin:auto 0 0;color:#f3f0ec;overflow-wrap:anywhere;max-width:100%;
+}
+body.admin.quiet-admin #main .kit-metric-card.has-issues {border-color:#70483b;background:#2b2320}
+body.admin.quiet-admin #main .kit-metric-card.has-issues .kit-metric-val {color:#efa58c}
+body.admin.quiet-admin #main .kit-metric-arrow {color:#b4b4b4;font-size:12px;margin:0}
+body.admin.quiet-admin #main .kit-metric-card:hover {border-color:#925944;background:#302723}
+body.admin.quiet-admin #main .kit-metric-card:hover .kit-metric-arrow {color:#f2ad91}
+body.admin.quiet-admin #main :is(.kit-overview-columns,.stats-grid,.about-editor-grid,.mod-layout,.people-grid) {gap:var(--space)}
+body.admin.quiet-admin #main :is(.kit-overview-columns,.stats-grid,.about-editor-grid,.mod-layout,.people-grid)>* {min-width:0}
+body.admin.quiet-admin #main :is(.kit-subject-grid,.planner-subject-grid) {
+ display:grid;gap:12px;grid-template-columns:repeat(auto-fit,minmax(min(100%,220px),1fr));
+}
+body.admin.quiet-admin #main :is(.kit-subject-card,.planner-subject-card,.stats-device-item) {
+ border-radius:11px;min-width:0;padding:15px;border:1px solid var(--edge);
+}
+/* Lists, forms and actions */
+body.admin.quiet-admin #main :is(.desk-filters,.people-toolbar,.mod-toolbar) {
+ padding:14px;border:1px solid var(--edge);border-radius:var(--radius);background:#202020;gap:10px;
+}
+body.admin.quiet-admin #main .desk-filters .search {margin:0;min-width:0}
+body.admin.quiet-admin #main .desk-filters :is(.search input,.filter-trigger,.icon-btn,select) {
+ min-height:44px;border-radius:10px;box-sizing:border-box;
+}
+body.admin.quiet-admin #main .desk-filter-controls {gap:8px;min-width:0}
+body.admin.quiet-admin #main :is(.desk-title,.planner-item-title,.person-name,.planner-subject-name,.reader-account-login,.mod-post) {
+ overflow-wrap:anywhere;min-width:0;line-height:1.45;
+}
+body.admin.quiet-admin #main :is(.desk-date,.desk-time,.structure-item-count,.planner-time-box,.stats-metric-val) {font-variant-numeric:tabular-nums}
+body.admin.quiet-admin #main :is(.desk-row-actions,.structure-item-actions,.request-actions,.reader-account-actions,.desk-pagination) {
+ align-items:center;gap:8px;flex-wrap:wrap;
+}
+body.admin.quiet-admin #main :is(.desk-dialog-actions,.desk-row-actions,.structure-item-actions,.request-actions) .btn {border-radius:9px}
+body.admin.quiet-admin #main :is(.editor-topline,.editor-topline-right,.editor-header-nav,.planner-navigation) {gap:10px;flex-wrap:wrap}
+body.admin.quiet-admin #main :is(.editor-grid,.structure-grid,.planner-items-list) {gap:var(--space)}
+body.admin.quiet-admin #main :is(.editor-grid,.structure-grid,.form-grid,.planner-item)>* {min-width:0}
+body.admin.quiet-admin #main .editor-grid textarea {line-height:1.65;caret-color:#ee997a}
+body.admin.quiet-admin #main :is(input,textarea,select,.filter-trigger):focus-visible {
+ outline:2px solid #df886b;outline-offset:2px;
+}
+body.admin.quiet-admin :is(.desk-dialog,.reader-accounts-dialog,.reader-confirm,.confirm-dialog,.admin-menu) {
+ max-width:calc(100vw - 24px);max-height:calc(100dvh - 32px);box-sizing:border-box;
+}
+@media(min-width:761px){
+ body.admin.quiet-admin #main .desk-table :is(th,td) {padding-block:15px;vertical-align:middle}
+ body.admin.quiet-admin #main .desk-row-actions {justify-content:flex-end}
+}
+@media(max-width:1100px){
+ body.admin.quiet-admin {--space:14px;--inset:17px}
+}
+@media(max-width:1000px){
+ body.admin.quiet-admin:not(.admin-logged-out):not([data-page="editor"]) #main {padding-bottom:calc(98px + env(safe-area-inset-bottom,0px))}
+ body.admin.quiet-admin .mobile-nav {background:#202020fa;border-top:1px solid #424242;backdrop-filter:none}
+ body.admin.quiet-admin .mobile-nav>:is(.active,.current) {background:#392b26;color:#ffcbba;border-color:#553b32;border-radius:12px}
+ body.admin.quiet-admin .mobile-nav .icon {width:21px;height:21px}
+}
+@media(max-width:800px){
+ body.admin.quiet-admin #main :is(.kit-overview-metrics,.stats-summary-grid) {grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+ body.admin.quiet-admin #main :is(.kit-overview-columns,.about-editor-grid,.stats-grid,.mod-layout,.people-grid) {grid-template-columns:minmax(0,1fr)}
+}
+@media(max-width:760px){
+ body.admin.quiet-admin {--gutter:16px;--space:14px;--inset:16px;--radius:13px}
+ body.admin.quiet-admin:not(.admin-logged-out) .topbar {min-height:60px;gap:8px}
+ body.admin.quiet-admin .top-right .btn {min-height:44px}
+ body.admin.quiet-admin .top-right #jump-open {width:44px}
+ body.admin.quiet-admin #main .page-head {gap:14px;margin-bottom:18px}
+ body.admin.quiet-admin #main .page-head .row {width:100%;margin:0;gap:8px}
+ body.admin.quiet-admin #main :is(.desk-filters,.people-toolbar,.mod-toolbar) {padding:10px;gap:8px}
+ body.admin.quiet-admin #main :is(.page-head,.desk-filters,.people-toolbar,.mod-toolbar,.structure-item-actions,.request-actions,.desk-row-actions) .btn {min-height:44px}
+ body.admin.quiet-admin #main .structure-item {grid-template-columns:minmax(0,1fr);gap:12px}
+ body.admin.quiet-admin #main .structure-item-actions {justify-content:flex-start}
+ body.admin.quiet-admin #main .structure-item-actions [data-archive-sub] {flex:1 1 116px;min-width:0}
+ body.admin.quiet-admin #main .desk-row-actions {width:100%;justify-content:flex-start}
+ body.admin.quiet-admin #main .desk-row-actions>.btn:not(.icon-btn) {flex:1 1 auto}
+ body.admin.quiet-admin #main .desk-pagination {justify-content:center}
+ body.admin.quiet-admin #main :is(.person-card,.request-card,.mod-panel) {padding:14px}
+ body.admin.quiet-admin #main .people-tabs {overflow-x:auto;scrollbar-width:thin}
+ body.admin.quiet-admin #main :is(.request-actions,.reader-account-actions) .btn {flex:1 1 auto}
+ body.admin.quiet-admin #main .planner-item-main {min-width:0}
+ body.admin.quiet-admin #main .planner-navigation {gap:8px}
+ body.admin.quiet-admin #main .planner-date-field {min-width:0;max-width:100%}
+}
+@media(max-width:390px){
+ body.admin.quiet-admin {--gutter:12px;--space:12px;--inset:13px}
+ body.admin.quiet-admin #main :is(.kit-metric-label,.stats-metric-label) {font-size:12px}
+ body.admin.quiet-admin #main :is(.kit-metric-card,.stats-metric-card) {padding:12px}
+ body.admin.quiet-admin #main .desk-filters {padding:8px}
+}
+@media(prefers-reduced-motion:no-preference) and (hover:hover){
+ body.admin.quiet-admin :is(.kit-metric-card,.admin-nav-link,.btn,.planner-subject-card) {
+ transition:background-color .14s ease,border-color .14s ease,color .14s ease;
+ }
+}
