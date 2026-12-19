@@ -345,3 +345,35 @@ i.tone4{background:#3a382b;color:#dec895;border-color:#524936}
  .unlock-pane{padding-block:16px}
  .unlock-pane>small{margin-top:12px;padding-top:10px}
 }
+
+/* Personal organization lives inside the existing encrypted envelope. */
+.vault-spaces{display:grid;grid-template-columns:minmax(0,1fr) 42px;gap:8px;align-items:end;margin:14px 0 4px}
+.vault-spaces label{display:grid;gap:3px;min-width:0;font-size:11px;color:#bbb2ac}
+.vault-spaces label:last-child{grid-column:1/-1}
+.vault-spaces select{height:36px;padding:0 9px;border-color:var(--line);font-size:13px;min-width:0}
+.vault-spaces button{height:36px;min-height:36px;border:1px solid var(--line)}
+.vault-spaces select:disabled{opacity:.55}
+.catalog:has(.vault-spaces){overflow:auto}
+.catalog:has(.vault-spaces) #rows{min-height:80px}
+.space-editor .space-form{width:min(100%,640px)}
+.space-editor .card{display:grid;gap:13px}
+.space-editor .card [hidden]{display:none}
+.space-list>div,.file-list>div{display:flex;gap:8px;align-items:center;min-width:0;overflow-wrap:anywhere;border-top:1px solid var(--line);padding:5px 0}
+.space-list .nested{padding-left:18px;color:var(--dim)}
+.space-list button:first-of-type,.file-list button{margin-left:auto}
+.location-fields{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+#special-fields{display:grid;gap:11px}
+#special-fields:empty{display:none}
+.editor .segments{flex-wrap:wrap}
+.editor .segments button{min-height:36px}
+.editor .file-card{grid-column:1/-1}
+.editor .file-card input[type=file]{max-width:100%;overflow-wrap:anywhere}
+.file-list span{min-width:0;overflow-wrap:anywhere}
+.attachments{margin-top:12px}
+.attachments h3{margin:15px 20px 0}
+@container(max-width:440px){
+ .location-fields,.vault-spaces label{min-width:0}
+ .editor .segments{max-width:100%}
+ .editor .segments button{flex:none}
+ .file-card small,.attachments small{line-height:1.45}
+}
