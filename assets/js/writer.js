@@ -110,7 +110,7 @@ async function home(){
  root.innerHTML=`<header><div class="grow"><h1>Документы</h1><small>Мои файлы</small></div><div class="muted">‎${size(used)} из 50 МБ<div class="meter"><div style="width:${used/524288.0}%"></div></div>${files.length} из 500 файлов</div></header>
 
  <div class="row filters"><label class="search grow">${ico("search")}<input class="grow" type="search" aria-label="Поиск по названию" placeholder="Поиск по названию" value="${esc(query)}"></label><button id="import">${ico("up")}Импорт</button><button class="primary" id="new-word">${ico("plus")}Создать Word</button><select id="order" aria-label="Сортировка">${options(['По дате','По имени','По размеру'],order)}</select></div>
- <div class="strip"><select aria-label="Папка" id="dir"><option value="">Все папки</option>${options(dirs,folder)}</select>${['Все','Избранное','По ссылке','Корзина'].map(t=>'<button class="'+(t===filter?'on':'')+'" aria-pressed="'+(t===filter)+'">'+t+'</button>').join('')}</div><div id="files"></div>`;
+ <div class="strip"><select aria-label="Папка" id="dir"><option value="">Все папки</option>${options(dirs,folder)}</select>${['Все','Избранное','По ссылке','Корзина'].map(t=>'<button class="'+(t===filter?'on':'')+'" aria-pressed="'+(t===filter)+'">'+t+'</button>').join('')}</div><div class="trash-tools" id="trash-tools" hidden><button id="empty-trash" type="button">${ico("trash")}Очистить корзину</button></div><div id="files"></div>`;
  $('#new-word').onclick=run(()=>openDocument(()=>create('Без названия','<p><br></p>')));
  $('#import').onclick=()=>pick('.txt,.docx',async f=>{
  if(f.size>8388608)return note('Файл больше 8 МБ');
@@ -123,11 +123,35 @@ async function home(){
  $('#order').onchange=e=>{order=e.target.value;draw()};
  $('#dir').onchange=e=>{folder=e.target.value;draw()};
  root.querySelectorAll('.strip button').forEach(b=>b.onclick=()=>{filter=b.textContent;root.querySelectorAll('.strip button[aria-pressed]').forEach(x=>{x.classList.toggle('on',x===b);x.setAttribute('aria-pressed',String(x===b))});draw()});
+ const trashDocs=files.filter(d=>d.trashed).map(({id,rev})=>({id,rev}));
+ const purge=$('#empty-trash'),trashTools=$('#trash-tools');
+ purge.onclick=async()=>{
+  if(purge.disabled||filter!=='Корзина'||!trashDocs.length)return;
+  purge.disabled=true;
+  try{
+   const reply=await ask('Очистить корзину?','Будут удалены навсегда все документы в корзине ('+trashDocs.length+'), включая скрытые поиском или фильтром папок. Восстановить документы и их версии не получится.','Удалить навсегда',[],true);
+   if(!reply||!purge.isConnected)return;
+   root.inert=true;
+   const outcome=await parent.DB.rpc('writer_empty_trash_v1',{p_expected:trashDocs});
+   if(outcome?.deleted!==trashDocs.length)throw Error('trash_changed');
+   if(purge.isConnected){
+    try{await home();note('Корзина очищена. Удалено: '+outcome.deleted+'.')}
+    catch{note('Корзина очищена. Обновите список документов.')}
+   }
+  }catch(e){
+   if(!purge.isConnected)return;
+   if(e.message==='trash_changed'){
+    try{await home()}catch{}
+    note('Корзина изменилась. Проверьте список и подтвердите ещё раз.')
+   }else note('Не удалось очистить корзину. Попробуйте ещё раз.')
+  }finally{root.inert=false;purge.disabled=false}
+ };
  function draw(){
+ trashTools.hidden=filter!=='Корзина'||!trashDocs.length;
  const list=files.filter(d=>d.trashed===(filter==='Корзина')&&(filter!=='Избранное'||d.starred)&&(filter!=='По ссылке'||d.shared)&&(!folder||folder===d.folder)&&d.title.toLowerCase().includes(query.toLowerCase()));
  if(order==='По имени')list.sort((a,b)=>a.title.localeCompare(b.title,'ru'));
  if(order==='По размеру')list.sort((a,b)=>b.bytes-a.bytes);
- $('#files').innerHTML=list.length?'':'<div class="empty">'+ico(files.length?'search':'file')+(files.length?'Здесь пока нет документов':'Создайте документ Word или импортируйте DOCX или TXT')+'</div>';
+ $('#files').innerHTML=list.length?'':'<div class="empty">'+ico(files.length?'search':'file')+(filter==='Корзина'&&!trashDocs.length?'Корзина пуста':files.length?'Здесь пока нет документов':'Создайте документ Word или импортируйте DOCX или TXT')+'</div>';
  for(const d of list){
  const row=document.createElement('div');row.className='file';
  row.innerHTML=`<button title="${d.trashed?'Восстановить':'Избранное'}" class="accent">${d.trashed?'↶':d.starred?'★':'☆'}</button><button class="grow">${esc(d.title)}<small>${d.shared?'По ссылке · ':''}${d.folder?esc(d.folder)+' · ':''}${new Date(d.modified).toLocaleString('ru',{day:'numeric',month:'short',hour:'2-digit',minute:'2-digit'})} · ${size(d.bytes)}</small></button><button title="Действия">•••</button>`;

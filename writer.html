@@ -434,5 +434,15 @@ dialog:has(#leader) select{display:block;width:100%;margin:6px 0 10px}
  .editor>header #share{padding-inline:8px}
  .editor footer .sheets .number{min-width:60px}
 }
+/* Bulk trash action stays above the file list and out of the filter row. */
+.library .trash-tools{display:flex;justify-content:flex-end;margin:0 0 8px}
+.library #empty-trash{min-height:44px;color:#f0c0b0;background:#302622;border-color:#5b4036}
+.library #empty-trash:hover,.library #empty-trash:active{background:#41312b}
+.library #empty-trash svg{width:16px;height:16px}
+@media screen and (max-width:760px){
+ .library .trash-tools{grid-area:6/1/7/-1;margin:0}
+ .library .trash-tools:not([hidden])+#files{grid-row:7}
+ .library #empty-trash{padding-inline:11px;-webkit-tap-highlight-color:transparent}
+}
 </style><body><main><div class="empty" role="status">Открываем страницы…</div></main><dialog></dialog><div role="status" id="notice"></div>
-<script src="assets/js/config.js"></script><script src="assets/js/writer.js?v=agu-safety1"></script></body></html>
+<script src="assets/js/config.js"></script><script src="assets/js/writer.js?v=writer-trash1"></script></body></html>
