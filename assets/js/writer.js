@@ -366,6 +366,11 @@ function pages(){
  const pitch=818,step=1165,mirrors=new Map();
  let total=1,current=0,active=0,z=1,layout,stamp=0,frame=0;
  const ac=new AbortController(),opts={signal:ac.signal};
+ const printStyle=document.createElement('style');document.head.append(printStyle);
+ window.addEventListener('beforeprint',()=>{
+ printStyle.textContent='@page{size:A4;margin:'+['top','right','bottom','left'].map(k=>layout[k]+'px').join(' ')+'}';
+ },opts);
+ window.addEventListener('afterprint',()=>{printStyle.textContent='';schedulePages() },opts);
  const label=document.createElement('div');label.className='page-indicator';desk.before(label);
  function resetLayout(){
  layout=wordLayout(page);
@@ -439,18 +444,22 @@ function pages(){
  let rect=r.getBoundingClientRect();
  if(!rect.height){const n=anchorElement();if(n===page||!n)return;rect=n.getBoundingClientRect()}
  const view=desk.getBoundingClientRect(),base=spread.getBoundingClientRect();
- const n=active+Math.floor((rect.left-base.left+8)/(pitch*z));
+ const n=active+Math.floor((rect.left-base.left+4)/(pitch*z));
  if(n!==active&&n>=0&&n<total){activate(n);rect=r.getBoundingClientRect()}
  if(rect.height&&(rect.top<view.top||rect.bottom>view.bottom))desk.scrollTop+=rect.top-view.top-view.height*.4
  }
  function hit(e){
  const box=e.target.closest('.replica');if(!box)return;
+ if(e.type==='pointerdown'&&page.isContentEditable)e.preventDefault();
  const n=Number(box.dataset.page);activate(n);
  if(!doc||!page.isContentEditable)return;
  const x=e.clientX,y=e.clientY;
  let r=document.caretRangeFromPoint?.(x,y);
  if(!r&&document.caretPositionFromPoint){const pos=document.caretPositionFromPoint(x,y);if(pos){r=document.createRange();r.setStart(pos.offsetNode,pos.offset);r.collapse(true)}}
- if(r&&page.contains(r.startContainer)){page.focus({preventScroll:true});setSelection(r)}
+ if(r&&page.contains(r.startContainer)){
+ typingFont='';fontSnapshot=null;page.focus({preventScroll:true});setSelection(r);
+ if(e.type==='pointerdown')stack.addEventListener('pointerup',()=>{if(document.activeElement!==page&&page.contains(r.startContainer)){page.focus({preventScroll:true});setSelection(r)}},{once:true,signal:ac.signal})
+ }
  }
  stack.addEventListener('pointerdown',e=>{if(e.pointerType==='mouse')hit(e)},opts);
  stack.addEventListener('click',hit,opts);
@@ -461,7 +470,7 @@ function pages(){
  desk.addEventListener('scroll',()=>{cancelAnimationFrame(frame);frame=requestAnimationFrame(locate)},{...opts,passive:true});
  let width=desk.clientWidth;
  const observer=new ResizeObserver(()=>{if(desk.clientWidth!==width){width=desk.clientWidth;scale()}else locate()});observer.observe(desk);scale();
- return ()=>{ac.abort();observer.disconnect();cancelAnimationFrame(frame);mirrors.clear()}
+ return ()=>{ac.abort();observer.disconnect();printStyle.remove();cancelAnimationFrame(frame);mirrors.clear()}
 }
 function startSession(){
  baseline=snap();collision=null;composing=lockedOut=false;window.writerDirty=false;
