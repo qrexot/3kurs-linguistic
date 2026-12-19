@@ -310,5 +310,29 @@ button.danger:hover{background:#ffb097}
  .page-break{break-after:page;border:none;height:0;margin:0}
  .paper pre{white-space:pre-wrap}
 }
-</style><body><main><div class="empty" role="status">Подготовка листов…</div></main><dialog></dialog><div role="status" id="notice"></div>
-<script src="assets/js/config.js"></script><script src="assets/js/writer.js?v=pages8"></script></body></html>
+
+@media screen{
+ .sheet-stack{position:relative;margin:0 auto;width:794px;min-height:1165px}
+ .sheet-stack .spread{position:absolute;left:0;width:794px;height:1165px;margin:0;overflow:clip;zoom:1;background:linear-gradient(#fffefa 0 1123px,transparent 1123px);border-radius:3px 3px 0 0}
+ .sheet-stack .spread .paper,.editor .sheet-stack .spread .paper,.public .sheet-stack .spread .paper{left:calc(var(--page-l) - var(--offset));top:var(--page-t);width:var(--page-w);height:var(--page-h);max-height:var(--page-h);column-width:var(--page-w);column-gap:var(--page-gap);tab-size:4}
+ .sheet-tag{position:absolute;left:0;right:0;bottom:0;height:42px;display:flex;align-items:center;justify-content:center;gap:16px;color:#d0c6bf;font:500 14px Inter,Arial,sans-serif;background:#151515;user-select:none}
+ .sheet-tag:before,.sheet-tag:after{content:"";width:24%;height:1px;background:#3c3937}
+ .running{position:absolute;pointer-events:none;white-space:nowrap;text-overflow:ellipsis;overflow:hidden;color:#4a4541;font:15px/20px 'Times New Roman',serif}
+ .editor,.public{position:relative}
+ .page-indicator{position:absolute;right:16px;top:58px;z-index:3;pointer-events:none;background:#272625eb;color:#e9e2dc;box-shadow:0 2px 9px #0002;border:1px solid #ffffff20;border-radius:18px;padding:6px 11px;font:500 11px Inter,Arial,sans-serif;font-variant-numeric:tabular-nums}
+ .public .page-indicator{top:68px}
+ .sheet-stack .replica .paper{cursor:text}
+ .paper [data-word-page]{display:none!important}
+ .paper .word-next{break-before:column}
+ .sheet-stack .paper p{white-space:pre-wrap}
+ .sheet-stack .paper table{margin:0}
+}
+@media screen and (max-width:979px){.editor .page-indicator{top:90px;right:8px;font-size:10px;padding:4px 8px}}
+@media screen and (max-width:700px){.editor .desk,.public .desk{padding-top:25px}.page-indicator{top:65px;right:8px}.editor .page-indicator{top:84px}.sheet-tag{font-size:20px}}
+@media print{
+ .sheet-stack{display:block!important;height:auto!important;width:auto!important;zoom:1!important}
+ .replica,.sheet-tag,.running,.page-indicator{display:none!important}
+ .paper .word-next{break-before:page}
+}
+</style><body><main><div class="empty" role="status">Подготовка страниц…</div></main><dialog></dialog><div role="status" id="notice"></div>
+<script src="assets/js/config.js"></script><script src="assets/js/writer.js?v=word9"></script></body></html>
