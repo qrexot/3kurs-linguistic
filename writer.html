@@ -168,5 +168,39 @@ button.danger:hover{background:#ffb097}
 }
 @media screen and (max-width:380px){.filters button{gap:4px;font-size:12px}.library{padding-inline:10px}.filters #new-word svg{width:15px}}
 @media print{.editor .paper{padding:0;min-height:0;zoom:1!important}}
-</style><body><main><div class="empty" role="status">Загружаем документ…</div></main><dialog></dialog><div role="status" id="notice"></div>
-<script src="assets/js/config.js"></script><script src="assets/js/writer.js?v=word3"></script></body></html>
+
+@media screen{
+ .editor .rail{position:relative;min-width:0;flex:none;background:#202020}
+ .editor .tools{flex-wrap:nowrap;justify-content:flex-start;gap:2px;scrollbar-width:none;padding:4px 8px;border:0}
+ .editor .tools::-webkit-scrollbar{display:none}
+ .rail .pan{position:absolute;top:0;bottom:0;right:0;width:26px;min-height:0;border:0;border-radius:0;background:#252525;box-shadow:-5px 0 8px #191919aa;padding:0;color:#ddd}
+ .rail .pan:first-of-type{left:0;right:auto;box-shadow:5px 0 8px #191919aa}
+ .rail .pan svg{transform:rotate(-90deg)}
+ .rail .pan:first-of-type svg{transform:rotate(90deg)}
+ .editor .tools button,.editor .tools input,.editor>header button,.editor #title{min-height:32px;height:32px;font-size:12px;padding:4px 7px;gap:4px;border-radius:7px}
+ .editor .tools input{width:29px;padding:4px}
+ .editor #title{font-size:14px}
+ .editor>header{padding:4px 8px;gap:4px}
+ .editor .desk{padding-top:9px}
+ .editor footer{padding-block:2px}
+}
+@media screen and (min-width:980px){
+ main.editor{display:grid;grid-template-columns:34px clamp(108px,10vw,195px) minmax(0,1fr) auto auto;grid-template-rows:44px minmax(0,1fr) auto;align-items:center;background:#202020}
+ .editor>header{display:contents}
+ .editor #back{grid-area:1/1;margin-left:4px}
+ .editor #title{grid-area:1/2;width:100%;text-overflow:ellipsis}
+ .editor .rail{grid-area:1/3;border-inline:1px solid #383838;margin:0 6px}
+ .editor #file{grid-area:1/4}
+ .editor #share{grid-area:1/5;padding-inline:11px;margin:0 10px 0 4px}
+ .editor .desk{grid-area:2/1/3/-1;align-self:stretch;min-height:0;min-width:0;border-top:1px solid #343434}
+ .editor footer{grid-area:3/1/4/-1}
+}
+@media screen and (max-width:979px){
+ .editor>header{flex-wrap:nowrap}
+ .editor #title{font-size:16px}
+ .editor .tools button{min-height:35px}
+ .editor .desk{padding-top:5px}
+}
+@media print{.rail{display:none!important}}
+</style><body><main><div class="empty" role="status">Открываем файл…</div></main><dialog></dialog><div role="status" id="notice"></div>
+<script src="assets/js/config.js"></script><script src="assets/js/writer.js?v=compact4"></script></body></html>

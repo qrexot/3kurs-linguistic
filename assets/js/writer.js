@@ -97,7 +97,7 @@ async function create(title,body,dir=folder){
 }
 async function home(){
  const files=await rpc('list');if(window.writerDirty)return;const used=files.reduce((s,d)=>s+d.bytes,0);
- doc=null;root.className='library';
+ root.onwriterleave?.();doc=null;root.className='library';window.frameElement?.classList.remove('editing');
  const dirs=[...new Set(files.filter(d=>!d.trashed).map(d=>d.folder).filter(Boolean))].sort();
  if(!dirs.includes(folder))folder='';
  root.innerHTML=`<header><div class="grow"><h1>Документы</h1><small>Мои файлы</small></div><div class="muted">‎${size(used)} из 50 МБ<div class="meter"><div style="width:${used/524288.0}%"></div></div>${files.length} из 500 файлов</div></header>
@@ -197,7 +197,7 @@ function restoreRange(){
 }
 function cmd(k,v){restoreRange();document.execCommand(k,false,v);change()}
 function edit(d){
- doc=d;range=null;root.className='editor';window.scrollTo(0,0);
+ root.onwriterleave?.();doc=d;range=null;root.className='editor';window.frameElement?.classList.add('editing');window.scrollTo(0,0);
  root.innerHTML=`<header><button id="back" title="Мои документы">←</button><input id="title" class="grow" aria-label="Название документа" maxlength="160" value="${esc(d.title)}"><button id="file">Файл</button><button id="share" class="primary">Поделиться</button></header>
  <div class="strip tools" role="toolbar"></div><div class="desk"><article class="paper" spellcheck="true" contenteditable="true" aria-label="Документ"></article></div>
  <footer class="row"><span class="grow" id="status">Сохранено</span><span id="count"></span><select aria-label="Масштаб" id="zoom">${options(['Авто','75%','90%','100%','125%','150%','175%','200%'],'Авто')}</select></footer>`;
@@ -257,7 +257,17 @@ function edit(d){
  const btn=bar.children[i];btn.innerHTML=ico(key)+(i===2?'Вставка':'')
  }
  enhance(root);
- bar.onwheel=e=>{if(e.deltaY){bar.scrollLeft+=e.deltaY;e.preventDefault()}};
+ const rail=document.createElement('div');rail.className='rail';bar.before(rail);rail.append(bar);
+ const arrows=[-1,1].map(dir=>{
+  const b=document.createElement('button');b.className='pan';b.title=dir<0?'Инструменты слева':'Инструменты справа';b.setAttribute('aria-label',b.title);b.innerHTML=ico('chevron');
+  b.onmousedown=e=>e.preventDefault();b.onclick=()=>bar.scrollBy({left:dir*Math.max(160,bar.clientWidth*.65),behavior:matchMedia('(prefers-reduced-motion: reduce)').matches?'instant':'smooth'});
+  rail.append(b);return b
+ });
+ const syncRail=()=>{const end=bar.scrollWidth-bar.clientWidth;arrows[0].hidden=bar.scrollLeft<2;arrows[1].hidden=end-bar.scrollLeft<2};
+ bar.onscroll=syncRail;
+ const observer=new ResizeObserver(syncRail);observer.observe(bar);document.fonts.ready.then(syncRail);
+ root.onwriterleave=()=>observer.disconnect();
+ bar.onwheel=e=>{if(e.deltaY&&bar.scrollWidth>bar.clientWidth){bar.scrollLeft+=e.deltaY;e.preventDefault()}};
  document.execCommand('defaultParagraphSeparator',false,'p');paper().focus()
 }
 document.onkeydown=e=>{if(doc&&(e.ctrlKey||e.metaKey)&&e.code==='KeyS'){e.preventDefault();run(save)()}};

@@ -193,6 +193,7 @@
    style.textContent=`
    body[data-page="docs"]:not(.awaiting-access) .shell:has(#writer-frame){height:100vh;height:100dvh;min-height:0;box-sizing:border-box}
    body[data-page="docs"] #main:has(#writer-frame){max-width:none;width:100%;padding:0;min-height:0;flex:1 1 0;overflow:hidden;position:relative}
+   body[data-page="docs"] .shell:has(#writer-frame.editing)>.topbar{min-height:44px;padding-block:env(safe-area-inset-top,0px) 0;padding-inline:18px}
    #writer-frame,.writer-wait{position:absolute;inset:0;width:100%;height:100%;border:0;display:block;background:#191919;color-scheme:dark}
    .writer-wait{display:grid;place-content:center;justify-items:center;gap:18px;color:var(--muted);font-size:13px;transition:opacity .22s}
    .writer-wait i{width:42px;height:52px;border-radius:7px;border:2px solid #d9896b;position:relative;transform:rotate(-5deg);box-shadow:6px 5px #d9896b22}
@@ -202,7 +203,7 @@
    document.head.append(style);
   }
   const frame=document.createElement('iframe'),wait=document.createElement('div');
-  frame.id='writer-frame';frame.title='Документы';frame.src='writer.html?v=word3';
+  frame.id='writer-frame';frame.title='Документы';frame.src='writer.html?v=compact4';
   wait.className='writer-wait';wait.setAttribute('role','status');
   wait.innerHTML='<i aria-hidden="true"></i>Открываем документы…';
   let fallback;
