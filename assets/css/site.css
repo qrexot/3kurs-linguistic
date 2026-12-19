@@ -1271,6 +1271,10 @@ body.awaiting-access{min-height:100svh;background:radial-gradient(ellipse at 50%
   min-height: 46px;
   padding: 4px 2px;
   cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+  -webkit-user-select: none;
+  user-select: none;
+  touch-action: manipulation;
 }
 .reader-remember-copy strong,
 .reader-remember-copy small {
@@ -1296,6 +1300,14 @@ body.awaiting-access{min-height:100svh;background:radial-gradient(ellipse at 50%
   margin: 0;
   opacity: 0;
   cursor: inherit;
+}
+.reader-login .reader-remember input,
+.reader-login .reader-remember-switch {
+  -webkit-tap-highlight-color: transparent;
+}
+.reader-login .reader-remember input:focus {
+  outline: none;
+  box-shadow: none;
 }
 .reader-remember-switch {
   position: relative;

@@ -152,7 +152,7 @@ function active(){
 }
 const gateMast=()=>'<div class="vault-gate-mast"><span class="vault-gate-icon">'+icon('lock')+'</span><span>Пароли и ключи</span></div>';
 function lock(){
- closePasswordHistory(false);++epoch;root.inert=false;root.removeAttribute('aria-busy');clearTimeout(idle);clearInterval(clock);cancelDevice();viewVault='*';viewFolder='';draftFiles=[];pending=session=row=null;deadline=0;busy=false;hiddenAt=0;search=selected='';filter='all';mode='locked';actions.replaceChildren();$('#status').textContent='';
+ closePasswordHistory(false);closeEntryPicker(false);++epoch;root.inert=false;root.removeAttribute('aria-busy');clearTimeout(idle);clearInterval(clock);cancelDevice();viewVault='*';viewFolder='';draftFiles=[];pending=session=row=null;deadline=0;busy=false;hiddenAt=0;search=selected='';filter='all';mode='locked';actions.replaceChildren();$('#status').textContent='';
  root.className='gate vault-access-gate';root.innerHTML='<section class="vault-access-card" aria-labelledby="vault-access-title"><div class="vault-access-head">'+gateMast()+'<h1 id="vault-access-title">Хранилище закрыто</h1><p>Чтобы вернуться к записям, разблокируй сейф.</p></div><div class="vault-access-actions">'+btn('load','','Открыть','primary')+'</div></section>'
 }
 async function load(){
@@ -264,7 +264,6 @@ function home(focus=false){
  $('.sidehead .toolbar').after(spaceBar());
  $('#query').value=search;list();showImport()
 }
-const option=(value,label)=>'<option value="'+esc(value)+'">'+esc(label)+'</option>';
 const vaultName=id=>session.org.vaults.find(v=>v.id===id)?.name||'Основной';
 const foldersFor=v=>session.org.folders.filter(f=>f.vault===v);
 function spaceBar(){
@@ -454,7 +453,7 @@ function edit(x={}){
    <section class="card identity">
     <h3>${icon('key')}<span id="category"></span></h3>
     <label>Название<input id="title" required maxlength="120" placeholder="Например, личная почта"></label>
-    <div class="location-fields"><label>Сейф<select id="entry-vault">${option('','Основной')}${session.org.vaults.map(v=>option(v.id,v.name)).join('')}</select></label><label>Папка<select id="entry-folder"></select></label></div>
+    <div class="location-fields">${entryPickerField('vault','Сейф','safe')}${entryPickerField('folder','Папка','folder')}</div>
     <div id="special-fields"></div>
     <label class="loginOnly">Логин или почта<input id="login" maxlength="512" autocapitalize="off" placeholder="Имя пользователя или email"></label>
     <label class="credential" id="secretBox"></label>
@@ -493,11 +492,54 @@ function edit(x={}){
  for(const k of ['title','login','url','seed','note'])$('#'+k).value=x[k]||'';
  fields(x.secret||'',x.details);if(matchMedia('(pointer:fine)').matches)$('#title').focus({preventScroll:true})
 }
-function editFolders(selectedFolder=''){
- const f=$('#entry-folder');
- f.innerHTML=option('','Без папки')+foldersFor($('#entry-vault').value).map(o=>option(o.id,o.name)).join('');
- if([...f.options].some(o=>o.value===selectedFolder))f.value=selectedFolder
+function entryPickerField(kind,label,glyph){
+ return '<div class="entry-picker-field"><span id="entry-'+kind+'-label">'+label+'</span><input id="entry-'+kind+'" type="hidden"><button id="entry-'+kind+'-trigger" type="button" data-a="entrypick-'+kind+'" aria-haspopup="dialog" aria-expanded="false" aria-labelledby="entry-'+kind+'-label entry-'+kind+'-value">'+icon(glyph)+'<span id="entry-'+kind+'-value"></span>'+icon('down')+'</button></div>'
 }
+function entryChoices(kind){
+ return kind==='vault'?[{id:'',name:'Основной'},...session.org.vaults]:[{id:'',name:'Без папки'},...foldersFor($('#entry-vault').value)]
+}
+function editFolders(selectedFolder=''){
+ for(const [kind,wanted] of [['vault',$('#entry-vault').value],['folder',selectedFolder]]){
+  const choices=entryChoices(kind),selected=choices.find(o=>o.id===wanted)||choices[0];
+  $('#entry-'+kind).value=selected.id;
+  $('#entry-'+kind+'-value').textContent=selected.name
+ }
+}
+function closeEntryPicker(restore=true){
+ const d=$('#entry-picker');
+ if(!d)return;
+ const trigger=$('#entry-'+d.dataset.kind+'-trigger');
+ if(d.open)d.close();d.remove();
+ trigger?.setAttribute('aria-expanded','false');
+ if(restore)trigger?.focus({preventScroll:true})
+}
+function openEntryPicker(kind){
+ if(!['edit','new'].includes(mode)||!['vault','folder'].includes(kind))return;
+ closeEntryPicker(false);
+ const trigger=$('#entry-'+kind+'-trigger'),anchor=trigger.getBoundingClientRect(),d=document.createElement('dialog');
+ const choices=entryChoices(kind),selected=$('#entry-'+kind).value,glyph=kind==='vault'?'safe':'folder';
+ d.id='entry-picker';d.className='entry-picker-dialog';d.dataset.kind=kind;d.setAttribute('aria-labelledby','entry-picker-title');
+ d.innerHTML='<div class="entry-picker-head"><div><h3 id="entry-picker-title">'+(kind==='vault'?'Выбрать сейф':'Выбрать папку')+'</h3>'+(kind==='folder'?'<small>'+esc(vaultName($('#entry-vault').value))+'</small>':'')+'</div>'+btn('entrypick-close','close','Закрыть список')+'</div><div class="entry-picker-options" role="group" aria-labelledby="entry-picker-title">'+choices.map((o,i)=>'<button type="button" data-a="entrychoose-'+i+'" aria-pressed="'+(o.id===selected)+'"><span class="entry-choice-icon">'+icon(glyph)+'</span><span>'+esc(o.name)+'</span><span class="entry-choice-check">'+icon('check')+'</span></button>').join('')+'</div>'+(kind==='folder'&&choices.length===1?'<p class="entry-picker-note">В этом сейфе пока нет папок.</p>':'');
+ d.addEventListener('cancel',e=>{e.preventDefault();closeEntryPicker()});
+ d.addEventListener('click',e=>{
+  if(e.target!==d)return;
+  const r=d.getBoundingClientRect();
+  if(e.clientX<r.left||e.clientX>r.right||e.clientY<r.top||e.clientY>r.bottom)closeEntryPicker()
+ });
+ root.append(d);trigger.setAttribute('aria-expanded','true');
+ if(!matchMedia('(max-width:600px)').matches){
+  const width=Math.min(Math.max(anchor.width,240),360,window.innerWidth-24);
+  d.style.setProperty('--picker-width',width+'px');
+  d.style.setProperty('--picker-left',Math.max(12,Math.min(anchor.left,window.innerWidth-width-12))+'px');
+  const below=window.innerHeight-anchor.bottom-16,above=anchor.top-16;
+  const flip=below<Math.min(270,58+45*choices.length)&&above>below;
+  d.style.setProperty('--picker-edge',(flip?window.innerHeight-anchor.top+6:anchor.bottom+6)+'px');
+  d.style.setProperty('--picker-height',Math.min(360,Math.max(120,flip?above:below))+'px');
+  d.classList.toggle('entry-picker-up',flip)
+ }
+ d.showModal();d.querySelector('[aria-pressed="true"]')?.focus()
+}
+
 function fields(value='',details={}){
  const t=$('#type').value;
  root.dataset.kind=t;
@@ -612,6 +654,18 @@ scope.addEventListener('click',async e=>{
   });return
  }
  const x=current();
+ if(a==='entrypick-close'){closeEntryPicker();return}
+ if(verb==='entrypick'){openEntryPicker(k);return}
+ if(verb==='entrychoose'){
+  const d=$('#entry-picker'),kind=d?.dataset.kind;
+  if(!kind||!d.open)return;
+  const option=entryChoices(kind)[Number(k)];if(!option)return;
+  if(kind==='vault'){
+   const previous=$('#entry-vault').value;$('#entry-vault').value=option.id;
+   editFolders(previous===option.id?$('#entry-folder').value:'')
+  }else editFolders(option.id);
+  closeEntryPicker();return
+ }
  if(a==='history'){openPasswordHistory(x);return}
  if(verb==='history'){await historyAction(a,b,x);return}
  if(a==='location'){openLocation();return}
@@ -674,7 +728,6 @@ scope.addEventListener('click',async e=>{
 });
 scope.addEventListener('change',e=>{
  const id=e.target.id;
- if(id==='entry-vault'){editFolders();return}
  if(id==='entry-files'){
   const input=e.target,files=[...input.files];input.value='';
   if(!files.length)return;
@@ -714,6 +767,7 @@ scope.addEventListener('focusin',outside);
 document.addEventListener('pointerdown',e=>{if(e.target!==scope.host)showFilters(false)},{signal});
 scope.addEventListener('focusout',e=>{if(e.relatedTarget&&!scope.contains(e.relatedTarget))showFilters(false)});
 for(const event of ['pointerdown','keydown','input','wheel','touchstart'])scope.addEventListener(event,active,{capture:true,passive:true});
+window.addEventListener('resize',()=>closeEntryPicker(),{signal});
 document.addEventListener('visibilitychange',()=>{
  if(document.hidden){hiddenAt=Date.now();if(session&&mode==='home')detail();
   for(const el of scope.querySelectorAll('input[autocomplete="new-password"],input[autocomplete="off"][id="master"],#old'))el.type='password'}
@@ -724,6 +778,19 @@ scope.addEventListener('touchstart',e=>{
 },{passive:true});
 scope.addEventListener('keydown',e=>{
  e.stopPropagation();
+ if(e.target.closest('#entry-picker')){
+  if(e.key==='Escape'){e.preventDefault();closeEntryPicker();return}
+  if(['ArrowDown','ArrowUp','Home','End'].includes(e.key)){
+   e.preventDefault();
+   const rows=Array.from($('#entry-picker').querySelectorAll('[data-a^="entrychoose-"]')),i=rows.indexOf(e.target);
+   const index=e.key==='Home'?0:e.key==='End'?rows.length-1:i<0?(e.key==='ArrowDown'?0:rows.length-1):(i+(e.key==='ArrowDown'?1:rows.length-1))%rows.length;
+   rows[index]?.focus();return
+  }
+ }
+ if(e.target.closest('.entry-picker-field')&&['ArrowDown','ArrowUp'].includes(e.key)){
+  const trigger=e.target.closest('button[data-a^="entrypick-"]');
+  if(trigger){e.preventDefault();openEntryPicker(trigger.dataset.a.slice(10));return}
+ }
  if(e.target.closest('.picker')){
   const panel=$('#choices');
   if(['ArrowDown','ArrowUp','Home','End'].includes(e.key)){

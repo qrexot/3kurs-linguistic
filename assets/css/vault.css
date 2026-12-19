@@ -529,3 +529,40 @@ article button:not(.primary):active,.toolbar button:not(.primary):active,.tools 
  .history-row-actions button{min-width:44px;height:44px}
 }
 @media(max-width:365px){.history-row-actions button:last-child span{display:none}}
+
+/* Unified entry location fields; the phone version is a touch-sized bottom sheet. */
+.entry-picker-field{display:grid;gap:7px;min-width:0}
+.entry-picker-field>span{font-size:13px;font-weight:550;color:#d0cbc7}
+.entry-picker-field>button{justify-content:flex-start;width:100%;min-height:46px;gap:9px;padding:0 11px;border:1px solid #4b4541;background:#232221;color:#f0ebe7;text-align:left}
+.entry-picker-field>button:hover,.entry-picker-field>button[aria-expanded=true]{border-color:#765c4f;background:#2b2522}
+.entry-picker-field>button>span{flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.entry-picker-field>button>svg:first-child{color:#cfa48e;width:16px;height:16px}
+.entry-picker-field>button>svg:last-child{color:#a99d95;width:14px;height:14px}
+.entry-picker-field>button[aria-expanded=true]>svg:last-child{rotate:180deg}
+.entry-picker-dialog{position:fixed;inset:var(--picker-edge,auto) auto auto var(--picker-left,auto);margin:0;padding:0;width:var(--picker-width,260px);max-width:calc(100vw - 24px);max-height:var(--picker-height,360px);overflow:hidden;border:1px solid #514740;border-radius:14px;background:#242221;color:var(--ink);box-shadow:0 14px 42px #0009}
+.entry-picker-dialog.entry-picker-up{top:auto;bottom:var(--picker-edge)}
+.entry-picker-dialog[open]{display:grid;grid-template-rows:auto minmax(0,1fr) auto}
+.entry-picker-dialog::backdrop{background:#100e0d28}
+.entry-picker-head{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:6px 8px 6px 13px;border-bottom:1px solid var(--line)}
+.entry-picker-head h3{margin:0;font:650 13px/1.3 var(--font-ui)}
+.entry-picker-head small{font-size:11px;color:var(--dim);overflow-wrap:anywhere}
+.entry-picker-head>button{min-width:36px;min-height:36px;padding:0}
+.entry-picker-options{overflow:auto;overscroll-behavior:contain;padding:5px;display:grid;gap:2px;align-content:start}
+.entry-picker-options>button{justify-content:flex-start;gap:8px;width:100%;min-height:42px;padding:5px 8px;text-align:left;border:1px solid transparent;color:#e2dbd5}
+.entry-picker-options>button>span:nth-child(2){flex:1;min-width:0;overflow-wrap:anywhere}
+.entry-picker-options>button[aria-pressed=true]{background:#392d27;border-color:#594236;color:#f2c5b3}
+.entry-picker-options button:focus-visible{outline-offset:-2px}
+.entry-choice-icon{display:grid;place-items:center;flex:none;background:#ffffff09;color:#d1b3a3;border-radius:7px;width:26px;height:26px}
+.entry-choice-icon svg,.entry-choice-check svg{width:15px;height:15px}
+.entry-choice-check{flex:none;display:grid;place-items:center;width:19px;color:#ecb29a;visibility:hidden}
+.entry-picker-options>button[aria-pressed=true] .entry-choice-check{visibility:visible}
+.entry-picker-note{border-top:1px solid var(--line);padding:6px 13px 8px;font-size:11px}
+@media(max-width:600px){
+ .entry-picker-field>button{min-height:48px}
+ .entry-picker-dialog{inset:auto 8px max(8px,env(safe-area-inset-bottom));margin:0 auto;width:min(100% - 16px,440px);max-width:calc(100vw - 16px);max-height:min(60dvh,420px);border-radius:18px}
+ .entry-picker-dialog::backdrop{background:#100e0dac}
+ .entry-picker-head{padding:8px 9px 8px 15px}
+ .entry-picker-head h3{font-size:15px}
+ .entry-picker-head>button,.entry-picker-options>button{min-height:46px}
+ .entry-picker-head>button{min-width:46px}
+}
