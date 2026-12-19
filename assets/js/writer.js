@@ -1,21 +1,94 @@
 'use strict';
 const $=s=>document.querySelector(s), root=$('main'), dlg=$('dialog');
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
+let opening=false;
+async function openDocument(fn){
+ if(opening)return;
+ opening=true;
+ const wait=document.createElement('div');wait.className='opening';wait.setAttribute('role','status');wait.innerHTML=ico('file')+'Открываем документ…';
+ const delay=setTimeout(()=>{document.body.append(wait);root.inert=true},150);
+ try{await fn()}finally{clearTimeout(delay);wait.remove();root.inert=false;opening=false}
+}
 const rpc=(op,args={})=>parent.DB.rpc('writer_v1',{op,args});
 let doc,filter='Все',folder='',query='',order='По дате',timer,banner,range,writing;
 function note(msg){clearTimeout(banner);$('#notice').textContent=msg;banner=setTimeout(()=>$('#notice').textContent='',4500)}
 function error(e){return /quota/.test(e.message)?'Хранилище заполнено':/conflict/.test(e.message)?'Есть другая версия. Сохраните копию через «Файл».':'Ошибка сохранения или доступа. Проверьте соединение и вход.'}
 function run(fn){return async e=>{try{await fn(e)}catch(ex){note(error(ex))}}}
+const paths={
+ close:'M6 6l12 12M18 6L6 18',back:'M20 12H4m7-7-7 7 7 7',
+ file:'M14 3H6a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V9zM14 3v6h6M8 13h8M8 17h5',
+ folder:'M3 7V5a1 1 0 0 1 1-1h6l2 3h8a1 1 0 0 1 1 1v10a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V7z',
+ up:'M12 16V3m-5 5 5-5 5 5M4 15v4a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-4',
+ down:'M12 3v13m-5-5 5 5 5-5M4 15v4a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-4',
+ trash:'M3 6h18M9 6V3h6v3M5 6l1 14h12l1-14M10 10v6m4-6v6',
+ search:'M17 10a7 7 0 1 1-14 0 7 7 0 0 1 14 0Zm-2 5 6 6',
+ pen:'M4 16 16 4a2.8 2.8 0 0 1 4 4L8 20l-5 1zM14 6l4 4M12 21h9',
+ copy:'M9 9h12v12H9zM15 6V3H3v12h3',
+ link:'M10 13a5 5 0 0 0 7 0l3-3a5 5 0 0 0-7-7l-2 2M14 11a5 5 0 0 0-7 0l-3 3a5 5 0 0 0 7 7l2-2',
+ star:'M12 3l2.8 5.8 6.4.9-4.6 4.5 1.1 6.4-5.7-3-5.7 3 1.1-6.4-4.6-4.5 6.4-.9z',
+ plus:'M12 4v16M4 12h16',chevron:'M7 10l5 5 5-5',undo:'M4 11h10a6 6 0 0 1 6 6v1M9 6l-5 5 5 5',
+ redo:'M20 11H10a6 6 0 0 0-6 6v1m11-12 5 5-5 5',
+ grid:'M3 4h18v16H3zM3 10h18M3 15h18M10 4v16',
+ photo:'M3 4h18v16H3zM3 17l6-6 4 4 3-3 5 5M15 8h1',
+ check:'M4 12l5 5L20 6',lock:'M5 10h14v11H5zM8 10V7a4 4 0 1 1 8 0v3',
+ print:'M6 8V3h12v5M6 17H3V8h18v9h-3M6 14h12v7H6z',
+ more:'M5 12h.1m6.9 0h.1m6.9 0h.1'
+};
+const ico=k=>'<svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="'+(k==='more'?3.7:1.75)+'" stroke-linecap="round" stroke-linejoin="round"><path d="'+paths[k]+'"/></svg>';
 function modal(title,html){
- dlg.innerHTML='<header><h2 class="grow">'+esc(title)+'</h2><button class="flat" aria-label="Закрыть">✕</button></header>'+html;
- dlg.querySelector('button').onclick=()=>dlg.close();if(!dlg.open)dlg.showModal()
+ dlg.className='';dlg.setAttribute('aria-labelledby','dialog-title');
+ dlg.innerHTML='<header><h2 id="dialog-title" class="grow">'+esc(title)+'</h2><button type="button" class="flat" aria-label="Закрыть">'+ico('close')+'</button></header>'+html;
+ dlg.oncancel=null;dlg.querySelector('button').onclick=()=>dlg.close();
+ if(!dlg.open)dlg.showModal()
+}
+dlg.onclick=e=>{if(e.target===dlg){const b=dlg.getBoundingClientRect();if(e.clientX<b.left||e.clientX>b.right||e.clientY<b.top||e.clientY>b.bottom)dlg.querySelector('header button').click()}};
+function ask(title,detail,yes,fields=[],danger=false){
+ return new Promise(resolve=>{
+ modal(title,'<form>'+(detail?'<p>'+esc(detail)+'</p>':'')+fields.map(([label,val,type,max])=>'<label>'+esc(label)+'<input value="'+esc(val)+'" type="'+(type||'text')+'" '+(type==='number'?'required min="1" max="'+max+'"':type==='url'?'required pattern="https?://.+" placeholder="https://"':'maxlength="64"')+'></label>').join('')+'<div class="actions"><button type="button">Отмена</button><button class="'+(danger?'danger':'primary')+'">'+esc(yes)+'</button></div></form>');
+ const finish=result=>{dlg.close();resolve(result)};
+ dlg.oncancel=e=>{e.preventDefault();finish(null)};
+ dlg.querySelector('header button').onclick=dlg.querySelector('form button').onclick=()=>finish(null);
+ dlg.querySelector('form').onsubmit=e=>{e.preventDefault();finish([...dlg.querySelectorAll('input')].map(f=>f.value.trim()))};
+ const first=dlg.querySelector('input')||dlg.querySelector('form button');first.focus();if(first.type==='text')first.select()
+ })
+}
+function choices(title,items){
+ modal(title,'<div class="menu"></div>');
+ const icons={'Восстановить':'undo','Удалить навсегда':'trash','Переместить':'folder','Создать копию':'copy','В корзину':'trash','Закрыть доступ':'lock','Сохранить':'check','Сохранить копию':'copy','Скачать DOCX':'down','Текст TXT':'file','Печать / PDF':'print','Найти и заменить':'search','Подпись':'pen','Картинка':'photo','Таблица':'grid','Ссылка':'link','Дата':'file','Линия':'plus'};
+ for(const [name,fn] of Object.entries(items)){
+ const b=document.createElement('button'),k=icons[name]||'photo';b.innerHTML=ico(k)+esc(name);if(k==='trash')b.className='warn';b.onclick=run(()=>{dlg.close();return fn()});dlg.querySelector('.menu').append(b)}
+}
+function enhance(scope){
+ scope.querySelectorAll('select:not([hidden])').forEach(select=>{
+ const trigger=document.createElement('button');
+ trigger.className='picker';trigger.title=select.title||select.getAttribute('aria-label');
+ trigger.setAttribute('aria-haspopup','listbox');trigger.setAttribute('aria-expanded','false');
+ const sync=()=>{trigger.innerHTML=(select.id==='dir'?ico('folder'):'')+'<span>'+esc(select.selectedOptions[0]?.textContent||trigger.title)+'</span>'+ico('chevron');trigger.setAttribute('aria-label',trigger.title+' — '+trigger.textContent)};
+ select.after(trigger);select.hidden=true;sync();
+ trigger.onmousedown=e=>e.preventDefault();
+ trigger.onclick=()=>{
+ const panel=document.createElement('div');panel.className='popup';panel.popover='auto';panel.setAttribute('role','listbox');panel.setAttribute('aria-label',trigger.title);
+ if(!panel.showPopover){trigger.remove();select.hidden=false;select.focus();return}
+ const rect=trigger.getBoundingClientRect();
+ for(const opt of select.options){
+ if(!select.id&&opt.index===0)continue;
+ const btn=document.createElement('button');btn.setAttribute('role','option');btn.setAttribute('aria-selected',opt.selected);btn.innerHTML='<span>'+esc(opt.text)+'</span>'+(opt.selected?ico('check'):'');
+ if(trigger.title==='Шрифт')btn.style.fontFamily=opt.text;
+ btn.onclick=()=>{panel.hidePopover();select.selectedIndex=opt.index;select.dispatchEvent(new Event('change'));sync()};
+ panel.append(btn)
+ }
+ document.body.append(panel);panel.ontoggle=()=>{if(!panel.matches(':popover-open')){trigger.setAttribute('aria-expanded','false');panel.remove()}};
+ panel.onkeydown=e=>{if(['ArrowDown','ArrowUp','Home','End'].includes(e.key)){e.preventDefault();let i=[...panel.children].indexOf(document.activeElement),len=panel.children.length;panel.children[e.key==='Home'?0:e.key==='End'?len-1:(i+len+(e.key==='ArrowUp'?-1:1))%len].focus()}};
+ trigger.setAttribute('aria-expanded','true');panel.showPopover();
+ const above=innerHeight-rect.bottom<210&&rect.top>innerHeight-rect.bottom;
+ panel.style.maxHeight=Math.max(98,Math.min(330,(above?rect.top:innerHeight-rect.bottom)-15))+'px';
+ panel.style.left=Math.max(6,Math.min(rect.left,innerWidth-panel.offsetWidth-6))+'px';
+ panel.style.top=Math.max(4,Math.min(innerHeight-panel.offsetHeight-5,above?rect.top-panel.offsetHeight-5:rect.bottom+5))+'px';
+ (panel.querySelector('[aria-selected=true]')||panel.firstChild).focus({preventScroll:true})
+ }
+ })
 }
 function options(list,current){return list.map(t=>'<option '+(t===current?'selected':'')+'>'+esc(t)+'</option>').join('')}
-function choices(title,items){
- modal(title,'<div class="row"></div>');
- for(const [name,fn] of Object.entries(items)){
- const b=document.createElement('button');b.textContent=name;b.onclick=run(()=>{dlg.close();return fn()});dlg.querySelector('.row').append(b)}
-}
 const templates={
  'Новый файл':'<p><br></p>',
  'Конспект':'<h1>Тема лекции</h1><p>'+new Date().toLocaleDateString('ru')+'</p><h2>Основные понятия</h2><ul><li>Термин — определение</li></ul><h2>Примеры</h2><p><br></p><h2>Выводы</h2><p><br></p>',
@@ -30,18 +103,18 @@ async function create(title,body,dir=folder){
 }
 async function home(){
  const files=await rpc('list');if(window.writerDirty)return;const used=files.reduce((s,d)=>s+d.bytes,0);
- doc=null;root.className='';
+ doc=null;root.className='library';
  const dirs=[...new Set(files.filter(d=>!d.trashed).map(d=>d.folder).filter(Boolean))].sort();
  if(!dirs.includes(folder))folder='';
- root.innerHTML=`<header><div class="grow"><h1>Документы</h1></div><div class="muted">‎${size(used)} из 50 МБ<div class="meter"><div style="width:${used/524288.0}%"></div></div>${files.length} из 500 файлов</div></header>
+ root.innerHTML=`<header><div class="grow"><h1>Документы</h1><small>Личное хранилище</small></div><div class="muted">‎${size(used)} из 50 МБ<div class="meter"><div style="width:${used/524288.0}%"></div></div>${files.length} из 500 файлов</div></header>
  <div class="templates">${Object.keys(templates).map((t,i)=>'<button><span class="mini">'+(i?'<i></i><i></i><i></i><i></i>':'+')+'</span>'+t+'</button>').join('')}</div>
- <div class="row"><input class="grow" type="search" placeholder="Поиск по названию" value="${esc(query)}"><button id="import">↑ Импорт</button><select id="order" aria-label="Сортировка">${options(['По дате','По имени','По размеру'],order)}</select></div>
+ <div class="row filters"><label class="search grow">${ico("search")}<input class="grow" type="search" placeholder="Поиск по названию" value="${esc(query)}"></label><button id="import">${ico("up")}Импорт</button><select id="order" aria-label="Сортировка">${options(['По дате','По имени','По размеру'],order)}</select></div>
  <div class="strip"><select aria-label="Папка" id="dir"><option value="">Все папки</option>${options(dirs,folder)}</select>${['Все','Избранное','По ссылке','Корзина'].map(t=>'<button class="'+(t===filter?'on':'')+'">'+t+'</button>').join('')}</div><div id="files"></div>`;
- root.querySelectorAll('.templates button').forEach((b,i)=>b.onclick=run(()=>{let t=b.textContent.replace('+','');return create(i?t:'Без названия',templates[t])}));
+ root.querySelectorAll('.templates button').forEach((b,i)=>b.onclick=run(()=>{let t=b.textContent.replace('+','');return openDocument(()=>create(i?t:'Без названия',templates[t]))}));
  $('#import').onclick=()=>pick('.txt,.docx',async f=>{
  if(f.size>8388608)return note('Файл больше 8 МБ');
  const word=/\.docx$/i.test(f.name);
- if(word&&!confirm('Импортировать текст DOCX? Сложная вёрстка, рисунки и оформление не переносятся.'))return;
+ if(word&&!await ask('Импортировать DOCX?','Перенесём текст без рисунков и сложного оформления. Исходный файл останется без изменений.','Импортировать'))return;
  const body=word?await readWord(await f.arrayBuffer()):'<p>'+esc(await f.text()).replace(/\r?\n/g,'<br>')+'</p>';
  await create(f.name.replace(/\.[^.]+$/,''),body)
  });
@@ -53,22 +126,25 @@ async function home(){
  const list=files.filter(d=>d.trashed===(filter==='Корзина')&&(filter!=='Избранное'||d.starred)&&(filter!=='По ссылке'||d.shared)&&(!folder||folder===d.folder)&&d.title.toLowerCase().includes(query.toLowerCase()));
  if(order==='По имени')list.sort((a,b)=>a.title.localeCompare(b.title,'ru'));
  if(order==='По размеру')list.sort((a,b)=>b.bytes-a.bytes);
- $('#files').innerHTML=list.length?'':'<div class="empty">'+(files.length?'Здесь пока нет документов':'Выберите шаблон или импортируйте DOCX или TXT')+'</div>';
+ $('#files').innerHTML=list.length?'':'<div class="empty">'+ico(files.length?'search':'file')+(files.length?'Здесь пока нет документов':'Выберите шаблон или импортируйте DOCX или TXT')+'</div>';
  for(const d of list){
  const row=document.createElement('div');row.className='file';
  row.innerHTML=`<button title="${d.trashed?'Восстановить':'Избранное'}" class="accent">${d.trashed?'↶':d.starred?'★':'☆'}</button><button class="grow">${esc(d.title)}<small>${d.shared?'По ссылке · ':''}${d.folder?esc(d.folder)+' · ':''}${new Date(d.modified).toLocaleString('ru',{day:'numeric',month:'short',hour:'2-digit',minute:'2-digit'})} · ${size(d.bytes)}</small></button><button title="Действия">•••</button>`;
  const act=async(op,extra={})=>{await rpc(op,{id:d.id,rev:d.rev,...extra});await home()};
  const restore=()=>act('trash');
+ row.children[0].innerHTML=ico(d.trashed?'undo':'star');row.children[0].classList.toggle('favorite',d.starred&&!d.trashed);
+ row.children[1].innerHTML='<span class="file-icon">'+ico('file')+'</span><span class="file-text">'+row.children[1].innerHTML+'</span>';
+ row.lastChild.innerHTML=ico('more');
  row.children[0].onclick=run(d.trashed?restore:()=>act('star'));
- row.children[1].onclick=run(d.trashed?()=>row.lastChild.click():async()=>edit(await rpc('get',{id:d.id})));
- row.lastChild.onclick=()=>choices(d.title,d.trashed?{'Восстановить':restore,'Удалить навсегда':()=>confirm('Удалить без возможности восстановления?')&&act('delete')}:{
- 'Переместить':()=>{let name=prompt('Название папки (пусто — без папки)',d.folder);if(name!==null)return act('folder',{folder:name.trim().slice(0,64)})},
+ row.children[1].onclick=run(d.trashed?()=>row.lastChild.click():()=>openDocument(async()=>edit(await rpc('get',{id:d.id}))));
+ row.lastChild.onclick=()=>choices(d.title,d.trashed?{'Восстановить':restore,'Удалить навсегда':async()=>await ask('Удалить навсегда?', 'Документ «'+d.title+'» нельзя будет восстановить.', 'Удалить навсегда',[],true)&&act('delete')}:{
+ 'Переместить':async()=>{const [name]=await ask('Переместить документ','Введите название существующей или новой папки. Оставьте поле пустым, чтобы убрать документ из папки.','Переместить',[['Папка',d.folder]])||[];if(name!==undefined)return act('folder',{folder:name.trim().slice(0,64)})},
  'Создать копию':async()=>create(d.title+' — копия',(await rpc('get',{id:d.id})).body,d.folder),
  ...(d.shared?{'Закрыть доступ':()=>act('private')}:{}),
- 'В корзину':()=>confirm('Переместить в корзину и отключить ссылку?')&&restore()});
+ 'В корзину':async()=>await ask('В корзину?', '«'+d.title+'» можно будет восстановить из корзины.'+(d.shared?' Ссылка перестанет работать.':''),'В корзину',[],true)&&restore()});
  $('#files').append(row)
  }
- }draw()
+ }draw();enhance(root)
 }
 // Rebuild only supported elements in a fresh tree, including for guest views.
 function clean(html){
@@ -120,7 +196,7 @@ function restoreRange(){
 }
 function cmd(k,v){restoreRange();document.execCommand(k,false,v);change()}
 function edit(d){
- doc=d;range=null;root.className='editor';
+ doc=d;range=null;root.className='editor';window.scrollTo(0,0);
  root.innerHTML=`<header><button id="back" title="Мои документы">←</button><input id="title" class="grow" aria-label="Название документа" maxlength="160" value="${esc(d.title)}"><button id="file">Файл</button><button id="share" class="primary">Поделиться</button></header>
  <div class="strip tools" role="toolbar"></div><div class="desk"><article class="paper" spellcheck="true" contenteditable="true" aria-label="Документ"></article></div>
  <footer class="row"><span class="grow" id="status">Сохранено</span><span id="count"></span><select aria-label="Масштаб" id="zoom">${options(['75%','90%','100%','125%','150%'],'100%')}</select></footer>`;
@@ -154,8 +230,8 @@ function edit(d){
  tool('↶','Отменить','undo');tool('↷','Повторить','redo');
  tool('Вставка','Вставить объект',()=>choices('Вставка',{
  'Подпись':signature,'Картинка':()=>pick('image/jpeg,image/png,image/webp',insertImage),
- 'Таблица':()=>{const r=+prompt('Строки (1–30)','3'),c=+prompt('Столбцы (1–10)','3');if(r>0&&r<=30&&c>0&&c<=10)cmd('insertHTML','<table>'+('<tr>'+'<td><br></td>'.repeat(c)+'</tr>').repeat(r)+'</table><p><br></p>')},
- 'Ссылка':()=>{const u=prompt('Адрес HTTPS','https://');if(/^https?:\/\/.+/i.test(u)){if(!range||range.collapsed)cmd('insertHTML','<a href="'+esc(u)+'">'+esc(u)+'</a>');else cmd('createLink',u)}},
+ 'Таблица':async()=>{const [r,c]=await ask('Вставить таблицу','','Вставить',[['Строки',3,'number',30],['Столбцы',3,'number',10]])||[];if(r>0&&r<=30&&c>0&&c<=10)cmd('insertHTML','<table>'+('<tr>'+'<td><br></td>'.repeat(c)+'</tr>').repeat(r)+'</table><p><br></p>')},
+ 'Ссылка':async()=>{const [u]=await ask('Вставить ссылку','','Вставить',[['Адрес сайта','','url']])||[];if(/^https?:\/\/.+/i.test(u)){if(!range||range.collapsed)cmd('insertHTML','<a href="'+esc(u)+'">'+esc(u)+'</a>');else cmd('createLink',u)}},
  'Дата':()=>cmd('insertText',new Date().toLocaleDateString('ru')),'Линия':()=>cmd('insertHorizontalRule')
  }));
  tool('✎','Подпись',signature);
@@ -169,6 +245,11 @@ function edit(d){
  menu('Выравнивание',['Слева','По центру','Справа','По ширине'],(_,i)=>cmd('justify'+['','Left','Center','Right','Full'][i]));
  menu('Интервал',['1','1.15','1.5','2'],v=>{restoreRange();const n=getSelection().anchorNode;let block=(n.nodeType===1?n:n.parentElement).closest('div,p,h1,h2,h3,li,blockquote');if(!block||!paper().contains(block)){cmd('formatBlock','p');block=getSelection().anchorNode.parentElement.closest('p')}if(block){block.style.lineHeight=v;change()}});
  for(const [l,h,k] of [['• ≡','Маркеры','insertUnorderedList'],['1. ≡','Нумерация','insertOrderedList'],['→','Отступ','indent'],['←','Уменьшить отступ','outdent'],['x²','Верхний индекс','superscript'],['x₂','Нижний индекс','subscript'],['Tx','Очистить формат','removeFormat']])tool(l,h,k);
+ $('#back').innerHTML=ico('back');$('#share').innerHTML=ico('link')+'Поделиться';$('#file').innerHTML='Файл'+ico('chevron');
+ for(const [i,key] of ['undo','redo','plus','pen'].entries()){
+ const btn=bar.children[i];btn.innerHTML=ico(key)+(i===2?'Вставка':'')
+ }
+ enhance(root);
  bar.onwheel=e=>{if(e.deltaY){bar.scrollLeft+=e.deltaY;e.preventDefault()}};
  document.execCommand('defaultParagraphSeparator',false,'p');paper().focus()
 }
@@ -211,7 +292,7 @@ async function guest(){
 }
 if(location.hash){guest().catch(()=>root.textContent='Документ недоступен. Проверьте ссылку и соединение.');window.onhashchange=()=>location.reload()}
 else if(parent===window)location.replace('index.html?view=docs');
-else home().catch(()=>{root.innerHTML='<p>Не удалось загрузить документы. Проверьте вход в аккаунт.</p><button>Повторить</button>';$('button').onclick=()=>location.reload()});
+else home().catch(()=>{root.innerHTML='<p>Не удалось загрузить документы. Проверьте вход в аккаунт.</p><button>Повторить</button>';$('button').onclick=()=>location.reload()}).finally(()=>window.frameElement?.writerReady?.());
 
 // Minimal OOXML package with stored ZIP members.
 function zip(files){

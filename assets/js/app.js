@@ -188,10 +188,27 @@
  }
 
  function openWriter(){
-  const frame=document.createElement('iframe');
-  frame.title='Документы';frame.src='writer.html';
-  frame.style.cssText='display:block;width:100%;height:calc(100dvh - 158px);min-height:340px;border:0';
-  $('#main').replaceChildren(frame);
+  if(!document.getElementById('writer-layout')){
+   const style=document.createElement('style');style.id='writer-layout';
+   style.textContent=`
+   body[data-page="docs"]:not(.awaiting-access) .shell:has(#writer-frame){height:100vh;height:100dvh;min-height:0;box-sizing:border-box}
+   body[data-page="docs"] #main:has(#writer-frame){max-width:none;width:100%;padding:0;min-height:0;flex:1 1 0;overflow:hidden;position:relative}
+   #writer-frame,.writer-wait{position:absolute;inset:0;width:100%;height:100%;border:0;display:block;background:#191919;color-scheme:dark}
+   .writer-wait{display:grid;place-content:center;justify-items:center;gap:18px;color:var(--muted);font-size:13px;transition:opacity .22s}
+   .writer-wait i{width:42px;height:52px;border-radius:7px;border:2px solid #d9896b;position:relative;transform:rotate(-5deg);box-shadow:6px 5px #d9896b22}
+   .writer-wait i:after{content:'';position:absolute;inset:13px 7px auto;height:2px;background:#d9896b;box-shadow:0 9px #d9896b,0 18px #d9896b;transform-origin:left;animation:writer-lines 1.35s ease-in-out infinite}
+   @keyframes writer-lines{0%,100%{transform:scaleX(.2);opacity:.4}50%{transform:scaleX(1);opacity:1}}
+   @media(prefers-reduced-motion:reduce){.writer-wait i:after{animation:none}.writer-wait{transition:none}}`;
+   document.head.append(style);
+  }
+  const frame=document.createElement('iframe'),wait=document.createElement('div');
+  frame.id='writer-frame';frame.title='Документы';frame.src='writer.html?v=studio2';
+  wait.className='writer-wait';wait.setAttribute('role','status');
+  wait.innerHTML='<i aria-hidden="true"></i>Открываем документы…';
+  let fallback;
+  frame.writerReady=()=>{clearTimeout(fallback);wait.style.opacity='0';wait.style.pointerEvents='none';setTimeout(()=>wait.remove(),230)};
+  fallback=setTimeout(()=>frame.writerReady(),12000);
+  $('#main').replaceChildren(frame,wait)
  }
  async function navigateTo(href,{replace=false,pop=false,swipe=0}={}){
   if(page==='docs' && $('#main iframe')?.contentWindow?.writerDirty){
