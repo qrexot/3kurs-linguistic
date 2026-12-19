@@ -1,4 +1,5 @@
 'use strict';
+import * as Device from './vault-device.js?v=device1';
 export function mount(scope,signal){
 const root=document.createElement('div'),status=document.createElement('div'),actions=document.createElement('div');
 root.id='root';status.id='status';status.setAttribute('role','status');actions.id='actions';
@@ -35,9 +36,9 @@ const types={login:'Логины',key:'Ключи',note:'Заметки',card:'�
 const bytes=n=>crypto.getRandomValues(new Uint8Array(n)),enc=new TextEncoder();
 function b64(a){let s='';for(let i=0;i<a.length;i+=8192)s+=String.fromCharCode(...a.subarray(i,i+8192));return btoa(s)}
 const un64=s=>Uint8Array.from(atob(s),c=>c.charCodeAt(0));
-async function derive(pass,salt){
+async function derive(pass,salt,extractable=false){
  const base=await crypto.subtle.importKey('raw',enc.encode(pass),'PBKDF2',false,['deriveKey']);
- return crypto.subtle.deriveKey({name:'PBKDF2',iterations:600000,hash:'SHA-256',salt},base,{name:'AES-GCM',length:256},false,['encrypt','decrypt'])
+ return crypto.subtle.deriveKey({name:'PBKDF2',iterations:600000,hash:'SHA-256',salt},base,{name:'AES-GCM',length:256},extractable,['encrypt','decrypt'])
 }
 const params=(owner,iv)=>({name:'AES-GCM',iv,additionalData:enc.encode('agu-v1:'+owner)});
 const FILE_LIMIT=128*1024, FILE_COUNT=4;
@@ -71,13 +72,31 @@ async function seal(key,salt,owner,items,org=emptyOrg()){
  const cipher=await crypto.subtle.encrypt(params(owner,iv),key,plain);
  return JSON.stringify({v:1,s:b64(salt),i:b64(iv),c:b64(new Uint8Array(cipher))})
 }
-async function unlock(pass,row){
- const box=JSON.parse(row.envelope);
+function boxFor(record){
+ const box=JSON.parse(record.envelope);
  if(box.v!==1)throw Error('version');
- const salt=un64(box.s),key=await derive(pass,salt);
- const raw=await crypto.subtle.decrypt(params(row.owner,un64(box.i)),key,un64(box.c));
- const decoded=decodePayload(JSON.parse(new TextDecoder().decode(raw)));
- return {...decoded,key,salt,owner:row.owner,revision:row.revision}
+ return box
+}
+async function openWithKey(record,box,key){
+ const raw=await crypto.subtle.decrypt(params(record.owner,un64(box.i)),key,un64(box.c));
+ const clear=new Uint8Array(raw);
+ try{
+  const decoded=decodePayload(JSON.parse(new TextDecoder().decode(clear)));
+  return {...decoded,key,salt:un64(box.s),owner:record.owner,revision:record.revision}
+ }finally{clear.fill(0)}
+}
+async function unlock(pass,record,extractable=false){
+ const box=boxFor(record),key=await derive(pass,un64(box.s),extractable);
+ return openWithKey(record,box,key)
+}
+function usableDevice(){
+ try{return row?.revision&&Device.available()?Device.readDevice(row.owner,boxFor(row).s):null}
+ catch{return null}
+}
+let deviceDraft=null,deviceAbort=null;
+function cancelDevice(){deviceAbort?.abort();deviceAbort=null;deviceDraft=null}
+function deviceRequest(){
+ deviceAbort?.abort();deviceAbort=new AbortController();return deviceAbort.signal
 }
 function generate(n){
  const chars='ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnopqrstuvwxyz23456789!@#$%&*+-_?';
@@ -107,7 +126,7 @@ function active(){
  if(session){deadline=Date.now()+300000;clearTimeout(idle);idle=setTimeout(lock,300000)}
 }
 function lock(){
- ++epoch;root.inert=false;root.removeAttribute('aria-busy');clearTimeout(idle);clearInterval(clock);viewVault='*';viewFolder='';draftFiles=[];pending=session=row=null;deadline=0;busy=false;hiddenAt=0;search=selected='';filter='all';mode='locked';actions.replaceChildren();$('#status').textContent='';
+ ++epoch;root.inert=false;root.removeAttribute('aria-busy');clearTimeout(idle);clearInterval(clock);cancelDevice();viewVault='*';viewFolder='';draftFiles=[];pending=session=row=null;deadline=0;busy=false;hiddenAt=0;search=selected='';filter='all';mode='locked';actions.replaceChildren();$('#status').textContent='';
  root.className='gate';root.innerHTML='<section class="locked"><div class="emblem">'+icon('lock')+'</div><h1>Хранилище закрыто</h1>'+btn('load','','Открыть','primary')+'</section>'
 }
 async function load(){
@@ -156,7 +175,13 @@ function gate(change){
   const label=document.createElement('div');
   label.className='unlock-caption';
   label.textContent='Пароли и ключи';
-  pane.append(label,head,form,hint);
+  pane.append(label,head,form);
+  if(usableDevice()){
+   const shortcut=document.createElement('div');shortcut.className='device-shortcut';
+   shortcut.innerHTML=btn('device-open','safe','Разблокировать устройством','',true)+btn('device-forget','trash','Отключить для этого браузера');
+   pane.append(shortcut);
+  }
+  pane.append(hint);
   card.append(art,pane);
  }
  if(change)$('.introhead').append(actions);
@@ -175,7 +200,7 @@ async function run(task){
  try{await task(token)}catch(e){
   if(epoch!==token)return;
   if(e.message==='vault_denied'||e.status===401){lock();say('Сессия завершена. Войдите снова.')}
-  else say(({transfer_code:'Проверьте одноразовый код переноса.',vault_conflict:'Записи изменены на другом устройстве. Заблокируйте и откройте хранилище заново.',limit:'Хранилище заполнено. Удалите ненужные записи.',seed:'Проверьте секрет 2FA в формате Base32.',pass:'Неверный мастер-пароль или данные повреждены.',match:'Пароли не совпадают.',short:'Введите не менее 14 символов.',space:'Такое название уже есть или достигнут лимит.',file_size:'Вложение должно быть от 1 байта до 128 КБ. До четырёх файлов на запись.',title:'Укажите название.',empty:'Добавьте содержимое записи.'})[e.message]||'Не удалось подтвердить сохранение. Проверьте сеть и откройте хранилище заново.')
+  else say(({device_failed:'Не удалось разблокировать устройством. Введите мастер-пароль.',device_unsupported:'Браузер или устройство не поддерживает этот способ. Мастер-пароль по-прежнему работает.',transfer_code:'Проверьте одноразовый код переноса.',vault_conflict:'Записи изменены на другом устройстве. Заблокируйте и откройте хранилище заново.',limit:'Хранилище заполнено. Удалите ненужные записи.',seed:'Проверьте секрет 2FA в формате Base32.',pass:'Неверный мастер-пароль или данные повреждены.',match:'Пароли не совпадают.',short:'Введите не менее 14 символов.',space:'Такое название уже есть или достигнут лимит.',file_size:'Вложение должно быть от 1 байта до 128 КБ. До четырёх файлов на запись.',title:'Укажите название.',empty:'Добавьте содержимое записи.'})[e.message]||'Не удалось подтвердить сохранение. Проверьте сеть и откройте хранилище заново.')
  }finally{if(epoch===token){busy=false;root.inert=false;root.removeAttribute('aria-busy')}}
 }
 function badge(x){
@@ -222,7 +247,7 @@ async function mergeImport(token){
 }
 function home(focus=false){
  draftFiles=[];mode='home';root.scrollTop=0;root.className='workspace'+(focus?' focus':'');
- actions.innerHTML=btn('change','key','Сменить мастер-пароль')+btn('lock','lock','Заблокировать');
+ actions.innerHTML=btn('device-settings','safe','Быстрая разблокировка')+btn('change','key','Сменить мастер-пароль')+btn('lock','lock','Заблокировать');
  root.innerHTML='<section class="catalog"><div class="sidehead"><div class="toolbar"><h1>Хранилище</h1></div><label class="inline">'+icon('search')+'<input id="query" type="search" aria-label="Поиск записей" autocomplete="off" placeholder="Поиск записей"></label><div class="tools"><div class="picker"><button type="button" id="filters" data-a="pick" aria-expanded="false" aria-controls="choices"></button><div id="choices" role="group" aria-label="Разделы хранилища" hidden></div></div><button data-a="order" title="Сортировка">'+icon('sort')+(order==='recent'?'Недавние':'А–Я')+'</button></div></div><div id="rows"></div><div class="create">'+btn('new','plus','Создать запись','primary',true)+'</div></section><article></article>';
  $('.sidehead .toolbar').append(actions);
  $('.sidehead .toolbar').after(spaceBar());
@@ -260,6 +285,11 @@ function downloadFile(f){
  setTimeout(()=>URL.revokeObjectURL(url),15000)
 }
 const valueFor=(x,k)=>x?.details?.[k]??x?.[k];
+function deviceSettings(){
+ clearInterval(clock);mode='device';root.className='editor device-settings';root.scrollTop=0;
+ const enabled=!!usableDevice(),step=!!deviceDraft;
+ root.innerHTML='<form autocomplete="off"><div class="toolbar">'+btn('cancel','back','К записям')+'<h2>Быстрая разблокировка</h2>'+btn('lock','lock','Заблокировать')+'</div><section class="card"><p>После настройки на этом устройстве можно открывать хранилище системным PIN-кодом или биометрией. Мастер-пароль остаётся для новых устройств и восстановления.</p>'+(step?password('device-master','Подтвердите мастер-пароль')+'<button class="primary">Подтвердить и включить</button>':enabled?'<strong>Включена в этом браузере</strong>'+btn('device-forget','trash','Отключить','',true):Device.available()?btn('device-enroll','safe','Настроить на этом устройстве','primary',true):'<p>В этом браузере быстрая разблокировка недоступна.</p>')+'</section></form>';
+}
 const date=t=>new Date(t).toLocaleString('ru-RU',{day:'numeric',month:'short',year:'numeric',hour:'2-digit',minute:'2-digit'});
 function detail(){
  clearInterval(clock);
@@ -352,6 +382,20 @@ scope.addEventListener('submit',e=>{
  e.preventDefault();
  run(async token=>{
   if(e.target.matches('.transfer'))return mergeImport(token);
+  if(mode==='device'){
+   const reg=deviceDraft,record=row;
+   if(!reg||!record?.revision)return;
+   const passwordInput=$('#device-master'),pass=passwordInput.value;passwordInput.value='';
+   let wrap;
+   try{wrap=await Device.confirmDevice(reg,deviceRequest())}catch(e){throw Error(e.message==='device_unsupported'?'device_unsupported':'device_failed')}
+   if(epoch!==token)return;
+   let verified;
+   try{verified=await unlock(pass,record,true)}catch{throw Error('pass')}
+   if(epoch!==token)return;
+   const saved=await Device.protectDevice(record.owner,boxFor(record).s,reg,verified.key,wrap);
+   if(epoch!==token)return;
+   Device.saveDevice(record.owner,saved);cancelDevice();deviceSettings();say('Быстрая разблокировка включена');return
+  }
   if(mode==='spaces'){
    const org=structuredClone(session.org),label=$('#group-name').value.trim(),kind=$('#group-type').value,vault=$('#group-vault').value,editId=e.target.dataset.rename;
    const list=kind==='folder'?org.folders:org.vaults;
@@ -369,7 +413,8 @@ scope.addEventListener('submit',e=>{
     if(epoch!==token)return;
     const salt=bytes(16),s={salt,org:session?.org||emptyOrg(),owner:row.owner,revision:row.revision,key:await derive(pass,salt)};
     if(epoch!==token)return;
-    await save(s,session?.items||[],token)
+    await save(s,session?.items||[],token);
+    if(mode==='change'&&epoch===token)try{Device.forgetDevice(row.owner)}catch{}
    }else{
     let s;try{s=await unlock(pass,row)}catch{if(token===epoch)$('#master').value='';throw Error('pass')}
     if(token!==epoch)return;session=s;active()
@@ -399,7 +444,31 @@ scope.addEventListener('click',async e=>{
  if(busy)return;
  if(a==='load'){load();return}
  if(verb==='peek'){const input=$('#'+k),reveal=input.type==='password';input.type=reveal?'text':'password';b.innerHTML=icon(reveal?'hide':'eye');b.title=reveal?'Скрыть пароль':'Показать пароль';b.setAttribute('aria-label',b.title);return}
+ if(a==='device-open'&&mode==='gate'&&row?.revision){
+  const reg=usableDevice(),record=row;
+  if(!reg)return;
+  run(async t=>{
+   let s;
+   try{const box=boxFor(record),key=await Device.openDevice(record.owner,box.s,reg,deviceRequest());s=await openWithKey(record,box,key)}
+   catch(e){throw Error(e.message==='device_unsupported'?'device_unsupported':'device_failed')}
+   if(t!==epoch)return;
+   deviceAbort=null;session=s;active();home()
+  });return
+ }
+ if(a==='device-forget'&&row?.revision&&(mode==='device'||mode==='gate')){
+  try{Device.forgetDevice(row.owner)}catch{say('Не удалось изменить настройки браузера.');return}
+  cancelDevice();if(mode==='gate')gate(false);else deviceSettings();say('Быстрая разблокировка отключена');return
+ }
  if(!session)return;
+ if(a==='device-settings'){cancelDevice();deviceSettings();return}
+ if(a==='device-enroll'&&mode==='device'){
+  run(async t=>{
+   let reg;
+   try{reg=await Device.enrollDevice(session.owner,deviceRequest())}catch(e){throw Error(e.message==='device_unsupported'?'device_unsupported':'device_failed')}
+   if(t!==epoch)return;
+   deviceDraft=reg;deviceAbort=null;deviceSettings();$('#device-master').focus({preventScroll:true})
+  });return
+ }
  const x=current();
  if(a==='spaces'){editSpaces();return}
  if(verb==='rename'){
@@ -433,7 +502,7 @@ scope.addEventListener('click',async e=>{
  else if(a==='change'){clearInterval(clock);actions.innerHTML=btn('lock','lock','Заблокировать');gate(true)}
  else if(a==='new')edit();
  else if(a==='edit')edit(x);
- else if(a==='cancel')home(mode==='edit');
+ else if(a==='cancel'){cancelDevice();home(mode==='edit')}
  else if(a==='generate'){if(!$('#secret').value||confirm('Заменить пароль в форме?'))$('#secret').value=generate(+$('#size').value)}
  else if(verb==='show'){
   const el=$('#v-'+k),show=!el.dataset.visible;
@@ -508,7 +577,7 @@ scope.addEventListener('keydown',e=>{
   if(e.key==='Escape'&&!panel.hidden){e.preventDefault();showFilters(false);$('#filters').focus();return}
  }
  if(e.key==='Escape'&&!busy){
-  if(mode==='edit'||mode==='new'||mode==='change'||mode==='spaces')home(mode==='edit');
+  if(mode==='edit'||mode==='new'||mode==='change'||mode==='spaces'||mode==='device'){cancelDevice();home(mode==='edit')}
   else if(root.classList.contains('focus'))root.classList.remove('focus');
   else lock()
  }

@@ -377,3 +377,11 @@ i.tone4{background:#3a382b;color:#dec895;border-color:#524936}
  .editor .segments button{flex:none}
  .file-card small,.attachments small{line-height:1.45}
 }
+
+/* Optional device verification keeps the master-password route visible. */
+.device-shortcut{display:flex;align-items:center;gap:6px;margin-top:10px}
+.device-shortcut>button:first-child{min-width:0;flex:1;min-height:43px;border:1px solid var(--line);background:#292624}
+.device-shortcut>button:first-child:hover{background:#35302d}
+.device-shortcut>button:last-child{flex:none;min-height:43px;min-width:43px}
+.device-settings .card{display:grid;gap:15px}
+.device-settings .card p{line-height:1.55}
