@@ -254,9 +254,19 @@ function tabXML(block,layout){
 function insertTab(stop){
  if(!paper()?.isContentEditable)return;
  restoreRange();const target=editorRange();if(!target)return;
- const m=tabMark(stop);
- cmd('insertHTML',m.outerHTML);
- const caret=editorRange();if(caret)range=caret
+ const m=tabMark(stop),page=paper();
+ if(!target.collapsed)target.deleteContents();
+ if(target.startContainer===page){
+ const before=page.childNodes[target.startOffset-1],after=page.childNodes[target.startOffset];
+ if(before?.nodeType===1&&before.matches('p,div,h1,h2,h3,h4,li')){
+ target.selectNodeContents(before);target.collapse(false)
+ }else if(after?.nodeType===1&&after.matches('p,div,h1,h2,h3,h4,li')){
+ target.selectNodeContents(after);target.collapse(true)
+ }else{const p=document.createElement('p');target.insertNode(p);target.selectNodeContents(p);target.collapse(true)}
+ }
+ target.insertNode(m);
+ const tail=document.createTextNode('\u200b');m.after(tail);
+ const caret=document.createRange();caret.setStart(tail,1);caret.collapse(true);setSelection(caret);change()
 }
 function formatIndex(leader){
  const selected=range?.cloneRange();
@@ -287,7 +297,7 @@ function clean(html){
  const tpl=document.createElement('template');tpl.innerHTML=html;
  function visit(n,out,depth){
  if(depth>70)return;
- if(n.nodeType===3){out.append(n.data);return}
+ if(n.nodeType===3){out.append(n.data.replace(/\u200b/g,''));return}
  if(n.nodeType!==1)return;
  let tag=n.localName;
  if(!/^(p|div|br|span|b|i|strong|em|u|s|strike|sup|sub|ul|ol|li|h[1-6]|table|tbody|thead|tr|td|th|blockquote|hr|a|font|img|pre|code|mark)$/.test(tag))return;
@@ -899,7 +909,8 @@ function edit(d){
  e.preventDefault();range=r;
  const block=anchorElement()?.closest('p,h1,h2,h3,h4,li,div');
  const near=block?.previousElementSibling;
- if(near?.querySelector('.word-tab[data-leader="dot"]')&&!block.querySelector('.word-tab'))insertTab(tocStop);
+ const prior=near?.querySelector('.word-tab[data-leader="dot"]');
+ if(prior&&!block.querySelector('.word-tab'))insertTab({...tocStop,pos:+prior.dataset.stop});
  else insertTab({align:'left'});
  return
  }
@@ -1123,7 +1134,7 @@ function wordFile(){
  function render(n){
  if(n.nodeType===3){
  const s=getComputedStyle(n.parentElement),color=s.color.match(/\d+/g).slice(0,3).map(x=>(+x).toString(16).padStart(2,'0')).join('');
- line+='<w:r><w:rPr><w:rFonts w:ascii="'+esc(familyName(s.fontFamily))+'" w:hAnsi="'+esc(familyName(s.fontFamily))+'"/>'+(n.parentElement.closest('s,strike')?'<w:strike/>':'')+(+s.fontWeight>=600?'<w:b/>':'')+(s.fontStyle==='italic'?'<w:i/>':'')+(n.parentElement.closest('u')||s.textDecorationLine?.includes('underline')?'<w:u w:val="single"/>':'')+'<w:color w:val="'+color+'"/><w:sz w:val="'+Math.round(parseFloat(s.fontSize)*1.5)+'"/></w:rPr><w:t xml:space="preserve">'+esc(n.data.replace(/[\x00-\x08\x0b-\x1f]/g,'')).replace(/\n/g,'</w:t><w:br/><w:t xml:space="preserve">')+'</w:t></w:r>';return
+ line+='<w:r><w:rPr><w:rFonts w:ascii="'+esc(familyName(s.fontFamily))+'" w:hAnsi="'+esc(familyName(s.fontFamily))+'"/>'+(n.parentElement.closest('s,strike')?'<w:strike/>':'')+(+s.fontWeight>=600?'<w:b/>':'')+(s.fontStyle==='italic'?'<w:i/>':'')+(n.parentElement.closest('u')||s.textDecorationLine?.includes('underline')?'<w:u w:val="single"/>':'')+'<w:color w:val="'+color+'"/><w:sz w:val="'+Math.round(parseFloat(s.fontSize)*1.5)+'"/></w:rPr><w:t xml:space="preserve">'+esc(n.data.replace(/[\x00-\x08\x0b-\x1f\u200b]/g,'')).replace(/\n/g,'</w:t><w:br/><w:t xml:space="preserve">')+'</w:t></w:r>';return
  }
  if(n.nodeType!==1)return;
  if(n.classList?.contains('word-tab')){line+='<w:r><w:tab/></w:r>';return}
