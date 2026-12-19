@@ -50,8 +50,9 @@ button[aria-pressed=true]{background:var(--soft);color:#ffc0a7}
 input[type=range]{accent-color:var(--accent);padding:0}
 .generator button{color:var(--accent);background:var(--soft)}
 .foot{border-top:1px solid var(--line);padding-top:16px}
-button{transition:color .16s ease,background .16s ease,transform .2s var(--ease)}
-button:active{transform:scale(.965)}
+button{touch-action:manipulation;-webkit-tap-highlight-color:transparent;transition:background-color .13s ease-out,color .13s ease-out,border-color .13s ease-out,filter .13s ease-out}
+button:active{background-color:#3a312c;transition-duration:45ms}
+button.primary:active{filter:brightness(.91)}
 button:not(:has(span)){color:var(--dim)}
 button.red{color:#fc9489}button.gold{color:#edbc72}
 button.primary{font-size:14px;min-height:44px;font-weight:600;border-radius:9px}
@@ -145,13 +146,9 @@ article h2{font-size:clamp(20px,2cqw,25px)}
 @media(max-height:530px){.catalog{overflow:auto}#rows{flex:none;overflow:visible}.sidehead{padding-top:9px}.emblem{margin-bottom:9px}}
 @keyframes spin{to{transform:rotate(360deg)}}
 @keyframes arrive{from{opacity:0;transform:translateY(7px)}to{opacity:1;transform:none}}
-@keyframes slide{from{opacity:.35;transform:translateX(13px)}to{opacity:1;transform:none}}
 @media(prefers-reduced-motion:no-preference){
- .gate section,.editor form,.workspace,.intro{animation:arrive .29s var(--ease)}
- .sheet,.workspace.focus article>.toolbar{animation:slide .24s var(--ease)}
+ .gate section{animation:appear .14s ease-out}
  .loading{animation:arrive .2s .16s backwards}
- #rows button:hover i{transform:scale(1.045)}
- i{transition:transform .24s var(--ease-spring)}
 }
 @media(prefers-reduced-motion:reduce){*,*::before{transition:none!important;animation:none!important;transform:none!important}#status:not(:empty){transform:translateX(-50%)!important}}
 i.login{font:600 16px/1 var(--font-ui);font-style:normal}
@@ -161,11 +158,11 @@ i.tone3{background:#393343;color:#cfbee4;border-color:#494054}
 i.tone4{background:#3a382b;color:#dec895;border-color:#524936}
 @container(max-width:700px){
  .workspace:not(.focus)~#status:not(:empty){bottom:78px}
- .workspace:not(.focus) .catalog{animation:arrive .24s var(--ease)}
+
 }
 @media(prefers-reduced-motion:no-preference){
  #status:not(:empty){animation:appear .18s ease-out}
- .editor,.gate{animation:appear .16s ease-out}
+
 }
 @keyframes appear{from{opacity:0}to{opacity:1}}
 /* Vault filter */
@@ -190,8 +187,7 @@ i.tone4{background:#3a382b;color:#dec895;border-color:#524936}
 .tools #choices button:last-child:before{content:"";position:absolute;inset:-4px 8px auto;border-top:1px solid #ffffff12}
 @media(max-height:560px){.tools #choices{max-height:clamp(110px,37dvh,210px)}}
 @media(prefers-reduced-motion:no-preference){
- #choices:not([hidden]){animation:dropdown .2s var(--ease)}
- @keyframes dropdown{from{transform:translateY(-4px) scale(.97);opacity:0}to{transform:none;opacity:1}}
+ #choices:not([hidden]){animation:appear .12s ease-out}
 }
 /* Editor */
 #root.editor{display:block;padding:clamp(20px,5vh,60px) clamp(18px,4cqw,64px) 22px;scroll-padding-block:28px 94px}
@@ -245,8 +241,7 @@ i.tone4{background:#3a382b;color:#dec895;border-color:#524936}
 .editor[data-kind=key] .notes{grid-row:1/3;grid-column:2}
 .editor[data-kind=key] #secret{font-family:var(--font-mono)}
 @media(prefers-reduced-motion:no-preference){
- .card{animation:arrive .28s var(--ease) backwards}
- .auth{animation-delay:35ms}.notes{animation-delay:65ms}
+
 }
 @container(max-width:875px){
  .panels{gap:12px;grid-template-columns:minmax(0,1.15fr) minmax(0,1fr)}
@@ -435,3 +430,13 @@ button.location-manage:hover{background:#3a302a}
 .gate .vault-access-card>small{justify-content:flex-start;margin-top:20px;padding:14px 0 0;border-top:1px solid #39342f;color:#b7aaa1;font-size:12px}
 .gate .vault-access-card>small svg{color:#d7a991}
 @media(max-height:470px){.gate.vault-access-gate{padding-block:12px}.gate .vault-access-card{padding-block:17px}.vault-access-actions{margin-top:15px}}
+
+/* Stable geometry and quick, tonal feedback within the vault, including touch. */
+#rows button{box-shadow:inset 0 0 0 1px transparent;transition:background-color .13s ease-out,box-shadow .13s ease-out}
+#rows button[aria-pressed=true]{background-color:#342e2a;box-shadow:inset 0 0 0 1px #554137}
+#rows button:active,#rows button[aria-pressed=true]:active{background-color:#43352e;transition-duration:45ms}
+#rows button:focus-visible{outline-offset:-2px}
+article button:not(.primary):active,.toolbar button:not(.primary):active,.tools #filters:active,.tools #choices button:active,button.space-trigger:active,button.location-option:active{background-color:#40352f}
+@media(hover:none){
+ #rows button:hover:not([aria-pressed=true]):not(:active){background-color:transparent}
+}

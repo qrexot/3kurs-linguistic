@@ -14,7 +14,7 @@ window.VaultPage=(()=>{
    host.className='vault-page';host.setAttribute('aria-label','Пароли и ключи');
    const scope=host.attachShadow({mode:'closed'});
    const abort=new AbortController(),current=view={host,abort};
-   scope.innerHTML='<link rel="stylesheet" href="assets/css/vault.css?v=vault-gates1"><div class="loading" role="status">Открываем хранилище…</div>';
+   scope.innerHTML='<link rel="stylesheet" href="assets/css/vault.css?v=vault-motion1"><div class="loading" role="status">Открываем хранилище…</div>';
    const css=scope.querySelector('link');
    const ready=new Promise((resolve,reject)=>{css.onload=resolve;css.onerror=reject});
    main.replaceChildren(host);
