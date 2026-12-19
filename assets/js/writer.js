@@ -202,7 +202,7 @@ function restoreRange(){
  paper().focus();if(!range||!paper().contains(range.commonAncestorContainer))return;
  const sel=getSelection();sel.removeAllRanges();sel.addRange(range)
 }
-function cmd(k,v){restoreRange();document.execCommand(k,false,v);change()}
+function cmd(k,v){if(k==='removeFormat')typingFont='';restoreRange();document.execCommand(k,false,v);change()}
 const fontGroups={
  'Основные':'Times New Roman|Arial|Georgia|Inter|Literata|Verdana|Courier New',
  'Без засечек':'Roboto|Arimo|Open Sans|Montserrat|Manrope|Nunito|Nunito Sans|Rubik|Raleway|Ubuntu|PT Sans|PT Sans Narrow|PT Sans Caption|Fira Sans|Fira Sans Condensed|Noto Sans|Source Sans 3|IBM Plex Sans|Exo 2|Oswald|Roboto Condensed|Mulish|Jost|Golos Text|Onest|Commissioner|Comfortaa|Didact Gothic|Cuprum|Play|Wix Madefor Display',
@@ -326,9 +326,84 @@ function flyout(anchor,label,build){
  if(['ArrowDown','ArrowUp'].includes(e.key)){e.preventDefault();const buttons=[...box.querySelectorAll('button:not([hidden])')],i=buttons.indexOf(document.activeElement);buttons[(i+(e.key==='ArrowDown'?1:-1)+buttons.length)%buttons.length]?.focus()}
  };
  box.querySelector('input,button')?.focus({preventScroll:true});
- window.addEventListener('resize',close,{signal:abort.signal})
+ const width=innerWidth;window.addEventListener('resize',()=>{if(Math.abs(innerWidth-width)>50)close()},{signal:abort.signal})
+}
+let typingFont='',fontSnapshot=null;
+function editorRange(){
+ const sel=getSelection();
+ if(!sel?.rangeCount)return null;
+ const r=sel.getRangeAt(0);
+ return paper()?.contains(r.commonAncestorContainer)?r.cloneRange():null
+}
+function captureFontRange(){
+ fontSnapshot=editorRange()||range?.cloneRange()||null
+}
+function setSelection(r){
+ const sel=getSelection();sel.removeAllRanges();sel.addRange(r);range=r.cloneRange()
+}
+function selectedRuns(r){
+ const runs=[],walker=document.createTreeWalker(paper(),NodeFilter.SHOW_TEXT);
+ for(let n=walker.nextNode();n;n=walker.nextNode()){
+ if(!r.intersectsNode(n))continue;
+ const a=n===r.startContainer?r.startOffset:0,b=n===r.endContainer?r.endOffset:n.length;
+ if(b>a)runs.push({n,a,b})
+ }
+ return runs
+}
+function currentFace(node){
+ return familyName(getComputedStyle(node.nodeType===3?node.parentElement:node).fontFamily)
+}
+function paintRuns(r,name){
+ const runs=selectedRuns(r);if(!runs.length)return r;
+ for(const run of runs){
+ const {n,a,b}=run;
+ if(currentFace(n)===name)continue;
+ if(b<n.length)n.splitText(b);
+ const text=a?n.splitText(a):n,span=document.createElement('span');
+ span.style.fontFamily='"'+name+'"';
+ text.before(span);span.append(text);
+ run.n=text;run.a=0;run.b=text.length
+ }
+ const first=runs[0],last=runs.at(-1),result=document.createRange();
+ result.setStart(first.n,first.a);result.setEnd(last.n,last.b);return result
+}
+function applyFamily(name,saved){
+ if(!fonts.includes(name)||!paper())return;
+ loadFamily(name);
+ const page=paper();page.focus({preventScroll:true});
+ if(saved&&page.contains(saved.commonAncestorContainer))setSelection(saved);
+ const target=editorRange();if(!target)return;
+ const empty=target.collapsed,originalText=target.toString();
+ typingFont=empty?name:'';
+ // Native formatting keeps undo available. Check actual runs for partial or ignored commands.
+ try{
+ document.execCommand('styleWithCSS',false,true);
+ document.execCommand('fontName',false,name)
+ }catch{}finally{document.execCommand('styleWithCSS',false,false)}
+ if(!empty){
+ const actual=editorRange();
+ const kept=actual&&!actual.collapsed&&actual.toString()===originalText?actual:target;
+ setSelection(paintRuns(kept,name));change()
+ }else{
+ range=editorRange()||target;
+ }
+ $('.face span').textContent=name
+}
+function ensureTypingFont(e){
+ if(!typingFont||e.isComposing||!e.inputType?.startsWith('insert')||!e.data)return;
+ const r=editorRange();if(!r?.collapsed||r.startContainer.nodeType!==3)return;
+ const text=r.startContainer,end=r.startOffset;
+ if(currentFace(text)===typingFont||end<e.data.length||text.data.slice(end-e.data.length,end)!==e.data)return;
+ const part=r.cloneRange();part.setStart(text,end-e.data.length);
+ const result=paintRuns(part,typingFont);result.collapse(false);setSelection(result)
+}
+function showFamily(){
+ if(!range||!paper())return;
+ const node=range.collapsed?anchorElement():selectedRuns(range)[0]?.n||anchorElement();
+ $('.face span').textContent=(range.collapsed&&typingFont)||currentFace(node)
 }
 function fontPicker(anchor){
+ const saved=fontSnapshot||editorRange()||range?.cloneRange();fontSnapshot=null;
  flyout(anchor,'Выбор шрифта',(box,item,heading,close,signal)=>{
  box.classList.add('font-picker');
  box.innerHTML='<label>'+ico('search')+'<input type="search" placeholder="Поиск среди '+fonts.length+' шрифтов" aria-label="Поиск шрифта"></label><div class="font-list"></div>';
@@ -339,12 +414,12 @@ function fontPicker(anchor){
  observer.disconnect();list.replaceChildren();
  let recent=[];try{recent=JSON.parse(localStorage.getItem('writer-recent-fonts')||'[]').filter(n=>fonts.includes(n))}catch{}
  const filter=input.value.trim().toLowerCase();
- const current=familyName(getComputedStyle(anchorElement()).fontFamily);
+ const current=anchor.querySelector('span').textContent;
  for(const [group,names] of Object.entries({'Недавние':recent.join('|'),...fontGroups})){
  const visible=names.split('|').filter(n=>n&&n.toLowerCase().includes(filter));if(!visible.length||filter&&group==='Недавние')continue;
  const caption=document.createElement('strong');caption.textContent=group;list.append(caption);
  for(const name of visible){
- const b=item(name,()=>{loadFamily(name);cmd('fontName',name);anchor.querySelector('span').textContent=name;try{localStorage.setItem('writer-recent-fonts',JSON.stringify([name,...recent.filter(f=>f!==name)].slice(0,5)))}catch{}},list);
+ const b=item(name,()=>{applyFamily(name,saved);try{localStorage.setItem('writer-recent-fonts',JSON.stringify([name,...recent.filter(f=>f!==name)].slice(0,5)))}catch{}},list);
  b.dataset.family=name;b.style.fontFamily='"'+name+'",serif';b.innerHTML='<span>'+esc(name)+'</span><span>Аа Бб</span>';if(name===current)b.classList.add('selected');observer.observe(b)
  }}
  if(!list.childElementCount)list.textContent='Шрифт не найден';
@@ -387,12 +462,14 @@ function spacingMenu(anchor){
  })
 }
 function edit(d){
- root.onwriterleave?.();doc=d;range=null;root.className='editor';window.frameElement?.classList.add('editing');window.scrollTo(0,0);
+ root.onwriterleave?.();doc=d;range=null;typingFont='';fontSnapshot=null;root.className='editor';window.frameElement?.classList.add('editing');window.scrollTo(0,0);
  root.innerHTML=`<header><button id="back" title="Мои документы">←</button><input id="title" class="grow" aria-label="Название документа" maxlength="160" value="${esc(d.title)}"><button id="file">Файл</button><button id="share" class="primary">Поделиться</button></header>
  <div class="strip tools" role="toolbar"></div><div class="desk"><article class="paper" spellcheck="true" contenteditable="true" aria-label="Документ"></article></div>
  <footer class="row"><span class="grow" id="status">Сохранено</span><span id="count"></span><select aria-label="Масштаб" id="zoom">${options(['Авто','75%','90%','100%','125%','150%','175%','200%'],'Авто')}</select></footer>`;
  paper().innerHTML=clean(d.body);convertSizes(36);loadUsedFonts();count();
- $('#title').oninput=change;paper().oninput=()=>{convertSizes();change()};
+ $('#title').oninput=change;paper().oninput=e=>{ensureTypingFont(e);convertSizes();change()};
+ paper().addEventListener('pointerdown',()=>{typingFont='';fontSnapshot=null});
+ paper().addEventListener('keydown',e=>{if(/^(Arrow|Home|End|Page)/.test(e.key)||(e.ctrlKey||e.metaKey)&&['a','z','y'].includes(e.key.toLowerCase()))typingFont=''});
  $('#title').onfocus=()=>$('#title').select();
  $('#zoom').onchange=e=>{paper().style.zoom=e.target.value==='Авто'?'':e.target.value};
  $('#back').onclick=run(async()=>{await save();if(!window.writerDirty)await home()});
@@ -404,8 +481,9 @@ function edit(d){
  'Найти и заменить':replaceText,'Статистика':documentStats,'Содержание':outline
  });
  document.onselectionchange=()=>{const s=getSelection();if(s.rangeCount&&paper()?.contains(s.getRangeAt(0).commonAncestorContainer)){
- range=s.getRangeAt(0).cloneRange();
- const css=getComputedStyle(anchorElement());face.firstChild.textContent=familyName(css.fontFamily);points.firstChild.textContent=Math.round(parseFloat(css.fontSize)*1.5)/2;
+ if(document.activeElement!==paper())return;
+ range=s.getRangeAt(0).cloneRange();if(!range.collapsed)typingFont='';
+ const css=getComputedStyle(anchorElement());showFamily();points.firstChild.textContent=Math.round(parseFloat(css.fontSize)*1.5)/2;
  for(const b of root.querySelectorAll('[data-command]'))b.classList.toggle('on',document.queryCommandState(b.dataset.command))
  }};
  paper().onpaste=e=>{
@@ -441,7 +519,7 @@ function edit(d){
  }),'Вставка',true);
  group();
  const style=listTool('format','Стиль',['Обычный текст','Заголовок 1','Заголовок 2','Заголовок 3','Заголовок 4','Цитата','Код'],i=>cmd('formatBlock',['p','h1','h2','h3','h4','blockquote','pre'][i]));
- const face=tool('','Шрифт',()=>fontPicker(face));face.className='face';face.innerHTML='<span>Times New Roman</span>'+ico('chevron');
+ const face=tool('','Шрифт',()=>fontPicker(face));face.className='face';face.addEventListener('pointerdown',captureFontRange);face.innerHTML='<span>Times New Roman</span>'+ico('chevron');
  const points=tool('','Размер шрифта в пунктах',()=>sizePicker(points));points.className='points';points.innerHTML='<span>12</span>'+ico('chevron');
  group();
  for(const [k,label] of [['bold','Полужирный · Ctrl+B'],['italic','Курсив · Ctrl+I'],['underline','Подчёркнутый · Ctrl+U'],['strikeThrough','Зачёркнутый']])iconTool(k,label,k);
