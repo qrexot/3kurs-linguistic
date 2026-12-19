@@ -1,5 +1,5 @@
 <!doctype html><html lang="ru"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="referrer" content="no-referrer">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src https:; font-src 'self'; connect-src https://ivauddzsexiguloedrff.supabase.co; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self' https://fonts.googleapis.com 'unsafe-inline'; img-src https:; font-src 'self' https://fonts.gstatic.com; connect-src https://ivauddzsexiguloedrff.supabase.co; base-uri 'none'; form-action 'none'">
 <title>Документы</title><link rel="stylesheet" href="assets/css/fonts.css">
 <style>
 *{box-sizing:border-box}body{margin:0;background:#191919;color:#eee;font:14px Inter,Arial,sans-serif;color-scheme:dark}main{max-width:1120px;margin:auto;padding:6px 12px 24px}h1,h2{font-family:Literata,Georgia,serif;font-weight:500;margin:8px 0 16px}h1{font-size:clamp(26px,4vw,36px)}button,input,select,.link{font:inherit;color:inherit;background:#292929;border:1px solid #393939;border-radius:10px;padding:10px 13px;min-width:0}button,select,.link{cursor:pointer;white-space:nowrap;transition:background .15s}button:hover,select:hover,.link:hover{background:#393939}button:active{transform:scale(.98)}button:disabled{opacity:.5}button.primary{background:#df8768;color:#221712;border-color:transparent;font-weight:600}.primary:hover{background:#f19b7a}.row,header{display:flex;align-items:center;gap:8px;flex-wrap:wrap}.grow{flex:1;min-width:0}.muted,small,footer{color:#aaa;font-size:12px;line-height:1.6}header{margin-bottom:14px}
@@ -202,5 +202,76 @@ button.danger:hover{background:#ffb097}
  .editor .desk{padding-top:5px}
 }
 @media print{.rail{display:none!important}}
-</style><body><main><div class="empty" role="status">Открываем файл…</div></main><dialog></dialog><div role="status" id="notice"></div>
-<script src="assets/js/config.js"></script><script src="assets/js/writer.js?v=compact4"></script></body></html>
+
+@media screen{
+ .editor .rail{border:0;background:transparent;position:relative}
+ .editor .tools{background:transparent;gap:2px;align-items:center;padding:4px 8px;border:none;justify-content:flex-start}
+ .editor .tools .divider{flex:0 0 1px;width:1px;height:19px;background:#41403e;margin:0 5px}
+ .editor .tools button{color:#dbd9d6;gap:5px;border:none;min-width:30px;min-height:30px;height:30px;padding:0 7px;border-radius:7px;line-height:1;font-weight:500}
+ .editor .tools button svg{width:16px;height:16px;stroke-width:1.8}
+ .editor .tools button[data-command=bold] svg{stroke-width:2.65}
+ .editor .tools button svg+svg,.editor .tools button span+svg{width:13px;height:13px;opacity:.69}
+ .editor .tools button:hover{background:#383735;color:white}
+ .editor .tools button[aria-expanded=true],.editor .tools button.on{background:#50362c;color:#ffb192}
+ .editor .tools .face,.editor .tools .points{justify-content:space-between;background:#2d2c2b;border:1px solid #41403e;font-variant-numeric:tabular-nums}
+ .editor .tools .face{width:145px;padding-left:10px}
+ .editor .tools .face span{text-overflow:ellipsis;overflow:hidden}
+ .editor .tools .points{min-width:55px}
+ .editor .tools button.tint{position:relative;padding-bottom:3px}
+ .tint:after{content:"";position:absolute;bottom:4px;width:16px;height:3px;background:var(--ink-color,#ed8d6b);border-radius:2px}
+ .editor .tools button:nth-child(4){background:#322a26;color:#f4b89d}
+ .editor .tools button:last-child{margin-left:auto}
+ .editor .rail .pan{background:#252423;box-shadow:-6px 0 8px #202020;border-radius:5px;top:3px;bottom:3px}
+ .editor .rail .pan:first-of-type{box-shadow:6px 0 8px #202020}
+ .editor #share{font-weight:600;border-radius:8px}
+ .editor #count{cursor:pointer}
+ .editor #count:hover{color:#f4ab8f}
+ .editor.reading .rail{display:none}
+ .editor.reading #title{grid-column:2/4}
+ #resume{color:#f3ae93;background:#412c25}
+ .fly{color:#eee;background:#262524;box-shadow:0 12px 45px #0007,0 2px 6px #0003;border:1px solid #484440;border-radius:15px;position:fixed;inset:auto;margin:0;padding:6px;min-width:200px;width:max-content;max-width:calc(100vw - 12px);max-height:calc(100dvh - 62px);overflow:auto;overscroll-behavior:contain;z-index:40}
+ .fly strong{display:block;font:600 11px/1.5 Inter,sans-serif;color:#b5aea9;letter-spacing:.02em;padding:9px 10px 6px}
+ .fly button{display:flex;justify-content:flex-start;text-align:left;background:none;border:none;width:100%;padding:8px 10px;min-height:34px;font-weight:400;border-radius:8px}
+ .fly button:hover,.fly button:focus-visible{outline:none;background:#3a3836}
+ .fly button.selected{color:#ffc2a7;background:#41312a}
+ .fly label{display:flex;align-items:center;justify-content:space-between;gap:9px;font-size:13px;padding:7px 10px}
+ .fly input[type=color]{height:30px;padding:2px;min-height:30px;width:44px}
+ .font-picker{width:min(325px,calc(100vw - 12px));overflow:hidden}
+ .font-picker label{padding:2px 12px;background:#1e1d1d;border:1px solid #423e3b;border-radius:10px;color:#b5afa9}
+ .font-picker label:focus-within{border-color:#ad735c}
+ .font-picker label input{background:none;outline:none;border:none;padding:4px 0;color:#eee;flex:1;font-size:14px}
+ .font-list{max-height:min(385px,calc(100dvh - 164px));overflow:auto;overscroll-behavior:contain;padding:5px 2px 1px}
+ .font-list button{justify-content:space-between;gap:8px;font-size:16px;min-height:40px}
+ .font-list button span:first-child{overflow:hidden;text-overflow:ellipsis}
+ .font-list button span:last-child{color:#b8b1aa;font-size:17px}
+ .fly.sizes{width:224px}
+ .sizes input{margin:3px 4px 6px;width:76px;background:#191919}
+ .sizes>button{display:inline-flex;width:auto;color:#f2ae95}
+ .sizes div,.swatches,.segments,.symbols{display:grid;gap:3px;grid-template-columns:repeat(4,1fr);padding:5px}
+ .sizes div button,.segments button{justify-content:center;padding:4px}
+ .swatches{grid-template-columns:repeat(7,26px);gap:5px}
+ .fly .swatches button{min-height:26px;height:26px;padding:0;border:1px solid #ffffff26;border-radius:7px}
+ .swatches button:hover,.swatches button:focus-visible{outline:2px solid white;outline-offset:1px}
+ .segments{display:flex}
+ .segments button{background:#302f2e;font-size:12px}
+ .symbols{grid-template-columns:repeat(auto-fit,minmax(34px,1fr));padding:0}
+ .symbols button{font:18px Georgia,serif;min-height:35px;padding:3px}
+ .metric{display:flex;justify-content:space-between;padding:11px 0;gap:10px;border-top:1px solid #393736;color:#cdc9c4}
+ .metric b{font-weight:500;color:#f4ab90}
+ .menu button{min-width:0;white-space:normal;overflow-wrap:anywhere}
+}
+@media(max-width:979px){
+ .editor .tools button{min-height:35px;min-width:34px}
+ .editor .tools .face{width:122px}
+ .editor .tools .points{min-width:52px}
+ .editor .tools .divider{margin-inline:2px}
+ .fly{max-height:calc(100dvh - 96px)}
+ .fly button{min-height:39px}
+ .font-picker label input{font-size:16px}
+ .editor footer:has(#resume:not([hidden])) #count{display:none}
+}
+@media(prefers-reduced-motion:no-preference){.fly:popover-open{animation:appear .14s var(--ease)}}
+@media print{.fly{display:none!important}}
+.fly.actions-list button{gap:12px;padding:9px 12px;min-height:37px}.actions-list svg{color:#d5a28e;width:16px}.actions-list{min-width:235px}.fly strong{color:#d7ad9b}
+</style><body><main><div class="empty" role="status">Подготовка документа…</div></main><dialog></dialog><div role="status" id="notice"></div>
+<script src="assets/js/config.js"></script><script src="assets/js/writer.js?v=type5"></script></body></html>

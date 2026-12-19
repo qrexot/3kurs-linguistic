@@ -53,8 +53,15 @@ function ask(title,detail,yes,fields=[],danger=false){
  })
 }
 function choices(title,items){
+ const icons={'Восстановить':'undo','Удалить навсегда':'trash','Переместить':'folder','Создать копию':'copy','В корзину':'trash','Закрыть доступ':'lock','Сохранить':'check','Сохранить копию':'copy','Скачать DOCX':'down','Текст TXT':'file','Печать / PDF':'print','Найти и заменить':'search','Подпись':'pen','Изображение по ссылке':'photo','Таблица':'grid','Ссылка':'link','Дата':'file','Линия':'plus','Содержание':'book','Статистика':'spacing','Символы и IPA':'format','Время':'undo','Задача':'check','Неразрывный пробел':'align'};
+ const anchor=title==='Вставка'&&items['Символы и IPA']?$('.tools [aria-label="Вставка"]'):title==='Файл'&&items['Скачать DOCX']?$('#file'):null;
+ if(anchor)return flyout(anchor,title,(box,item,heading)=>{
+ box.classList.add('actions-list');heading(title);
+ for(const [name,fn] of Object.entries(items)){
+ const b=item(name,fn);b.innerHTML=ico(icons[name]||'file')+esc(name)
+ }
+ });
  modal(title,'<div class="menu"></div>');
- const icons={'Восстановить':'undo','Удалить навсегда':'trash','Переместить':'folder','Создать копию':'copy','В корзину':'trash','Закрыть доступ':'lock','Сохранить':'check','Сохранить копию':'copy','Скачать DOCX':'down','Текст TXT':'file','Печать / PDF':'print','Найти и заменить':'search','Подпись':'pen','Изображение по ссылке':'photo','Таблица':'grid','Ссылка':'link','Дата':'file','Линия':'plus'};
  for(const [name,fn] of Object.entries(items)){
  const b=document.createElement('button'),k=icons[name]||'photo';b.innerHTML=ico(k)+esc(name);if(k==='trash')b.className='warn';b.onclick=run(()=>{dlg.close();return fn()});dlg.querySelector('.menu').append(b)}
 }
@@ -161,7 +168,7 @@ function clean(html){
  if(tag==='a'&&/^https?:\/\//i.test(n.getAttribute('href'))){el.href=n.href;el.rel='noopener noreferrer';el.target='_blank'}
  if(tag==='font')for(const k of ['size','face','color'])if(n.hasAttribute(k))el.setAttribute(k,n.getAttribute(k));
  if(n.hasAttribute('align'))el.style.textAlign=n.getAttribute('align');
- for(const k of ['color','backgroundColor','fontSize','fontWeight','fontFamily','fontStyle','textAlign','textDecorationLine','lineHeight','marginLeft','verticalAlign','listStyleType'])if(n.style?.[k]&&!/url|var\(/i.test(n.style[k]))el.style[k]=n.style[k];
+ for(const k of ['color','backgroundColor','fontSize','fontWeight','fontFamily','fontStyle','textAlign','textDecorationLine','lineHeight','marginLeft','marginBottom','textIndent','textDecoration','verticalAlign','listStyleType'])if(n.style?.[k]&&!/url|var\(/i.test(n.style[k]))el.style[k]=n.style[k];
  out.append(el);for(const c of n.childNodes)visit(c,el,depth+1)
  }
  const out=document.createElement('div');for(const c of tpl.content.childNodes)visit(c,out,0);return out.innerHTML
@@ -196,13 +203,196 @@ function restoreRange(){
  const sel=getSelection();sel.removeAllRanges();sel.addRange(range)
 }
 function cmd(k,v){restoreRange();document.execCommand(k,false,v);change()}
+const fontGroups={
+ 'Основные':'Times New Roman|Arial|Georgia|Inter|Literata|Verdana|Courier New',
+ 'Без засечек':'Roboto|Arimo|Open Sans|Montserrat|Manrope|Nunito|Nunito Sans|Rubik|Raleway|Ubuntu|PT Sans|PT Sans Narrow|PT Sans Caption|Fira Sans|Fira Sans Condensed|Noto Sans|Source Sans 3|IBM Plex Sans|Exo 2|Oswald|Roboto Condensed|Mulish|Jost|Golos Text|Onest|Commissioner|Comfortaa|Didact Gothic|Cuprum|Play|Wix Madefor Display',
+ 'С засечками':'PT Serif|PT Serif Caption|Merriweather|Lora|Noto Serif|Source Serif 4|Roboto Slab|Playfair Display|EB Garamond|Cormorant Garamond|Cormorant|Bitter|IBM Plex Serif|Tinos|Vollkorn|Old Standard TT|Oranienbaum|Prata|Spectral|Alice|Brygada 1918',
+ 'Рукописные':'Caveat|Marck Script|Pacifico|Bad Script|Neucha|Pangolin|Comforter|Great Vibes|Lobster',
+ 'Для заголовков':'Russo One|Unbounded|Yeseva One|Amatic SC|Balsamiq Sans|Poiret One|Stalinist One|Pattaya|Philosopher',
+ 'Моноширинные':'Roboto Mono|JetBrains Mono|IBM Plex Mono|Fira Code|Ubuntu Mono|Cousine|Source Code Pro|PT Mono'
+};
+const fonts=Object.values(fontGroups).join('|').split('|'),loadedFonts=new Set(fontGroups['Основные'].split('|'));
+const familyName=s=>s.split(',')[0].replace(/["']/g,'').trim();
+function loadFamily(name){
+ if(!fonts.includes(name)||loadedFonts.has(name))return;
+ loadedFonts.add(name);
+ const link=document.createElement('link');link.rel='stylesheet';
+ link.href='https://fonts.googleapis.com/css2?family='+encodeURIComponent(name).replaceAll('%20','+')+'&display=swap';
+ link.onerror=()=>{loadedFonts.delete(name);link.remove()};
+ document.head.append(link)
+}
+function loadUsedFonts(){
+ paper().querySelectorAll('font[face],[style]').forEach(n=>loadFamily(familyName(n.style.fontFamily||n.getAttribute('face')||'')))
+}
+const pathsExtra={
+ bold:'M6 4h8a4 4 0 0 1 0 8H6zM6 12h9a4 4 0 0 1 0 8H6z',
+ italic:'M10 4h9M5 20h9M15 4 9 20',
+ underline:'M6 4v7a6 6 0 0 0 12 0V4M4 21h16',
+ strikeThrough:'M18 7c0-5-12-5-12 0 0 2 2 3 5 4M6 17c1 5 13 4 12-1 0-1-1-2-2-2M3 12h18',
+ insertUnorderedList:'M9 6h12M9 12h12M9 18h12M3 6h1M3 12h1M3 18h1',
+ insertOrderedList:'M10 6h11M10 12h11M10 18h11M3 5l2-1v5m-2 6c0-2 4-2 3 0l-3 4h4',
+ align:'M3 5h18M3 10h12M3 15h18M3 20h10',
+ spacing:'M5 4v16M2 7l3-3 3 3M2 17l3 3 3-3M12 5h9M12 12h9M12 19h9',
+ ink:'M5 18 12 3l7 15M8 13h8',marker:'m5 13 10-10 5 5-10 10H6l-2-2zM7 11l5 5',
+ erase:'m4 12 9-9 8 8-9 9H8l-6-6zM8 8l8 8M12 20h9',
+ format:'M3 5h14M10 5v15M4 5v3M17 5v3M7 20h6M16 15h6m-3-3v6',
+ focus:'M9 4H4v5M15 4h5v5M4 15v5h5M20 15v5h-5',
+ book:'M12 6Q7 3 2 5v14q5-2 10 1 5-3 10-1V5q-5-2-10 1v14'
+};
+Object.assign(paths,pathsExtra);
+function anchorElement(){
+ const n=range?.startContainer;
+ return n&&paper()?.contains(n)?(n.nodeType===1?n:n.parentElement):paper()
+}
+function setParagraph(prop,value){
+ restoreRange();
+ let blocks=[...paper().querySelectorAll('p,div,h1,h2,h3,h4,h5,h6,li,pre,blockquote,td,th')].filter(n=>range?.intersectsNode(n));
+ if(!blocks.length){cmd('formatBlock','p');const n=getSelection().anchorNode;blocks=[(n.nodeType===1?n:n.parentElement).closest('p')].filter(Boolean)}
+ for(const n of blocks)if(!blocks.some(child=>child!==n&&n.contains(child)))n.style[prop]=value;
+ change()
+}
+let chosenSize=12;
+function sizeText(size){
+ if(!Number.isFinite(size)||size<6||size>144)return note('Размер от 6 до 144 пт');
+ restoreRange();chosenSize=size;
+ document.execCommand('styleWithCSS',false,false);
+ document.execCommand('fontSize',false,'7');
+ convertSizes();change()
+}
+function convertSizes(size=chosenSize){
+ for(const node of paper().querySelectorAll('font[size="7"]')){
+ node.removeAttribute('size');node.style.fontSize=size+'pt'
+ }
+}
+function tableTools(){
+ const cell=anchorElement()?.closest('td,th');
+ if(!cell)return note('Поставьте курсор в ячейку таблицы');
+ const row=cell.parentElement,t=row.closest('table'),i=cell.cellIndex;
+ function act(fn){fn();range=null;paper().focus();change()}
+ function addRow(delta){act(()=>{const r=t.insertRow(row.rowIndex+delta);for(let k=0;k<row.cells.length;k++)r.insertCell().append(document.createElement('br'))})}
+ function addCol(delta){act(()=>{for(const r of t.rows)r.insertCell(Math.min(i+delta,r.cells.length)).append(document.createElement('br'))})}
+ choices('Таблица',{
+ 'Строка выше':()=>addRow(0),'Строка ниже':()=>addRow(1),'Столбец слева':()=>addCol(0),'Столбец справа':()=>addCol(1),
+ 'Выделить строку':()=>act(()=>{for(const c of row.cells)c.style.backgroundColor=c.style.backgroundColor?'':'#f4e3d9'}),
+ 'Удалить строку':()=>t.rows.length>1?act(()=>row.remove()):note('В таблице осталась одна строка'),
+ 'Удалить столбец':()=>row.cells.length>1?act(()=>{for(const r of t.rows)r.cells[i]?.remove()}):note('В таблице остался один столбец'),
+ 'Удалить таблицу':async()=>{if(await ask('Удалить таблицу?','Все строки и столбцы будут удалены.','Удалить',[],true))act(()=>t.remove())}
+ })
+}
+function transformText(fn){
+ if(!range||range.collapsed)return note('Сначала выделите текст');
+ const nodes=[],walk=document.createTreeWalker(paper(),NodeFilter.SHOW_TEXT);
+ let n;while(n=walk.nextNode())if(range.intersectsNode(n))nodes.push([n,n===range.startContainer?range.startOffset:0,n===range.endContainer?range.endOffset:n.length]);
+ for(const [node,a,b] of nodes)node.replaceData(a,b-a,fn(node.data.slice(a,b)));
+ change()
+}
+function documentStats(){
+ const t=paper().innerText.trim(),words=t.match(/\S+/g)||[];
+ const data=[['Слова',words.length],['Знаки с пробелами',t.length],['Без пробелов',t.replace(/\s/g,'').length],['Абзацы',t.split(/\n+/).filter(Boolean).length],['Время чтения',Math.ceil(words.length/200)+' мин'],['Размер',size(new Blob([paper().innerHTML]).size)]];
+ modal('Статистика',data.map(([k,v])=>'<div class="metric"><span>'+k+'</span><b>'+v+'</b></div>').join(''))
+}
+function outline(){
+ const hs=[...paper().querySelectorAll('h1,h2,h3,h4,h5,h6')];
+ if(!hs.length)return note('Примените стиль заголовка к разделам документа');
+ modal('Содержание','<div class="menu"></div>');
+ for(const h of hs){
+ const b=document.createElement('button');b.style.paddingLeft=(+h.localName[1]*12)+'px';b.textContent=h.textContent||'Без заголовка';
+ b.onclick=()=>{dlg.close();h.scrollIntoView({block:'start'});getSelection().collapse(h,0)};dlg.querySelector('.menu').append(b)
+ }
+}
+function insertSymbols(){
+ modal('Символы','<div class="symbols"></div>');
+ for(const c of [...'«»„“”‘’—–…•№©®™§¶°±×÷≈≠≤≥∞√∑π∆αβγλ→←↑↓↔✓✗★☆☐☑€£₽¥₴²³½¼¾áéíóúñüöäßæəɜʌɑɒɔʊɪɛʃʒθðŋˈˌː']){
+ const b=document.createElement('button');b.textContent=c;b.onclick=()=>{dlg.close();cmd('insertText',c)};dlg.querySelector('.symbols').append(b)}
+}
+function flyout(anchor,label,build){
+ document.querySelectorAll('.fly').forEach(p=>p.dispose?.());
+ const box=document.createElement('div');box.className='fly';box.setAttribute('role','dialog');box.setAttribute('aria-label',label);box.popover='auto';
+ const rect=anchor.getBoundingClientRect(),abort=new AbortController();
+ const close=()=>{abort.abort();anchor.setAttribute('aria-expanded','false');box.remove()};
+ function item(name,action,where=box){
+ const b=document.createElement('button');b.textContent=name;b.onmousedown=e=>e.preventDefault();
+ b.onclick=run(()=>{close();return action()});where.append(b);return b
+ }
+ function heading(text){const el=document.createElement('strong');el.textContent=text;box.append(el)}
+ box.dispose=close;build(box,item,heading,close,abort.signal);
+ document.body.append(box);anchor.setAttribute('aria-expanded','true');
+ if(box.showPopover){box.showPopover();box.ontoggle=e=>{if(e.newState==='closed')close()}}
+ else document.addEventListener('pointerdown',e=>{if(!box.contains(e.target))close()},{signal:abort.signal});
+ box.style.top=Math.max(5,Math.min(rect.bottom+6,innerHeight-box.offsetHeight-6))+'px';
+ box.style.left=Math.max(6,Math.min(rect.left,innerWidth-box.offsetWidth-6))+'px';
+ box.onkeydown=e=>{
+ if(e.key==='Escape'){e.preventDefault();close();restoreRange()}
+ if(['ArrowDown','ArrowUp'].includes(e.key)){e.preventDefault();const buttons=[...box.querySelectorAll('button:not([hidden])')],i=buttons.indexOf(document.activeElement);buttons[(i+(e.key==='ArrowDown'?1:-1)+buttons.length)%buttons.length]?.focus()}
+ };
+ box.querySelector('input,button')?.focus({preventScroll:true});
+ window.addEventListener('resize',close,{signal:abort.signal})
+}
+function fontPicker(anchor){
+ flyout(anchor,'Выбор шрифта',(box,item,heading,close,signal)=>{
+ box.classList.add('font-picker');
+ box.innerHTML='<label>'+ico('search')+'<input type="search" placeholder="Поиск среди '+fonts.length+' шрифтов" aria-label="Поиск шрифта"></label><div class="font-list"></div>';
+ const list=box.lastChild,input=box.querySelector('input');
+ const observer=new IntersectionObserver(entries=>{for(const e of entries)if(e.isIntersecting){loadFamily(e.target.dataset.family);observer.unobserve(e.target)}},{root:list,rootMargin:'55px'});
+ signal.addEventListener('abort',()=>observer.disconnect());
+ function draw(){
+ observer.disconnect();list.replaceChildren();
+ let recent=[];try{recent=JSON.parse(localStorage.getItem('writer-recent-fonts')||'[]').filter(n=>fonts.includes(n))}catch{}
+ const filter=input.value.trim().toLowerCase();
+ const current=familyName(getComputedStyle(anchorElement()).fontFamily);
+ for(const [group,names] of Object.entries({'Недавние':recent.join('|'),...fontGroups})){
+ const visible=names.split('|').filter(n=>n&&n.toLowerCase().includes(filter));if(!visible.length||filter&&group==='Недавние')continue;
+ const caption=document.createElement('strong');caption.textContent=group;list.append(caption);
+ for(const name of visible){
+ const b=item(name,()=>{loadFamily(name);cmd('fontName',name);anchor.querySelector('span').textContent=name;try{localStorage.setItem('writer-recent-fonts',JSON.stringify([name,...recent.filter(f=>f!==name)].slice(0,5)))}catch{}},list);
+ b.dataset.family=name;b.style.fontFamily='"'+name+'",serif';b.innerHTML='<span>'+esc(name)+'</span><span>Аа Бб</span>';if(name===current)b.classList.add('selected');observer.observe(b)
+ }}
+ if(!list.childElementCount)list.textContent='Шрифт не найден';
+ list.scrollTop=0
+ }
+ input.oninput=draw;input.onkeydown=e=>{if(e.key==='Enter')list.querySelector('button')?.click()};draw()
+ })
+}
+function sizePicker(anchor){
+ flyout(anchor,'Размер шрифта',(box,item,heading,close)=>{
+ box.classList.add('sizes');heading('Размер в пунктах');
+ const input=document.createElement('input');input.type='number';input.min=6;input.max=144;input.step=.5;input.value=Math.round(parseFloat(getComputedStyle(anchorElement()).fontSize)*1.5)/2;
+ const set=v=>{sizeText(v);anchor.querySelector('span').textContent=v};
+ box.append(input);item('Применить',()=>set(+input.value));input.onkeydown=e=>{if(e.key==='Enter'){close();set(+input.value)}};
+ const grid=document.createElement('div');box.append(grid);
+ for(const n of [8,9,10,11,12,13,14,15,16,18,20,22,24,26,28,32,36,40,44,48,54,60,72,96])item(n,()=>set(n),grid)
+ })
+}
+function palette(anchor,highlight){
+ flyout(anchor,anchor.title,(box,item,heading,close)=>{
+ heading(anchor.title);
+ const grid=document.createElement('div');grid.className='swatches';box.append(grid);
+ function paint(v){cmd(highlight?'hiliteColor':'foreColor',v);anchor.style.setProperty('--ink-color',v)}
+ for(const hex of '161616 434343 777777 aaaaaa cccccc eeeeee ffffff 8b1b27 a84415 9a6a00 216343 125d86 39389a 7c3477 d63147 e77337 f0ac26 38a169 3182ce 7657d7 ba4b94 ff8494 ffaa73 ffd955 7dd69f 82c9fa b7a8ff f09ed0 ffccd2 ffdfbe fff3ac c1f2d5 cceaff e0dbff fbd7ee'.split(' ')){
+ const b=item('',()=>paint('#'+hex),grid);b.title='#'+hex;b.setAttribute('aria-label',b.title);b.style.backgroundColor=b.title
+ }
+ item(highlight?'Убрать выделение':'Автоматический цвет',()=>paint(highlight?'transparent':'#232323'));
+ const label=document.createElement('label');label.textContent='Свой цвет';const input=document.createElement('input');input.type='color';input.value=highlight?'#fff3ac':'#232323';input.onchange=()=>{close();paint(input.value)};label.append(input);box.append(label)
+ })
+}
+function spacingMenu(anchor){
+ flyout(anchor,'Абзац',(box,item,heading)=>{
+ heading('Межстрочный интервал');
+ const row=document.createElement('div');row.className='segments';box.append(row);
+ for(const n of [1,1.15,1.5,2,2.5])item(n,()=>setParagraph('lineHeight',n),row);
+ heading('Отступ первой строки');
+ item('Красная строка · 1,25 см',()=>setParagraph('textIndent','1.25cm'));item('Без отступа',()=>setParagraph('textIndent','0'));
+ heading('После абзаца');
+ const space=row.cloneNode(false);box.append(space);for(const n of [0,4,6,8,12,16])item(n+' пт',()=>setParagraph('marginBottom',n+'pt'),space)
+ })
+}
 function edit(d){
  root.onwriterleave?.();doc=d;range=null;root.className='editor';window.frameElement?.classList.add('editing');window.scrollTo(0,0);
  root.innerHTML=`<header><button id="back" title="Мои документы">←</button><input id="title" class="grow" aria-label="Название документа" maxlength="160" value="${esc(d.title)}"><button id="file">Файл</button><button id="share" class="primary">Поделиться</button></header>
  <div class="strip tools" role="toolbar"></div><div class="desk"><article class="paper" spellcheck="true" contenteditable="true" aria-label="Документ"></article></div>
  <footer class="row"><span class="grow" id="status">Сохранено</span><span id="count"></span><select aria-label="Масштаб" id="zoom">${options(['Авто','75%','90%','100%','125%','150%','175%','200%'],'Авто')}</select></footer>`;
- paper().innerHTML=clean(d.body);count();
- $('#title').oninput=paper().oninput=change;
+ paper().innerHTML=clean(d.body);convertSizes(36);loadUsedFonts();count();
+ $('#title').oninput=change;paper().oninput=()=>{convertSizes();change()};
  $('#title').onfocus=()=>$('#title').select();
  $('#zoom').onchange=e=>{paper().style.zoom=e.target.value==='Авто'?'':e.target.value};
  $('#back').onclick=run(async()=>{await save();if(!window.writerDirty)await home()});
@@ -211,10 +401,12 @@ function edit(d){
  'Сохранить':save,'Сохранить копию':()=>create(title()+' — копия',clean(paper().innerHTML),doc.folder),
  'Скачать DOCX':()=>download(wordFile(),'docx'),'Текст TXT':()=>download(new Blob([paper().innerText]),'txt'),
  'Печать / PDF':()=>window.print(),
- 'Найти и заменить':replaceText
+ 'Найти и заменить':replaceText,'Статистика':documentStats,'Содержание':outline
  });
  document.onselectionchange=()=>{const s=getSelection();if(s.rangeCount&&paper()?.contains(s.getRangeAt(0).commonAncestorContainer)){
- range=s.getRangeAt(0).cloneRange();for(const b of root.querySelectorAll('[data-command]'))b.classList.toggle('on',document.queryCommandState(b.dataset.command))
+ range=s.getRangeAt(0).cloneRange();
+ const css=getComputedStyle(anchorElement());face.firstChild.textContent=familyName(css.fontFamily);points.firstChild.textContent=Math.round(parseFloat(css.fontSize)*1.5)/2;
+ for(const b of root.querySelectorAll('[data-command]'))b.classList.toggle('on',document.queryCommandState(b.dataset.command))
  }};
  paper().onpaste=e=>{
  e.preventDefault();
@@ -231,31 +423,54 @@ function edit(d){
  if(typeof action==='string')b.dataset.command=action;
  b.onclick=()=>typeof action==='string'?cmd(action):action();bar.append(b);return b
  }
- function menu(label,items,fn){
- const el=document.createElement('select');el.title=label;el.setAttribute('aria-label',label);el.innerHTML=options([label,...items]);el.onchange=()=>{fn(el.value,el.selectedIndex);el.selectedIndex=0};bar.append(el)
+ function group(){const sep=document.createElement('i');sep.className='divider';bar.append(sep)}
+ function iconTool(k,hint,action,label='',dropdown=false){
+ const b=tool('',hint,action);b.innerHTML=ico(k)+(label?'<span>'+label+'</span>':'')+(dropdown?ico('chevron'):'');if(dropdown)b.setAttribute('aria-haspopup','dialog');return b
  }
- tool('↶','Отменить','undo');tool('↷','Повторить','redo');
- tool('Вставка','Вставить объект',()=>choices('Вставка',{
- 'Подпись':signature,'Изображение по ссылке':linkedImage,
+ function listTool(key,label,values,fn){
+ const b=iconTool(key,label,()=>flyout(b,label,(box,item,heading)=>{heading(label);values.forEach((v,i)=>item(v,()=>fn(i,v)))}),'',true);return b
+ }
+ iconTool('undo','Отменить · Ctrl+Z','undo');iconTool('redo','Повторить · Ctrl+Y','redo');group();
+ const insert=iconTool('plus','Вставка',()=>choices('Вставка',{
+ 'Символы и IPA':insertSymbols,'Время':()=>cmd('insertText',new Date().toLocaleTimeString('ru',{hour:'2-digit',minute:'2-digit'})),
+ 'Задача':()=>cmd('insertText','☐ '),'Неразрывный пробел':()=>cmd('insertText','\u00a0'),
+  'Подпись':signature,'Изображение по ссылке':linkedImage,
  'Таблица':async()=>{const [r,c]=await ask('Вставить таблицу','','Вставить',[['Строки',3,'number',30],['Столбцы',3,'number',10]])||[];if(r>0&&r<=30&&c>0&&c<=10)cmd('insertHTML','<table>'+('<tr>'+'<td><br></td>'.repeat(c)+'</tr>').repeat(r)+'</table><p><br></p>')},
  'Ссылка':async()=>{const [u]=await ask('Вставить ссылку','','Вставить',[['Адрес сайта','','url']])||[];if(/^https?:\/\/.+/i.test(u)){if(!range||range.collapsed)cmd('insertHTML','<a href="'+esc(u)+'">'+esc(u)+'</a>');else cmd('createLink',u)}},
  'Дата':()=>cmd('insertText',new Date().toLocaleDateString('ru')),'Линия':()=>cmd('insertHorizontalRule')
- }));
- tool('✎','Подпись',signature);
- menu('Стиль',['Абзац','Заголовок 1','Заголовок 2','Заголовок 3','Цитата','Код'],(_,i)=>cmd('formatBlock',['','p','h1','h2','h3','blockquote','pre'][i]));
- for(const [l,h,k] of [['Ж','Полужирный','bold'],['К','Курсив','italic'],['Ч','Подчёркнутый','underline'],['S','Зачёркнутый','strikeThrough']]){
- const b=tool(l,h,k);b.style.cssText=({Ж:'font-weight:800',К:'font-style:italic',Ч:'text-decoration:underline',S:'text-decoration:line-through'})[l]}
- menu('Шрифт',['Times New Roman','Arial','Georgia','Inter','Courier New','Verdana'],v=>cmd('fontName',v));
- menu('Размер',['10','13','16','18','24','32','48'],(_,i)=>cmd('fontSize',i));
- for(const [k,label,v] of [['foreColor','Цвет текста','#252525'],['hiliteColor','Выделение','#ffdf85']]){
- const el=document.createElement('input');el.type='color';el.value=v;el.title=label;el.onchange=()=>cmd(k,el.value);bar.append(el)}
- menu('Выравнивание',['Слева','По центру','Справа','По ширине'],(_,i)=>cmd('justify'+['','Left','Center','Right','Full'][i]));
- menu('Интервал',['1','1.15','1.5','2'],v=>{restoreRange();const n=getSelection().anchorNode;let block=(n.nodeType===1?n:n.parentElement).closest('div,p,h1,h2,h3,li,blockquote');if(!block||!paper().contains(block)){cmd('formatBlock','p');block=getSelection().anchorNode.parentElement.closest('p')}if(block){block.style.lineHeight=v;change()}});
- for(const [l,h,k] of [['• ≡','Маркеры','insertUnorderedList'],['1. ≡','Нумерация','insertOrderedList'],['→','Отступ','indent'],['←','Уменьшить отступ','outdent'],['x²','Верхний индекс','superscript'],['x₂','Нижний индекс','subscript'],['Tx','Очистить формат','removeFormat']])tool(l,h,k);
+ }),'Вставка',true);
+ group();
+ const style=listTool('format','Стиль',['Обычный текст','Заголовок 1','Заголовок 2','Заголовок 3','Заголовок 4','Цитата','Код'],i=>cmd('formatBlock',['p','h1','h2','h3','h4','blockquote','pre'][i]));
+ const face=tool('','Шрифт',()=>fontPicker(face));face.className='face';face.innerHTML='<span>Times New Roman</span>'+ico('chevron');
+ const points=tool('','Размер шрифта в пунктах',()=>sizePicker(points));points.className='points';points.innerHTML='<span>12</span>'+ico('chevron');
+ group();
+ for(const [k,label] of [['bold','Полужирный · Ctrl+B'],['italic','Курсив · Ctrl+I'],['underline','Подчёркнутый · Ctrl+U'],['strikeThrough','Зачёркнутый']])iconTool(k,label,k);
+ const ink=iconTool('ink','Цвет текста',()=>palette(ink,false));ink.className='tint';
+ const mark=iconTool('marker','Цвет выделения',()=>palette(mark,true));mark.className='tint';mark.style.setProperty('--ink-color','#f9cf65');
+ group();
+ listTool('align','Выравнивание',['По левому краю','По центру','По правому краю','По ширине'],i=>cmd(['justifyLeft','justifyCenter','justifyRight','justifyFull'][i]));
+ const spacing=iconTool('spacing','Интервал и отступы',()=>spacingMenu(spacing),'',true);
+ iconTool('insertUnorderedList','Маркированный список','insertUnorderedList');
+ iconTool('insertOrderedList','Нумерованный список','insertOrderedList');
+ group();
+ iconTool('link','Добавить ссылку',async()=>{const [u]=await ask('Ссылка','','Вставить',[['Адрес сайта','','url']])||[];if(u&&/^https?:\/\/.+/i.test(u))range&&!range.collapsed?cmd('createLink',u):cmd('insertHTML','<a href="'+esc(u)+'">'+esc(u)+'</a>')});
+ iconTool('grid','Изменить таблицу',tableTools);
+ iconTool('pen','Текстовая подпись',signature);
+ iconTool('erase','Очистить форматирование','removeFormat');
+ iconTool('book','Содержание',outline);
+ iconTool('search','Найти и заменить',replaceText);
+ const more=iconTool('more','Дополнительно',()=>flyout(more,'Дополнительно',(box,item,heading)=>{
+ heading('Текст');
+ item('ПРОПИСНЫЕ',()=>transformText(t=>t.toLocaleUpperCase()));item('строчные',()=>transformText(t=>t.toLocaleLowerCase()));
+ item('Убрать лишние пробелы',()=>transformText(t=>t.replace(/ {2,}/g,' ')));
+ for(const [label,k] of [['Верхний индекс','superscript'],['Нижний индекс','subscript'],['Увеличить отступ','indent'],['Уменьшить отступ','outdent'],['Убрать ссылку','unlink'],['Выделить всё','selectAll']])item(label,()=>cmd(k));
+ heading('Документ');item('Статистика',documentStats);item('Содержание',outline);item('Символы и IPA',insertSymbols);
+ item('Проверка орфографии · '+(paper().spellcheck?'вкл.':'выкл.'),()=>{paper().spellcheck=!paper().spellcheck;note(paper().spellcheck?'Проверка включена':'Проверка отключена')});
+ item('Режим чтения',()=>{paper().contentEditable='false';root.classList.add('reading');$('#resume').hidden=false;note('Для выхода нажмите «Редактировать»')})
+ }),'Ещё');
+ const resume=document.createElement('button');resume.id='resume';resume.hidden=true;resume.textContent='Редактировать';resume.onclick=()=>{paper().contentEditable='true';root.classList.remove('reading');resume.hidden=true;paper().focus()};$('footer').prepend(resume);
+ $('#count').onclick=documentStats;$('#count').title='Статистика';
  $('#back').innerHTML=ico('back');$('#share').innerHTML=ico('link')+'Поделиться';$('#file').innerHTML='Файл'+ico('chevron');
- for(const [i,key] of ['undo','redo','plus','pen'].entries()){
- const btn=bar.children[i];btn.innerHTML=ico(key)+(i===2?'Вставка':'')
- }
  enhance(root);
  const rail=document.createElement('div');rail.className='rail';bar.before(rail);rail.append(bar);
  const arrows=[-1,1].map(dir=>{
@@ -266,7 +481,7 @@ function edit(d){
  const syncRail=()=>{const end=bar.scrollWidth-bar.clientWidth;arrows[0].hidden=bar.scrollLeft<2;arrows[1].hidden=end-bar.scrollLeft<2};
  bar.onscroll=syncRail;
  const observer=new ResizeObserver(syncRail);observer.observe(bar);document.fonts.ready.then(syncRail);
- root.onwriterleave=()=>observer.disconnect();
+ root.onwriterleave=()=>{observer.disconnect();document.querySelectorAll('.fly').forEach(p=>p.dispose?.())};
  bar.onwheel=e=>{if(e.deltaY&&bar.scrollWidth>bar.clientWidth){bar.scrollLeft+=e.deltaY;e.preventDefault()}};
  document.execCommand('defaultParagraphSeparator',false,'p');paper().focus()
 }
@@ -301,7 +516,7 @@ async function guest(){
  if(!/^[a-f0-9-]{36}$/i.test(link))throw Error();
  const res=await fetch(CONFIG.url+'/rest/v1/rpc/writer_read_v1',{method:'POST',headers:{apikey:CONFIG.key,Authorization:'Bearer '+CONFIG.key,'Content-Type':'application/json'},body:JSON.stringify({link}),cache:'no-store'});
  const data=await res.json();if(!res.ok||!data)throw Error();
- document.title=data.title;root.className='public';root.innerHTML='<header><b class="grow">'+esc(data.title)+'</b><small>Только чтение</small><button>Печать / PDF</button></header><article class="paper">'+clean(data.body)+'</article>'; $('button').onclick=()=>window.print()
+ document.title=data.title;root.className='public';root.innerHTML='<header><b class="grow">'+esc(data.title)+'</b><small>Только чтение</small><button>Печать / PDF</button></header><article class="paper">'+clean(data.body)+'</article>'; loadUsedFonts();$('button').onclick=()=>window.print()
 }
 if(location.hash){guest().catch(()=>root.textContent='Документ недоступен. Проверьте ссылку и соединение.');window.onhashchange=()=>location.reload()}
 else if(parent===window)location.replace('index.html?view=docs');
@@ -334,7 +549,7 @@ function wordFile(){
  function render(n){
  if(n.nodeType===3){
  const s=getComputedStyle(n.parentElement),color=s.color.match(/\d+/g).slice(0,3).map(x=>(+x).toString(16).padStart(2,'0')).join('');
- line+='<w:r><w:rPr>'+(+s.fontWeight>=600?'<w:b/>':'')+(s.fontStyle==='italic'?'<w:i/>':'')+(n.parentElement.closest('u')?'<w:u w:val="single"/>':'')+'<w:color w:val="'+color+'"/><w:sz w:val="'+Math.round(parseFloat(s.fontSize)*1.5)+'"/></w:rPr><w:t xml:space="preserve">'+esc(n.data.replace(/[\x00-\x08\x0b-\x1f]/g,'')).replace(/\n/g,'</w:t><w:br/><w:t xml:space="preserve">')+'</w:t></w:r>';return
+ line+='<w:r><w:rPr><w:rFonts w:ascii="'+esc(familyName(s.fontFamily))+'" w:hAnsi="'+esc(familyName(s.fontFamily))+'"/>'+(n.parentElement.closest('s,strike')?'<w:strike/>':'')+(+s.fontWeight>=600?'<w:b/>':'')+(s.fontStyle==='italic'?'<w:i/>':'')+(n.parentElement.closest('u')?'<w:u w:val="single"/>':'')+'<w:color w:val="'+color+'"/><w:sz w:val="'+Math.round(parseFloat(s.fontSize)*1.5)+'"/></w:rPr><w:t xml:space="preserve">'+esc(n.data.replace(/[\x00-\x08\x0b-\x1f]/g,'')).replace(/\n/g,'</w:t><w:br/><w:t xml:space="preserve">')+'</w:t></w:r>';return
  }
  if(n.nodeType!==1)return;
  if(n.tagName==='IMG'){
