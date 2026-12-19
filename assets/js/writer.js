@@ -9,7 +9,7 @@ async function openDocument(fn){
  const delay=setTimeout(()=>{document.body.append(wait);root.inert=true},150);
  try{await fn()}finally{clearTimeout(delay);wait.remove();root.inert=false;opening=false}
 }
-const rpc=(op,args={})=>parent.DB.rpc('writer_v1',{op,args});
+
 let doc,filter='Все',folder='',query='',order='По дате',timer,banner,range,writing;
 function note(msg){clearTimeout(banner);$('#notice').textContent=msg;banner=setTimeout(()=>$('#notice').textContent='',4500)}
 function error(e){if(/writer_no_embedded_images/.test(e.message))return 'Картинки можно добавить только по HTTPS-ссылке';return /quota/.test(e.message)?'Хранилище заполнено':/conflict/.test(e.message)?'Есть другая версия. Сохраните копию через «Файл».':'Ошибка сохранения или доступа. Проверьте соединение и вход.'}
@@ -160,7 +160,7 @@ function clean(html){
  if(n.nodeType!==1)return;
  let tag=n.localName;
  if(!/^(p|div|br|span|b|i|strong|em|u|s|strike|sup|sub|ul|ol|li|h[1-6]|table|tbody|thead|tr|td|th|blockquote|hr|a|font|img|pre|code|mark)$/.test(tag))return;
- const el=document.createElement(tag);
+ const el=document.createElement(tag);if(tag==='hr'&&n.classList.contains('page-break'))el.className='page-break';
  if(tag==='img'){
  const src=imageURL(n.getAttribute('src'));if(!src)return;
  el.referrerPolicy='no-referrer';el.alt='Изображение по ссылке';el.width=Math.min(720,n.width||420);el.src=src
@@ -177,26 +177,236 @@ function pick(accept,fn){const file=document.createElement('input');file.type='f
 const paper=()=>$('.paper'),title=()=>$('#title').value.trim()||'Без названия';
 let version=0;
 function change(){
+ schedulePages();if(lockedOut)return;if(collision){window.writerDirty=true;count();return}
  window.writerDirty=true;version++;clearTimeout(timer);timer=setTimeout(()=>save().catch(()=>{}),950);
  $('#status').textContent='Есть изменения';count()
 }
 function count(){let t=paper().innerText;$('#count').textContent=(t.match(/\S+/g)||[]).length+' слов · '+t.length+' зн.'}
+const guestKey=location.hash.startsWith('#edit=')?location.hash.slice(6):'';
+let baseline,collision=null,lockedOut=false,syncing=false,busyEditor=false,composing=false;
+async function guestCall(op,args={}){
+ const r=await fetch(CONFIG.url+'/rest/v1/rpc/writer_collab_v1',{method:'POST',cache:'no-store',signal:AbortSignal.timeout(18000),headers:{apikey:CONFIG.key,Authorization:'Bearer '+CONFIG.key,'Content-Type':'application/json'},body:JSON.stringify({link:guestKey,op,args})});
+ const data=await r.json();if(!r.ok)throw Error(data.message||'offline');return data
+}
+function rpc(op,args={}){
+ if(!guestKey)return parent.DB.rpc('writer_v1',{op,args});
+ if(!['sync','save'].includes(op))throw Error('denied');
+ return guestCall(op,args)
+}
+function snap(){return {title:title(),body:clean(paper().innerHTML)}}
+function patch(base,text){
+ let a=0,b=base.length,c=text.length;
+ while(a<b&&a<c&&base[a]===text[a])a++;
+ while(b>a&&c>a&&base[b-1]===text[c-1]){b--;c--}
+ return {a,b,insert:text.slice(a,c)}
+}
+function combine(base,left,right){
+ if(left===right||right===base)return left;
+ if(left===base)return right;
+ let x=patch(base,left),y=patch(base,right);
+ if(x.a>y.a)[x,y]=[y,x];
+ if(x.b>y.a||x.a===y.a)return null;
+ // Avoid combining partial tags, entities and overlapping formatting.
+ for(const p of [x,y]){
+ const cut=base.slice(p.a,p.b);
+ if(/[<>]/.test(cut+p.insert))return null;
+ for(const pos of [p.a,p.b]){
+ if(base.lastIndexOf('<',pos-1)>base.lastIndexOf('>',pos-1)&&pos>0)return null;
+ if(/&[a-zA-Z#0-9]*$/.test(base.slice(Math.max(0,pos-16),pos)))return null
+ }}
+ return base.slice(0,x.a)+x.insert+base.slice(x.b,y.a)+y.insert+base.slice(y.b)
+}
+function mergeBody(base,left,right){
+ const simple=combine(base,left,right);if(simple!==null)return simple;
+ const blocks=html=>{const t=document.createElement('template');t.innerHTML=html;return [...t.content.childNodes].map(n=>n.outerHTML??esc(n.textContent))};
+ const b=blocks(base),l=blocks(left),r=blocks(right);
+ if(b.length===l.length&&b.length===r.length){
+ const out=b.map((v,i)=>combine(v,l[i],r[i]));if(!out.includes(null))return out.join('')
+ }
+ if(l.length!==b.length&&r.length===b.length||r.length!==b.length&&l.length===b.length){
+ const edited=l.length===b.length?l:r,added=edited===l?r:l;
+ const p=patch(b,added),q=patch(b,edited);
+ if(q.b<=p.a||q.a>=p.b)return [...edited.slice(0,p.a),...p.insert,...edited.slice(p.b)].join('')
+ }
+ return null
+}
+function mapCaret(old,newText,pos){
+ const p=patch(old,newText);
+ return pos<=p.a?pos:pos>=p.b?pos+p.insert.length-(p.b-p.a):p.a+Math.min(pos-p.a,p.insert.length)
+}
+function setBody(html){
+ const page=paper(),sel=editorRange()||range,focus=document.activeElement===page,old=page.textContent;
+ let offsets;
+ if(sel&&page.contains(sel.commonAncestorContainer)){
+ const r=document.createRange();r.selectNodeContents(page);r.setEnd(sel.startContainer,sel.startOffset);
+ offsets=[r.toString().length];r.setEnd(sel.endContainer,sel.endOffset);offsets.push(r.toString().length)
+ }
+ page.innerHTML=clean(html);loadUsedFonts();range=null;fontSnapshot=null;
+ if(offsets){
+ const result=document.createRange(),now=page.textContent;
+ for(const [i,v] of offsets.entries()){
+ let pos=mapCaret(old,now,v),walk=document.createTreeWalker(page,NodeFilter.SHOW_TEXT),n;
+ while(n=walk.nextNode()){if(pos<=n.length)break;pos-=n.length}
+ result[i?'setEnd':'setStart'](n||page,n?pos:0)
+ }
+ range=result;if(focus)setSelection(result)
+ }
+ count();schedulePages()
+}
+function status(text){if($('#status'))$('#status').textContent=text}
+function revoked(){
+ lockedOut=true;clearTimeout(timer);paper().contentEditable='false';$('#title').readOnly=true;
+ root.classList.add('reading');$('#resume').hidden=true;
+ status('Доступ закрыт');note('Редактирование закрыто. Можно скачать оставшийся на экране текст.')
+}
+function acceptRemote(next){
+ const local=snap(),remote={body:clean(next.body),title:next.title};
+ let body=remote.body,name=remote.title;
+ if(window.writerDirty){
+ body=mergeBody(baseline.body,local.body,remote.body);
+ name=combine(baseline.title,local.title,remote.title);
+ if(body===null||name===null||clean(body)!==body){
+ collision=next;clearTimeout(timer);status('Конфликт правок');$('#resolve').hidden=false;
+ if(!dlg.open)resolveConflict();return false
+ }}
+ Object.assign(doc,next);baseline=remote;
+ if(body!==local.body)setBody(body);
+ if(name!==local.title)$('#title').value=name;
+ window.writerDirty=body!==remote.body||name!==remote.title;
+ status(window.writerDirty?'Объединяем правки…':'Синхронизировано');return true
+}
+function resolveConflict(){
+ if(!collision)return;
+ const next=collision;
+ modal('Правки пересеклись','<p>Один фрагмент изменили одновременно. Ваш текст остался в редакторе. Сравните его с сохранённым вариантом.</p><div class="compare"></div><div class="row"><button id="keepfile">Скачать мою версию</button><button id="take">Открыть общую</button><button id="both" class="primary">Сохранить оба текста</button></div>');
+ for(const [label,content] of [['Ваша версия',snap()],['Общая версия',next]]){
+ const div=document.createElement('div');div.innerHTML='<b>'+label+' · '+esc(content.title)+'</b><article>'+clean(content.body)+'</article>';$('.compare').append(div)
+ }
+ $('#keepfile').onclick=()=>download(wordFile(),'docx');
+ const choose=async both=>{
+ if(both&&new Blob([next.body,paper().innerHTML]).size>4194000){$('#both').textContent='Нет места для обоих текстов';return}
+ const mine=snap();dlg.close();
+ if(!both&&!await ask('Открыть общую версию?','Ваши несохранённые изменения будут заменены. Скачайте их заранее.','Открыть',[],true))return;
+ collision=null;$('#resolve').hidden=true;window.writerDirty=false;acceptRemote(next);
+ if(both){setBody(next.body+'<hr><p><b>'+esc(mine.title)+' — второй вариант</b></p>'+mine.body);change()}
+ };
+ $('#take').onclick=run(()=>choose(false));$('#both').onclick=run(()=>choose(true))
+}
+async function refreshRemote(){
+ if(!doc||lockedOut||syncing||writing||busyEditor||collision||composing||document.hidden||dlg.open||$('.fly')||(!guestKey&&!doc.edit_key&&!window.writerDirty&&Date.now()-doc.lastPoll<14000))return;
+ const current=doc,rev=current.rev;syncing=true;current.lastPoll=Date.now();
+ try{
+ const next=await rpc('sync',{id:current.id,rev});
+ if(doc!==current||rev!==current.rev||writing||busyEditor||composing||dlg.open||$('.fly'))return;
+ if(next.rev!==rev&&!window.writerDirty)acceptRemote(next);
+ if(window.writerDirty&&!timer&&!collision)save().catch(()=>{})
+ }catch(e){if(current!==doc)return;if(/revoked|missing|denied/.test(e.message))revoked();else status('Нет связи · повторим автоматически')}
+ finally{syncing=false}
+}
 async function save(){
- clearTimeout(timer);
+ clearTimeout(timer);timer=null;
+ if(lockedOut||collision)throw Error('conflict');
  if(writing)await writing;
  if(!window.writerDirty)return;
- const active=doc,stamp=version,body=clean(paper().innerHTML);
- $('#status').textContent='Сохранение…';
+ if(composing)throw Error('input');
+ const active=doc;
  writing=(async()=>{
+ for(let attempt=0;attempt<3;attempt++){
+ const stamp=version,local=snap();status('Сохранение…');
  try{
- if(new Blob([body]).size>4194304)throw Error('limit');
- const result=await rpc('save',{id:doc.id,rev:doc.rev,title:title(),body});
- if(active!==doc)return;doc.rev=result.rev;
- if(version===stamp){window.writerDirty=false;$('#status').textContent='Сохранено'}
- }catch(e){$('#status').textContent=e.message==='limit'?'Больше 4 МБ':error(e);throw e}
+ if(new Blob([local.body]).size>4194304)throw Error('limit');
+ const result=await rpc('save',{id:active.id,rev:active.rev,...local});
+ if(active!==doc)return;doc.rev=result.rev;baseline=local;
+ if(version===stamp){window.writerDirty=false;status('Сохранено');return}
+ }catch(e){
+ if(active!==doc)return;
+ if(/conflict/.test(e.message)&&!composing){
+ const next=await rpc('sync',{id:active.id,rev:active.rev});
+ if(active!==doc)return;
+ if(next.body!==undefined&&acceptRemote(next)){if(!window.writerDirty)return;continue}
+ }else if(/revoked|missing|denied/.test(e.message))revoked();
+ else status(e.message==='limit'?'Больше 4 МБ':error(e));
+ throw e
+ }}
+ if(window.writerDirty){status('Ожидание синхронизации…');throw Error('pending')}
  })();
  try{await writing}finally{writing=null}
 }
+
+let pageFrame=0;
+function schedulePages(){cancelAnimationFrame(pageFrame);pageFrame=requestAnimationFrame(()=>$('.spread')?.measure?.())}
+function pages(){
+ const page=paper(),desk=$('.desk'),spread=document.createElement('div'),nav=document.createElement('div');
+ spread.className='spread';page.before(spread);spread.append(page);
+ nav.className='sheets';nav.innerHTML='<button aria-label="Предыдущий лист">‹</button><button class="number" title="Перейти к странице"></button><button aria-label="Следующий лист">›</button>';
+ $('footer').prepend(nav);
+ let total=1,current=0,z=1;
+ const pitch=818;
+ function locate(){
+ current=Math.max(0,Math.min(total-1,Math.floor((desk.getBoundingClientRect().left+desk.clientWidth/2-spread.getBoundingClientRect().left)/(pitch*z))));
+ nav.children[1].textContent='А4 · '+(current+1)+' / '+total;
+ nav.firstChild.disabled=current===0;nav.lastChild.disabled=current===total-1
+ }
+ function move(index){
+ const n=Math.max(0,Math.min(total-1,index));
+ const left=desk.scrollLeft+spread.getBoundingClientRect().left-desk.getBoundingClientRect().left+(n*pitch+397)*z-desk.clientWidth/2;
+ desk.scrollTo({left,top:0,behavior:'instant'});locate()
+ }
+ nav.firstChild.onclick=()=>move(current-1);nav.lastChild.onclick=()=>move(current+1);
+ nav.children[1].onclick=async()=>{if(total<2)return;const [n]=await ask('Перейти к странице','','Перейти',[['Номер страницы',current+1,'number',total]])||[];if(n)move(+n-1)};
+ function scale(){
+ const old=current,mode=$('#zoom')?.value||'Авто';
+ z=mode==='Авто'?Math.max(.28,Math.min(1.35,(desk.clientWidth-26)/794)):parseFloat(mode)/100;
+ spread.style.zoom=z;spread.measure();move(old)
+ }
+ spread.measure=()=>{
+ if(!spread.isConnected)return;
+ total=Math.max(1,Math.ceil((page.scrollWidth-642-2)/pitch)+1);
+ spread.style.width=(794+(total-1)*pitch)+'px';locate()
+ };
+ if($('#zoom'))$('#zoom').onchange=scale;
+ function follow(){
+ if(!doc||document.activeElement!==page||composing)return;
+ const r=editorRange();if(!r?.collapsed)return;
+ const rect=r.getBoundingClientRect(),view=desk.getBoundingClientRect();
+ if(!rect.height)return;
+ const n=Math.floor((rect.left-spread.getBoundingClientRect().left)/(pitch*z));
+ if(n!==current&&n>=0&&n<total)move(n);
+ if(rect.top<view.top||rect.bottom>view.bottom)desk.scrollTop+=rect.top-view.top-view.height*.45
+ }
+ const ac=new AbortController(),opts={signal:ac.signal};
+ page.addEventListener('load',schedulePages,{...opts,capture:true});
+ page.addEventListener('input',()=>{schedulePages();requestAnimationFrame(follow)},opts);
+ document.addEventListener('selectionchange',()=>requestAnimationFrame(follow),opts);
+ document.fonts.addEventListener('loadingdone',schedulePages,opts);
+ desk.addEventListener('scroll',locate,opts);
+ desk.addEventListener('wheel',e=>{
+ if(e.ctrlKey||e.shiftKey||Math.abs(e.deltaX)>Math.abs(e.deltaY)||total<2)return;
+ const down=e.deltaY>0;
+ if((down&&current<total-1&&desk.scrollTop+desk.clientHeight>=desk.scrollHeight-2)||(!down&&current>0&&desk.scrollTop<=1)){
+ e.preventDefault();if(performance.now()-(desk.turn||0)<420)return;desk.turn=performance.now();
+ move(current+(down?1:-1));if(!down)desk.scrollTop=desk.scrollHeight
+ }
+ },{...opts,passive:false});
+ const observer=new ResizeObserver(scale);observer.observe(desk);scale();
+ return ()=>{ac.abort();observer.disconnect()}
+}
+function startSession(){
+ const active=doc;baseline=snap();collision=null;composing=lockedOut=false;window.writerDirty=false;
+ const resolve=document.createElement('button');resolve.id='resolve';resolve.textContent='Сравнить';resolve.hidden=true;resolve.onclick=resolveConflict;$('#status').after(resolve);
+ if(guestKey){
+ $('#share').hidden=true;$('#back').hidden=true;
+ $('#title').title='Гостевое редактирование';status('Гостевой доступ');
+ }
+ paper().oncompositionstart=()=>{composing=true};paper().oncompositionend=()=>{composing=false;change()};
+ const stopPages=pages(),interval=setInterval(refreshRemote,2400);
+ const previous=root.onwriterleave;
+ root.onwriterleave=()=>{clearInterval(interval);stopPages();previous?.();clearTimeout(timer)};
+}
+function pageBreak(){
+ cmd('insertHTML','<hr class="page-break"><p><br></p>');schedulePages()
+}
+
 window.onbeforeunload=e=>{if(window.writerDirty){e.preventDefault();e.returnValue=true}};
 function restoreRange(){
  paper().focus();if(!range||!paper().contains(range.commonAncestorContainer))return;
@@ -221,8 +431,8 @@ function loadFamily(name){
  link.onerror=()=>{loadedFonts.delete(name);link.remove()};
  document.head.append(link)
 }
-function loadUsedFonts(){
- paper().querySelectorAll('font[face],[style]').forEach(n=>loadFamily(familyName(n.style.fontFamily||n.getAttribute('face')||'')))
+function loadUsedFonts(scope=paper()){
+ scope.querySelectorAll('font[face],[style]').forEach(n=>loadFamily(familyName(n.style.fontFamily||n.getAttribute('face')||'')))
 }
 const pathsExtra={
  bold:'M6 4h8a4 4 0 0 1 0 8H6zM6 12h9a4 4 0 0 1 0 8H6z',
@@ -462,7 +672,7 @@ function spacingMenu(anchor){
  })
 }
 function edit(d){
- root.onwriterleave?.();doc=d;range=null;typingFont='';fontSnapshot=null;root.className='editor';window.frameElement?.classList.add('editing');window.scrollTo(0,0);
+ root.onwriterleave?.();doc=d;range=null;typingFont='';fontSnapshot=null;root.className=guestKey?'editor guest-edit':'editor';window.frameElement?.classList.add('editing');window.scrollTo(0,0);
  root.innerHTML=`<header><button id="back" title="Мои документы">←</button><input id="title" class="grow" aria-label="Название документа" maxlength="160" value="${esc(d.title)}"><button id="file">Файл</button><button id="share" class="primary">Поделиться</button></header>
  <div class="strip tools" role="toolbar"></div><div class="desk"><article class="paper" spellcheck="true" contenteditable="true" aria-label="Документ"></article></div>
  <footer class="row"><span class="grow" id="status">Сохранено</span><span id="count"></span><select aria-label="Масштаб" id="zoom">${options(['Авто','75%','90%','100%','125%','150%','175%','200%'],'Авто')}</select></footer>`;
@@ -475,7 +685,7 @@ function edit(d){
  $('#back').onclick=run(async()=>{await save();if(!window.writerDirty)await home()});
  $('#share').onclick=run(share);
  $('#file').onclick=()=>choices('Файл',{
- 'Сохранить':save,'Сохранить копию':()=>create(title()+' — копия',clean(paper().innerHTML),doc.folder),
+ 'Сохранить':save,...(guestKey?{}:{'История версий':historyPanel,'Сохранить копию':()=>create(title()+' — копия',clean(paper().innerHTML),doc.folder)}),
  'Скачать DOCX':()=>download(wordFile(),'docx'),'Текст TXT':()=>download(new Blob([paper().innerText]),'txt'),
  'Печать / PDF':()=>window.print(),
  'Найти и заменить':replaceText,'Статистика':documentStats,'Содержание':outline
@@ -510,7 +720,7 @@ function edit(d){
  }
  iconTool('undo','Отменить · Ctrl+Z','undo');iconTool('redo','Повторить · Ctrl+Y','redo');group();
  const insert=iconTool('plus','Вставка',()=>choices('Вставка',{
- 'Символы и IPA':insertSymbols,'Время':()=>cmd('insertText',new Date().toLocaleTimeString('ru',{hour:'2-digit',minute:'2-digit'})),
+ 'Разрыв страницы':pageBreak,'Символы и IPA':insertSymbols,'Время':()=>cmd('insertText',new Date().toLocaleTimeString('ru',{hour:'2-digit',minute:'2-digit'})),
  'Задача':()=>cmd('insertText','☐ '),'Неразрывный пробел':()=>cmd('insertText','\u00a0'),
   'Подпись':signature,'Изображение по ссылке':linkedImage,
  'Таблица':async()=>{const [r,c]=await ask('Вставить таблицу','','Вставить',[['Строки',3,'number',30],['Столбцы',3,'number',10]])||[];if(r>0&&r<=30&&c>0&&c<=10)cmd('insertHTML','<table>'+('<tr>'+'<td><br></td>'.repeat(c)+'</tr>').repeat(r)+'</table><p><br></p>')},
@@ -542,7 +752,7 @@ function edit(d){
  item('ПРОПИСНЫЕ',()=>transformText(t=>t.toLocaleUpperCase()));item('строчные',()=>transformText(t=>t.toLocaleLowerCase()));
  item('Убрать лишние пробелы',()=>transformText(t=>t.replace(/ {2,}/g,' ')));
  for(const [label,k] of [['Верхний индекс','superscript'],['Нижний индекс','subscript'],['Увеличить отступ','indent'],['Уменьшить отступ','outdent'],['Убрать ссылку','unlink'],['Выделить всё','selectAll']])item(label,()=>cmd(k));
- heading('Документ');item('Статистика',documentStats);item('Содержание',outline);item('Символы и IPA',insertSymbols);
+ heading('Документ');if(!guestKey)item('История версий',historyPanel);item('Статистика',documentStats);item('Содержание',outline);item('Символы и IPA',insertSymbols);
  item('Проверка орфографии · '+(paper().spellcheck?'вкл.':'выкл.'),()=>{paper().spellcheck=!paper().spellcheck;note(paper().spellcheck?'Проверка включена':'Проверка отключена')});
  item('Режим чтения',()=>{paper().contentEditable='false';root.classList.add('reading');$('#resume').hidden=false;note('Для выхода нажмите «Редактировать»')})
  }),'Ещё');
@@ -561,9 +771,9 @@ function edit(d){
  const observer=new ResizeObserver(syncRail);observer.observe(bar);document.fonts.ready.then(syncRail);
  root.onwriterleave=()=>{observer.disconnect();document.querySelectorAll('.fly').forEach(p=>p.dispose?.())};
  bar.onwheel=e=>{if(e.deltaY&&bar.scrollWidth>bar.clientWidth){bar.scrollLeft+=e.deltaY;e.preventDefault()}};
- document.execCommand('defaultParagraphSeparator',false,'p');paper().focus()
+ startSession();document.execCommand('defaultParagraphSeparator',false,'p');paper().focus({preventScroll:true})
 }
-document.onkeydown=e=>{if(doc&&(e.ctrlKey||e.metaKey)&&e.code==='KeyS'){e.preventDefault();run(save)()}};
+document.onkeydown=e=>{if(doc&&document.activeElement===paper()&&(e.ctrlKey||e.metaKey)&&e.key==='Enter'){e.preventDefault();pageBreak();return}if(doc&&(e.ctrlKey||e.metaKey)&&e.code==='KeyS'){e.preventDefault();run(save)()}};
 function replaceText(){
  modal('Замена текста','<input placeholder="Найти" id="from"><input placeholder="Заменить на" id="to"><button id="replace">Заменить всё</button>');
  $('#replace').onclick=()=>{let a=$('#from').value,b=$('#to').value;if(!a)return;
@@ -572,11 +782,58 @@ function replaceText(){
  dlg.close();if(k)change();note('Заменено: '+k)}
 }
 async function share(){
- await save();
- modal('Доступ по ссылке','<p>'+(doc.token?'Любой, у кого есть ссылка, увидит последнюю сохранённую версию без входа, включая подпись.':'Документ виден только вам. После создания ссылки любой её получатель сможет читать и печатать документ без входа.')+'</p>'+(doc.token?'<input readonly id="url"><div class="row"><button class="primary" id="copy">Копировать</button><button id="toggle">Закрыть доступ</button></div>':'<button class="primary" id="toggle">Создать ссылку</button>'));
- if(doc.token){$('#url').value=location.href.split(/[?#]/)[0]+'#'+doc.token;$('#url').onclick=e=>e.target.select();$('#copy').onclick=async e=>{$('#url').select();try{await navigator.clipboard.writeText($('#url').value);e.target.textContent='Скопировано'}catch{e.target.textContent='Скопируйте выделенный адрес'}}}
- $('#toggle').onclick=run(async e=>{e.target.disabled=true;root.inert=true;dlg.close();try{const r=await rpc(doc.token?'private':'share',{id:doc.id,rev:doc.rev});doc.rev=r.rev;doc.token=r.token;await share()}finally{root.inert=false}})
+ if(guestKey)return;
+ await save();if(!doc||window.writerDirty)return;
+ modal('Доступ по ссылке','<p>Ссылки работают без входа. Передавайте право редактирования только тем, кому доверяете.</p><div id="accessLinks"></div>');
+ for(const [label,description,key,on,off,prefix] of [
+ ['Чтение','Просмотр и печать текущей версии.','token','share','noread','#'],
+ ['Редактирование','Любой получатель сможет менять название и текст. История и управление доступом остаются у вас.','edit_key','editlink','noedit','#edit=']]){
+ const section=document.createElement('section'),enabled=!!doc[key];
+ section.innerHTML='<b>'+label+'</b><p>'+description+'</p>'+(enabled?'<input aria-label="'+label+'" readonly>':'')+'<div class="row">'+(enabled?'<button class="copy primary">Копировать</button>':'')+'<button class="toggle">'+(enabled?'Отозвать':'Создать ссылку')+'</button></div>';
+ if(enabled){
+ const url=section.querySelector('input');url.value=location.href.split(/[?#]/)[0]+prefix+doc[key];url.onclick=()=>url.select();
+ section.querySelector('.copy').onclick=async e=>{url.select();try{await navigator.clipboard.writeText(url.value);e.target.textContent='Скопировано'}catch{e.target.textContent='Скопируйте выделенный адрес'}}
+ }
+ section.querySelector('.toggle').onclick=run(async()=>{
+ const active=doc;dlg.close();busyEditor=true;root.inert=true;
+ try{
+ for(let i=0;i<3;i++){
+ try{const next=await rpc(enabled?off:on,{id:active.id,rev:active.rev});if(active!==doc)return;Object.assign(doc,{rev:next.rev,edit_key:next.edit_key,token:next.token});await share();return}
+ catch(e){if(!/conflict/.test(e.message)||active!==doc)throw e;const fresh=await rpc('get',{id:active.id});if(doc!==active)return;acceptRemote(fresh)}
+ }
+ note('Документ изменился. Повторите действие.')
+ }finally{busyEditor=false;root.inert=false}
+ });
+ $('#accessLinks').append(section)
+ }
 }
+async function historyPanel(){
+ if(guestKey)return;
+ await save();const current=doc;
+ const entries=await rpc('history',{id:current.id});if(current!==doc)return;
+ modal('История версий','<p>До 20 предыдущих версий в пределах 8 МБ. Автосохранения одного автора за 45 секунд объединяются.</p><div class="menu versions"></div>');
+ if(!entries.length)$('.versions').textContent='Пока нет предыдущих версий.';
+ for(const v of entries){
+ const b=document.createElement('button');
+ b.innerHTML=ico('file')+'<span>'+esc(v.title)+'<small>№ '+v.rev+' · '+new Date(v.at).toLocaleString('ru')+' · '+esc(v.by)+' · '+size(v.bytes)+'</small></span>';
+ b.onclick=run(async()=>{
+ const previous=await rpc('preview',{id:current.id,snapshot:v.rev});if(current!==doc)return;
+ modal('Версия № '+v.rev,'<p>'+esc(previous.title)+'</p><article class="version-preview">'+clean(previous.body)+'</article><div class="actions"><button id="past">Назад</button><button id="restore" class="primary">Восстановить</button></div>');
+ loadUsedFonts($('.version-preview'));$('#past').onclick=run(historyPanel);
+ $('#restore').onclick=run(async()=>{
+ if(!await ask('Восстановить версию № '+v.rev+'?','Текущий вариант останется в истории. Изменения увидят все, у кого есть ссылка.','Восстановить'))return;
+ if(current!==doc||window.writerDirty)return;
+ busyEditor=true;root.inert=true;
+ try{
+ const restored=await rpc('restore',{id:current.id,rev:current.rev,snapshot:v.rev});
+ if(current===doc){edit(restored);note('Версия восстановлена')}
+ }catch(e){if(/conflict/.test(e.message))note('Есть новые правки. Проверьте их перед восстановлением.');else throw e}
+ finally{busyEditor=false;root.inert=false}
+ })
+ });$('.versions').append(b)
+ }
+}
+
 async function signature(){
  const [name]=await ask('Текстовая подпись','В документ будет вставлено имя курсивом.','Вставить',[['Имя и фамилия','']])||[];
  if(name)cmd('insertHTML','<i>'+esc(name)+'</i>&nbsp;')
@@ -590,11 +847,15 @@ async function linkedImage(){
 }
 function download(blob,ext){const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=title()+'.'+ext;a.click();setTimeout(()=>URL.revokeObjectURL(a.href),30000)}
 async function guest(){
+ if(guestKey){
+ if(!/^[a-f0-9-]{36}$/i.test(guestKey))throw Error();
+ const data=await guestCall('sync');edit(data);return
+ }
  const link=location.hash.slice(1);
  if(!/^[a-f0-9-]{36}$/i.test(link))throw Error();
  const res=await fetch(CONFIG.url+'/rest/v1/rpc/writer_read_v1',{method:'POST',headers:{apikey:CONFIG.key,Authorization:'Bearer '+CONFIG.key,'Content-Type':'application/json'},body:JSON.stringify({link}),cache:'no-store'});
  const data=await res.json();if(!res.ok||!data)throw Error();
- document.title=data.title;root.className='public';root.innerHTML='<header><b class="grow">'+esc(data.title)+'</b><small>Только чтение</small><button>Печать / PDF</button></header><article class="paper">'+clean(data.body)+'</article>'; loadUsedFonts();$('button').onclick=()=>window.print()
+ document.title=data.title;root.className='public';root.innerHTML='<header><b class="grow">'+esc(data.title)+'</b><small>Только чтение</small><button>Печать / PDF</button></header><div class="desk"><article class="paper">'+clean(data.body)+'</article></div><footer></footer>'; loadUsedFonts();pages();$('button').onclick=()=>window.print()
 }
 if(location.hash){guest().catch(()=>root.textContent='Документ недоступен. Проверьте ссылку и соединение.');window.onhashchange=()=>location.reload()}
 else if(parent===window)location.replace('index.html?view=docs');
@@ -636,6 +897,7 @@ function wordFile(){
  links+='<Relationship Id="i'+id+'" Type="'+rel+'/image" TargetMode="External" Target="'+esc(url)+'"/>';
  line+=`<w:r><w:drawing><wp:inline><wp:extent cx="${x}" cy="${y}"/><wp:docPr id="${id}" name="Picture ${id}"/><a:graphic><a:graphicData uri="${draw}picture"><pic:pic><pic:nvPicPr><pic:cNvPr id="${id}" name="Picture"/><pic:cNvPicPr/></pic:nvPicPr><pic:blipFill><a:blip r:link="i${id}"/><a:stretch><a:fillRect/></a:stretch></pic:blipFill><pic:spPr><a:xfrm><a:off x="0" y="0"/><a:ext cx="${x}" cy="${y}"/></a:xfrm><a:prstGeom prst="rect"><a:avLst/></a:prstGeom></pic:spPr></pic:pic></a:graphicData></a:graphic></wp:inline></w:drawing></w:r>`;return
  }
+ if(n.tagName==='HR'&&n.classList.contains('page-break')){line+='<w:r><w:br w:type="page"/></w:r>';return}
  if(n.tagName==='BR'){line+='<w:r><w:br/></w:r>';return}
  const block=/^(H[1-6]|DIV|P|LI|BLOCKQUOTE|TR|PRE|ARTICLE)$/.test(n.tagName);
  if(block){flush();align=({center:'center',right:'right',justify:'both'})[getComputedStyle(n).textAlign]||'left'}
@@ -650,7 +912,7 @@ function wordFile(){
  files['[Content_Types].xml']='<Types xmlns="'+base+'package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Default Extension="png" ContentType="image/png"/><Default Extension="jpeg" ContentType="image/jpeg"/><Default Extension="webp" ContentType="image/webp"/><Override PartName="/word/document.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.document.main+xml"/></Types>';
  files['_rels/.rels']=rels+'<Relationship Id="r1" Type="'+rel+'/officeDocument" Target="word/document.xml"/></Relationships>';
  files['word/_rels/document.xml.rels']=rels+links+'</Relationships>';
- files['word/document.xml']=`<w:document xmlns:w="${base}wordprocessingml/2006/main" xmlns:r="${rel}" xmlns:wp="${draw}wordprocessingDrawing" xmlns:a="${draw}main" xmlns:pic="${draw}picture"><w:body>${xml}<w:sectPr><w:pgSz w:w="11906" w:h="16838"/></w:sectPr></w:body></w:document>`;
+ files['word/document.xml']=`<w:document xmlns:w="${base}wordprocessingml/2006/main" xmlns:r="${rel}" xmlns:wp="${draw}wordprocessingDrawing" xmlns:a="${draw}main" xmlns:pic="${draw}picture"><w:body>${xml}<w:sectPr><w:pgSz w:w="11906" w:h="16838"/><w:pgMar w:top="1134" w:right="1134" w:bottom="1134" w:left="1134"/></w:sectPr></w:body></w:document>`;
  return zip(files)
 }
 async function readWord(buffer){
