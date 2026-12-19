@@ -42,7 +42,7 @@ async function derive(pass,salt,extractable=false){
  return crypto.subtle.deriveKey({name:'PBKDF2',iterations:600000,hash:'SHA-256',salt},base,{name:'AES-GCM',length:256},extractable,['encrypt','decrypt'])
 }
 const params=(owner,iv)=>({name:'AES-GCM',iv,additionalData:enc.encode('agu-v1:'+owner)});
-const FILE_LIMIT=128*1024, FILE_COUNT=4, HISTORY_LIMIT=10, HISTORY_MASK='••••••••••••';
+const FILE_LIMIT=128*1024, FILE_COUNT=4, HISTORY_LIMIT=10, HISTORY_MASK='••••••••';
 function carryHistory(old,next){
  if(old?.type!=='login'||next.type!=='login')return next;
  let entries=old.passwordHistory||[];
