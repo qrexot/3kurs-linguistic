@@ -183,9 +183,6 @@ i.tone4{background:#3a382b;color:#dec895;border-color:#524936}
 .tools #choices button[aria-pressed=true] b{background:#583f34;color:#fac6ae}
 .tools #choices button:focus-visible{outline-offset:-2px}
 .tools #choices svg{width:17px;height:17px}
-.tools #choices button:last-child{margin-top:6px;position:relative}
-.tools #choices button:last-child:before{content:"";position:absolute;inset:-4px 8px auto;border-top:1px solid #ffffff12}
-@media(max-height:560px){.tools #choices{max-height:clamp(110px,37dvh,210px)}}
 @media(prefers-reduced-motion:no-preference){
  #choices:not([hidden]){animation:appear .12s ease-out}
 }
@@ -440,3 +437,26 @@ article button:not(.primary):active,.toolbar button:not(.primary):active,.tools 
 @media(hover:none){
  #rows button:hover:not([aria-pressed=true]):not(:active){background-color:transparent}
 }
+
+/* Vault record-type switcher: readable full list on desktop, bounded on short screens. */
+.tools #filters{padding:0 10px;min-height:38px;gap:8px;background:#2d2927;border-color:#443b36}
+.tools #filters:hover,.tools #filters[aria-expanded=true]{background:#392f2a;border-color:#665045}
+.tools #filters>svg:last-child{width:13px;height:13px;color:#b8a9a0}
+.tools #choices{
+ width:246px;max-width:calc(100cqw - 32px);max-height:min(410px,var(--filter-room,410px));
+ padding:6px;border-radius:13px;background:#262322;border-color:#493d37;scrollbar-width:thin;scrollbar-color:#69534a transparent;overscroll-behavior:contain;
+}
+.tools #choices.opens-up{top:auto;bottom:calc(100% + 7px)}
+.tools #choices::-webkit-scrollbar{width:6px}
+.tools #choices::-webkit-scrollbar-thumb{background:#69534a;border-radius:8px}
+.tools .filter-heading{padding:6px 9px 4px;font-size:10px;line-height:1.3;letter-spacing:.1em;text-transform:uppercase;color:#bfb0a6;font-weight:650}
+.tools .filter-types{border-top:1px solid #3d3531;margin-top:3px}
+.tools .filter-trash{margin-top:3px;padding-top:3px;border-top:1px solid #3d3531}
+.tools #choices button{display:grid;grid-template-columns:17px minmax(0,1fr) 14px auto;min-height:34px;gap:8px;padding:2px 8px;border:1px solid transparent}
+.tools #choices button[aria-pressed=true]{border-color:#5c4338;background:#392f29;color:#f1c5b2}
+.tools #choices button span{font-size:12.5px;overflow-wrap:anywhere;line-height:1.2}
+.tools #choices .filter-tick{display:grid;place-items:center;border:0;background:none;width:14px;height:14px;color:#ecc0aa}
+.tools #choices .filter-tick svg{width:13px;height:13px}
+.tools #choices button[aria-pressed=false] .filter-tick{visibility:hidden}
+.tools #choices .filter-trash button:not([aria-pressed=true]){color:#c2b5ae}
+@media(max-width:580px){.tools #choices button{min-height:40px}}

@@ -198,7 +198,9 @@ function list(){
  const matches=(x,k)=>k==='trash'?x.trash:!x.trash&&(k==='all'||(k==='star'?x.star:x.type===k));
  const counts=Object.entries(filters).map(([k,v])=>[k,v,items.filter(x=>matches(x,k)).length]);
  $('#filters').innerHTML=icon(filter)+'<span>'+filters[filter]+'</span><b>'+counts.find(([k])=>k===filter)[2]+'</b>'+icon('down');
- $('#choices').innerHTML=counts.map(([k,v,count])=>'<button type="button" data-a="filter-'+k+'" aria-pressed="'+(filter===k)+'">'+icon(k)+'<span>'+v+'</span>'+(filter===k?icon('check'):'')+'<b>'+count+'</b></button>').join('');
+ const filterRow=([k,v,count])=>'<button type="button" data-a="filter-'+k+'" aria-pressed="'+(filter===k)+'">'+icon(k)+'<span>'+v+'</span><i class="filter-tick">'+icon('check')+'</i><b>'+count+'</b></button>';
+ $('#choices').innerHTML='<div class="filter-heading">Показать записи</div><div class="filter-block">'+counts.slice(0,2).map(filterRow).join('')+'</div><div class="filter-heading filter-types">Тип записи</div><div class="filter-block">'+counts.slice(2,-1).map(filterRow).join('')+'</div><div class="filter-trash">'+filterRow(counts.at(-1))+'</div>';
+
  const rows=items.filter(x=>matches(x,filter)&&[x.title,x.login,x.url].some(v=>v?.toLowerCase().includes(q))).sort((a,b)=>order==='recent'?b.updated-a.updated:a.title.localeCompare(b.title,'ru'));
  if(!rows.some(x=>x.id===selected))selected=rows[0]?.id||'';
  $('#rows').innerHTML=rows.map(x=>'<button type="button" data-a="item-'+esc(x.id)+'" aria-pressed="'+(selected===x.id)+'">'+badge(x)+'<span><b>'+esc(x.title)+'</b><small>'+esc(x.login||x.url||types[x.type])+'</small></span>'+(x.star?icon('star'):'')+'</button>').join('')||'<div class="empty">'+icon(q?'search':filter==='trash'?'trash':'key')+'<p>'+(q?'Ничего не найдено':filter==='trash'?'Корзина пуста':'Здесь пока нет записей')+'</p></div>';
@@ -579,7 +581,17 @@ function showFilters(open){
  const panel=$('#choices');if(!panel)return;
  panel.hidden=!open;
  $('#filters').setAttribute('aria-expanded',String(open));
- if(open)panel.querySelector('[aria-pressed=true]').focus({preventScroll:true})
+ if(open){
+  const trigger=$('#filters'),box=trigger.getBoundingClientRect();
+  const bounds=$('.catalog').getBoundingClientRect();
+  const below=Math.min(window.innerHeight,bounds.bottom)-box.bottom-13,above=box.top-Math.max(0,bounds.top)-13;
+  const up=below<365&&above>below;
+  panel.classList.toggle('opens-up',up);
+  panel.style.setProperty('--filter-room',Math.max(82,Math.floor(up?above:below))+'px');
+  const checked=panel.querySelector('[aria-pressed=true]');
+  checked?.focus({preventScroll:true});
+  if(checked){const outer=panel.getBoundingClientRect(),inner=checked.getBoundingClientRect();if(inner.bottom>outer.bottom)panel.scrollTop+=inner.bottom-outer.bottom+5;else if(inner.top<outer.top)panel.scrollTop-=outer.top-inner.top+5}
+ }
 }
 function outside(e){
  if(!e.target.closest?.('.picker'))showFilters(false)
@@ -604,7 +616,7 @@ scope.addEventListener('keydown',e=>{
   if(['ArrowDown','ArrowUp','Home','End'].includes(e.key)){
    e.preventDefault();
    if(panel.hidden){showFilters(true);return}
-   const choices=Array.from(panel.children),i=choices.indexOf(e.target),n=choices.length;
+   const choices=Array.from(panel.querySelectorAll('button[data-a]')),i=choices.indexOf(e.target),n=choices.length;
    choices[e.key==='Home'?0:e.key==='End'?n-1:(i+(e.key==='ArrowDown'?1:n-1))%n].focus();return
   }
   if(e.key==='Escape'&&!panel.hidden){e.preventDefault();showFilters(false);$('#filters').focus();return}
