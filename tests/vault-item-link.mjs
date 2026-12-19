@@ -1,0 +1,13 @@
+import assert from 'node:assert/strict';
+import { sealShare, openShare } from '../prototypes/vault-item-link.mjs';
+const login = { type:'login', title:'Тест', login:'test@example.invalid', secret:'synthetic', seed:'synthetic excluded seed', files:[] };
+const { envelope, fragment } = await sealShare(login, ['title','login']);
+assert.deepEqual(await openShare(envelope, fragment), {type:'login',title:'Тест',login:'test@example.invalid'});
+assert(!JSON.stringify(envelope).includes(fragment.split('.')[1]));
+await assert.rejects(sealShare(login, ['seed']));
+await assert.rejects(sealShare(login, ['files']));
+await assert.rejects(sealShare({...login,type:'card'}, ['title']));
+await assert.rejects(openShare({...envelope,ciphertext:envelope.ciphertext.slice(2)}, fragment));
+const two = await sealShare(login, ['title']);
+await assert.rejects(openShare(envelope,two.fragment));
+console.log('item-link prototype: field allowlist, round-trip, separate key and malformed inputs OK');

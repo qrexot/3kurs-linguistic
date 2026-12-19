@@ -27,10 +27,11 @@ const paths={
  refresh:'M21 4v6h-6M3 20v-6h6M20 9a8 8 0 0 0-15-2M4 15a8 8 0 0 0 15 2',
  safe:'M12 2l9 4v6q0 6-9 10-9-4-9-10V6z M8 12l3 3 5-6'
 };
+Object.assign(paths,{card:'M3 5h18v14H3z M3 10h18 M7 15h4',identity:'M3 4h18v16H3z M11 9a2 2 0 1 0-4 0 2 2 0 0 0 4 0z M6 16c0-4 6-4 6 0 M15 9h3 M15 14h3',folder:'M3 6h6l2 2h10v11H3z',file:'M6 3h8l4 4v14H6z M14 3v5h4'});
 const icon=n=>'<svg aria-hidden="true" viewBox="0 0 24 24"><path d="'+paths[n]+'"/></svg>';
 const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const btn=(id,i,title,cls='',show=false)=>'<button type="button" data-a="'+id+'" title="'+title+'" aria-label="'+title+'" class="'+cls+'">'+(i?icon(i):'')+(show||!i?'<span>'+title+'</span>':'')+'</button>';
-const types={login:'Логины',key:'Ключи',note:'Заметки'},filters={all:'Все записи',star:'Избранное',...types,trash:'Корзина'};
+const types={login:'Логины',key:'Ключи',note:'Заметки',card:'Банковские карты',identity:'Личные данные'},filters={all:'Все записи',star:'Избранное',...types,trash:'Корзина'};
 const bytes=n=>crypto.getRandomValues(new Uint8Array(n)),enc=new TextEncoder();
 function b64(a){let s='';for(let i=0;i<a.length;i+=8192)s+=String.fromCharCode(...a.subarray(i,i+8192));return btoa(s)}
 const un64=s=>Uint8Array.from(atob(s),c=>c.charCodeAt(0));
@@ -39,8 +40,33 @@ async function derive(pass,salt){
  return crypto.subtle.deriveKey({name:'PBKDF2',iterations:600000,hash:'SHA-256',salt},base,{name:'AES-GCM',length:256},false,['encrypt','decrypt'])
 }
 const params=(owner,iv)=>({name:'AES-GCM',iv,additionalData:enc.encode('agu-v1:'+owner)});
-async function seal(key,salt,owner,items){
- const iv=bytes(12),plain=enc.encode(JSON.stringify(items));
+const FILE_LIMIT=128*1024, FILE_COUNT=4;
+const extraFields={card:{holder:'Держатель карты',number:'Номер карты',expiry:'Срок действия'},identity:{fullname:'Полное имя',email:'Электронная почта',phone:'Телефон',address:'Адрес',document:'Номер документа'}};
+const emptyOrg=()=>({vaults:[],folders:[]});
+const idOk=x=>typeof x==='string'&&/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/.test(x);
+const kindLabels={login:'Логин',key:'Ключ или токен',note:'Защищённая заметка',card:'Банковская карта',identity:'Личные данные'};
+const nameOk=x=>typeof x==='string'&&!!x.trim()&&x.length<=60;
+function decodePayload(payload){
+ const legacy=Array.isArray(payload);
+ const {items,org}=legacy?{items:payload,org:emptyOrg()}:payload||{};
+ if((!legacy&&payload?.format!==2)||!Array.isArray(items)||!org||!Array.isArray(org.vaults)||!Array.isArray(org.folders)||org.vaults.length>24||org.folders.length>96)throw Error('format');
+ const vaultIds=new Set(), folderMap=new Map(), itemIds=new Set();
+ for(const v of org.vaults){if(!v||!idOk(v.id)||!nameOk(v.name)||vaultIds.has(v.id))throw Error('format');vaultIds.add(v.id)}
+ for(const f of org.folders){if(!f||!idOk(f.id)||!nameOk(f.name)||folderMap.has(f.id)||!(f.vault===''||vaultIds.has(f.vault)))throw Error('format');folderMap.set(f.id,f);}
+ for(const x of items){
+  if(!x||!Object.hasOwn(types,x.type)||!idOk(x.id)||itemIds.has(x.id)||['title','login','secret','note','url','seed'].some(k=>typeof x[k]!=='string'))throw Error('format');
+  itemIds.add(x.id);
+  if(x.vault&&!vaultIds.has(x.vault)||x.folder&&folderMap.get(x.folder)?.vault!==(x.vault||''))throw Error('format');
+  if(x.details!==undefined&&(!x.details||!extraFields[x.type]||Object.entries(x.details).some(([k,v])=>!Object.hasOwn(extraFields[x.type],k)||typeof v!=='string'||v.length>320)))throw Error('format');
+  if(x.files!==undefined&&(!Array.isArray(x.files)||x.files.length>FILE_COUNT||x.files.some(f=>!f||typeof f.name!=='string'||!f.name||f.name.length>120||!Number.isInteger(f.size)||f.size<1||f.size>FILE_LIMIT||typeof f.data!=='string'||f.data.length!==4*Math.ceil(f.size/3)||!/^[A-Za-z0-9+/]+={0,2}$/.test(f.data))))throw Error('format');
+ }
+ return {items,org};
+}
+async function seal(key,salt,owner,items,org=emptyOrg()){
+ const extended=org.vaults.length||org.folders.length||items.some(x=>x.vault||x.folder||x.details||x.files?.length);
+ const payload=extended?{format:2,items,org}:items;
+ decodePayload(payload);
+ const iv=bytes(12),plain=enc.encode(JSON.stringify(payload));
  if(plain.length>1048000)throw Error('limit');
  const cipher=await crypto.subtle.encrypt(params(owner,iv),key,plain);
  return JSON.stringify({v:1,s:b64(salt),i:b64(iv),c:b64(new Uint8Array(cipher))})
@@ -50,9 +76,8 @@ async function unlock(pass,row){
  if(box.v!==1)throw Error('version');
  const salt=un64(box.s),key=await derive(pass,salt);
  const raw=await crypto.subtle.decrypt(params(row.owner,un64(box.i)),key,un64(box.c));
- const items=JSON.parse(new TextDecoder().decode(raw));
- if(!Array.isArray(items)||items.some(x=>!x||!Object.hasOwn(types,x.type)||!/^[-0-9a-f]{36}$/.test(x.id)||['title','login','secret','note','url','seed'].some(k=>typeof x[k]!=='string')))throw Error('format');
- return {items,key,salt,owner:row.owner,revision:row.revision}
+ const decoded=decodePayload(JSON.parse(new TextDecoder().decode(raw)));
+ return {...decoded,key,salt,owner:row.owner,revision:row.revision}
 }
 function generate(n){
  const chars='ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnopqrstuvwxyz23456789!@#$%&*+-_?';
@@ -72,6 +97,7 @@ async function totp(seed,now){
  const mac=new DataView(await crypto.subtle.sign('HMAC',key,block));
  return String((mac.getUint32(mac.getUint8(19)&15)&0x7fffffff)%1000000).padStart(6,'0')
 }
+let viewVault='*',viewFolder='',draftFiles=[];
 let pending=null,session=null,row=null,epoch=0,busy=false,filter='all',selected='',search='',mode='',order='recent',idle,notice,clock,hiddenAt=0,deadline=0;
 const rpc=args=>DB.rpc('account_vault_v1',args);
 const current=()=>session.items.find(x=>x.id===selected);
@@ -81,7 +107,7 @@ function active(){
  if(session){deadline=Date.now()+300000;clearTimeout(idle);idle=setTimeout(lock,300000)}
 }
 function lock(){
- ++epoch;root.inert=false;root.removeAttribute('aria-busy');clearTimeout(idle);clearInterval(clock);pending=session=row=null;deadline=0;busy=false;hiddenAt=0;search=selected='';filter='all';mode='locked';actions.replaceChildren();$('#status').textContent='';
+ ++epoch;root.inert=false;root.removeAttribute('aria-busy');clearTimeout(idle);clearInterval(clock);viewVault='*';viewFolder='';draftFiles=[];pending=session=row=null;deadline=0;busy=false;hiddenAt=0;search=selected='';filter='all';mode='locked';actions.replaceChildren();$('#status').textContent='';
  root.className='gate';root.innerHTML='<section class="locked"><div class="emblem">'+icon('lock')+'</div><h1>Хранилище закрыто</h1>'+btn('load','','Открыть','primary')+'</section>'
 }
 async function load(){
@@ -137,19 +163,19 @@ function gate(change){
  if(matchMedia('(hover:hover) and (pointer:fine)').matches)$('input').focus({preventScroll:true})
 }
 async function save(s,items,token,batch=null){
- const payload=await seal(s.key,s.salt,s.owner,items);
+ const payload=await seal(s.key,s.salt,s.owner,items,s.org);
  if(token!==epoch)return;
  const result=batch?await DB.rpc('vault_import_v1',{p_batch:batch,p_revision:s.revision,p_envelope:payload}):await rpc({p_owner:s.owner,p_revision:s.revision,p_envelope:payload});
  if(token!==epoch)return;
  if(result?.owner!==s.owner||result?.revision!==s.revision+1)throw Error('response');
- row={...result,envelope:payload};session={...s,items,revision:result.revision};active()
+ row={...result,envelope:payload};session={...s,org:s.org||emptyOrg(),items,revision:result.revision};active()
 }
 async function run(task){
  if(busy)return;const token=epoch;busy=true;root.inert=true;root.setAttribute('aria-busy','true');
  try{await task(token)}catch(e){
   if(epoch!==token)return;
   if(e.message==='vault_denied'||e.status===401){lock();say('Сессия завершена. Войдите снова.')}
-  else say(({transfer_code:'Проверьте одноразовый код переноса.',vault_conflict:'Записи изменены на другом устройстве. Заблокируйте и откройте хранилище заново.',limit:'Хранилище заполнено. Удалите ненужные записи.',seed:'Проверьте секрет 2FA в формате Base32.',pass:'Неверный мастер-пароль или данные повреждены.',match:'Пароли не совпадают.',short:'Введите не менее 14 символов.',title:'Укажите название.',empty:'Добавьте содержимое записи.'})[e.message]||'Не удалось подтвердить сохранение. Проверьте сеть и откройте хранилище заново.')
+  else say(({transfer_code:'Проверьте одноразовый код переноса.',vault_conflict:'Записи изменены на другом устройстве. Заблокируйте и откройте хранилище заново.',limit:'Хранилище заполнено. Удалите ненужные записи.',seed:'Проверьте секрет 2FA в формате Base32.',pass:'Неверный мастер-пароль или данные повреждены.',match:'Пароли не совпадают.',short:'Введите не менее 14 символов.',space:'Такое название уже есть или достигнут лимит.',file_size:'Вложение должно быть от 1 байта до 128 КБ. До четырёх файлов на запись.',title:'Укажите название.',empty:'Добавьте содержимое записи.'})[e.message]||'Не удалось подтвердить сохранение. Проверьте сеть и откройте хранилище заново.')
  }finally{if(epoch===token){busy=false;root.inert=false;root.removeAttribute('aria-busy')}}
 }
 function badge(x){
@@ -159,7 +185,7 @@ function badge(x){
  return '<i class="login tone'+tone+'" aria-hidden="true">'+esc(initial.toLocaleUpperCase('ru'))+'</i>'
 }
 function list(){
- const q=search.trim().toLowerCase(),items=session.items;
+ const q=search.trim().toLowerCase(),items=session.items.filter(x=>(viewVault==='*'||(x.vault||'')===viewVault)&&(!viewFolder||x.folder===viewFolder));
  const matches=(x,k)=>k==='trash'?x.trash:!x.trash&&(k==='all'||(k==='star'?x.star:x.type===k));
  const counts=Object.entries(filters).map(([k,v])=>[k,v,items.filter(x=>matches(x,k)).length]);
  $('#filters').innerHTML=icon(filter)+'<span>'+filters[filter]+'</span><b>'+counts.find(([k])=>k===filter)[2]+'</b>'+icon('down');
@@ -185,6 +211,7 @@ async function mergeImport(token){
  if(token!==epoch)return;
  const combined=s.items.slice();
  for(const x of incoming){
+  if(!['login','key','note'].includes(x.type)||x.vault||x.folder||x.details||x.files?.length)throw Error('format');
   if(x.seed)base32(x.seed);
   if(!combined.some(y=>!y.trash&&['type','title','login','url','secret','note','seed'].every(k=>x[k]===y[k])))combined.push(x)
  }
@@ -194,19 +221,52 @@ async function mergeImport(token){
  say('Импорт завершён. Добавлено '+(combined.length-s.items.length)+' из '+incoming.length+'.')
 }
 function home(focus=false){
- mode='home';root.scrollTop=0;root.className='workspace'+(focus?' focus':'');
+ draftFiles=[];mode='home';root.scrollTop=0;root.className='workspace'+(focus?' focus':'');
  actions.innerHTML=btn('change','key','Сменить мастер-пароль')+btn('lock','lock','Заблокировать');
  root.innerHTML='<section class="catalog"><div class="sidehead"><div class="toolbar"><h1>Хранилище</h1></div><label class="inline">'+icon('search')+'<input id="query" type="search" aria-label="Поиск записей" autocomplete="off" placeholder="Поиск записей"></label><div class="tools"><div class="picker"><button type="button" id="filters" data-a="pick" aria-expanded="false" aria-controls="choices"></button><div id="choices" role="group" aria-label="Разделы хранилища" hidden></div></div><button data-a="order" title="Сортировка">'+icon('sort')+(order==='recent'?'Недавние':'А–Я')+'</button></div></div><div id="rows"></div><div class="create">'+btn('new','plus','Создать запись','primary',true)+'</div></section><article></article>';
  $('.sidehead .toolbar').append(actions);
+ $('.sidehead .toolbar').after(spaceBar());
  $('#query').value=search;list();showImport()
 }
+const option=(value,label)=>'<option value="'+esc(value)+'">'+esc(label)+'</option>';
+const vaultName=id=>session.org.vaults.find(v=>v.id===id)?.name||'Основной';
+const foldersFor=v=>session.org.folders.filter(f=>f.vault===v);
+function spaceBar(){
+ const bar=document.createElement('div');bar.className='vault-spaces';
+ bar.innerHTML='<label>Сейф<select id="vault-view">'+option('*','Все сейфы')+option('','Основной')+session.org.vaults.map(v=>option(v.id,v.name)).join('')+'</select></label>'+btn('spaces','folder','Управление сейфами и папками')+'<label>Папка<select id="folder-view">'+option('','Все папки')+(viewVault==='*'?[]:foldersFor(viewVault)).map(f=>option(f.id,f.name)).join('')+'</select></label>';
+ bar.querySelector('#vault-view').value=viewVault;
+ const f=bar.querySelector('#folder-view');f.value=viewFolder;f.disabled=viewVault==='*';
+ return bar
+}
+function editSpaces(){
+ clearInterval(clock);mode='spaces';root.className='editor space-editor';root.scrollTop=0;
+ root.innerHTML='<form class="space-form" autocomplete="off"><div class="toolbar">'+btn('cancel','back','К записям')+'<h2>Сейфы и папки</h2></div><section class="card"><h3>Новый сейф или папка</h3><p>Личные группы под одним мастер-паролем. Доступ другим людям не открывается.</p><label>Тип<select id="group-type"><option value="vault">Сейф</option><option value="folder">Папка</option></select></label><label id="group-parent" hidden>В сейфе<select id="group-vault">'+option('','Основной')+session.org.vaults.map(v=>option(v.id,v.name)).join('')+'</select></label><label>Название<input id="group-name" maxlength="60" required></label><button class="primary" id="group-save">Создать</button></section><section class="card"><h3>Личные сейфы</h3><div class="space-list">'+[{id:'',name:'Основной'},...session.org.vaults].map(v=>'<div><strong>'+esc(v.name)+'</strong>'+(v.id?btn('rename-'+v.id,'edit','Переименовать сейф')+btn('remove-'+v.id,'trash','Удалить пустой сейф'):'')+'</div>'+foldersFor(v.id).map(f=>'<div class="nested">'+icon('folder')+esc(f.name)+btn('rename-'+f.id,'edit','Переименовать папку')+btn('remove-'+f.id,'trash','Удалить пустую папку')+'</div>').join('')).join('')+'</div></section></form>';
+}
+async function saveSpaces(token,org,msg){
+ await save({...session,org},session.items,token);
+ if(token!==epoch)return;
+ if(viewVault&&!session.org.vaults.some(v=>v.id===viewVault))viewVault='*';
+ if(!session.org.folders.some(f=>f.id===viewFolder))viewFolder='';
+ editSpaces();say(msg)
+}
+function takeFileName(name){return String(name).replace(/[\x00-\x1f\x7f/\\]/g,'_').slice(0,120)||'Вложение'}
+function renderDraftFiles(){
+ $('#file-draft').innerHTML=draftFiles.map((f,i)=>'<div>'+icon('file')+'<span>'+esc(f.name)+'</span>'+btn('dropfile-'+i,'trash','Убрать вложение')+'</div>').join('')||'<p>Вложений пока нет</p>';
+}
+function downloadFile(f){
+ const data=un64(f.data);if(data.length!==f.size)throw Error('format');
+ const url=URL.createObjectURL(new Blob([data],{type:'application/octet-stream'}));
+ const a=document.createElement('a');a.href=url;a.download=takeFileName(f.name);a.click();
+ setTimeout(()=>URL.revokeObjectURL(url),15000)
+}
+const valueFor=(x,k)=>x?.details?.[k]??x?.[k];
 const date=t=>new Date(t).toLocaleString('ru-RU',{day:'numeric',month:'short',year:'numeric',hour:'2-digit',minute:'2-digit'});
 function detail(){
  clearInterval(clock);
  const x=current(),article=$('article');article.scrollTop=0;
  if(!x){root.classList.remove('focus');article.innerHTML='<div class="intro"><div class="emblem">'+icon('key')+'</div><h2>'+(search?'Нет совпадений':'Пароли и ключи')+'</h2><p>'+(search?'Измените запрос.':'Сохраните логин, ключ доступа или личную заметку.')+'</p>'+btn('new','plus','Создать запись','primary',true)+'</div>';return}
- const field=(k,label,secret=false)=>x[k]?'<div class="field"><div><small>'+label+'</small><div class="value" id="v-'+k+'">'+(secret?'••••••••••••':esc(x[k]))+'</div></div>'+(secret?btn('show-'+k,'eye','Показать'):'')+btn('copy-'+k,'copy','Копировать')+'</div>':'';
- article.innerHTML='<div class="toolbar">'+btn('back','back','К списку','back')+'<h2>'+esc(x.title)+'</h2>'+(x.trash?btn('restore','refresh','Вернуть','',true)+btn('delete','trash','Удалить навсегда','red'):btn('star','star',x.star?'Убрать из избранного':'В избранное',x.star?'gold':'')+btn('edit','edit','Изменить')+btn('trash','trash','В корзину'))+btn('lock','lock','Заблокировать','mobileLock')+'</div><div class="sheet"><div class="kind">'+icon(x.type)+({login:'Логин',key:'Ключ или токен',note:'Защищённая заметка'})[x.type]+'</div><div class="group">'+field('login','Логин или почта')+field('secret',x.type==='key'?'Ключ':'Пароль',true)+(x.seed?'<div class="field"><div><small>Код 2FA · <span id="remaining"></span></small><b id="code">··· ···</b></div>'+btn('copy-code','copy','Копировать код')+'</div>':'')+field('url','Сайт')+field('note','Заметка',true)+'</div><p class="dates">Изменено '+date(x.updated)+'<br>Создано '+date(x.created)+'</p></div>';
+ const field=(k,label,secret=false)=>valueFor(x,k)?'<div class="field"><div><small>'+label+'</small><div class="value" id="v-'+k+'">'+(secret?'••••••••••••':esc(valueFor(x,k)))+'</div></div>'+(secret?btn('show-'+k,'eye','Показать'):'')+btn('copy-'+k,'copy','Копировать')+'</div>':'';
+ article.innerHTML='<div class="toolbar">'+btn('back','back','К списку','back')+'<h2>'+esc(x.title)+'</h2>'+(x.trash?btn('restore','refresh','Вернуть','',true)+btn('delete','trash','Удалить навсегда','red'):btn('star','star',x.star?'Убрать из избранного':'В избранное',x.star?'gold':'')+btn('edit','edit','Изменить')+btn('trash','trash','В корзину'))+btn('lock','lock','Заблокировать','mobileLock')+'</div><div class="sheet"><div class="kind">'+icon(x.type)+kindLabels[x.type]+'</div><div class="group">'+field('login','Логин или почта')+field('secret',x.type==='key'?'Ключ':'Пароль',true)+(x.seed?'<div class="field"><div><small>Код 2FA · <span id="remaining"></span></small><b id="code">··· ···</b></div>'+btn('copy-code','copy','Копировать код')+'</div>':'')+field('url','Сайт')+field('note','Заметка',true)+Object.entries(extraFields[x.type]||{}).map(([k,label])=>field(k,label,true)).join('')+'</div>'+(x.files?.length?'<div class="group attachments"><h3>Вложения</h3>'+x.files.map((f,i)=>'<div class="field"><div>'+esc(f.name)+' <small>'+Math.ceil(f.size/1024)+' КБ</small></div>'+btn('download-'+i,'file','Скачать', '',true)+'</div>').join('')+'</div>':'')+'<p class="dates">Изменено '+date(x.updated)+'<br>Создано '+date(x.created)+'</p></div>';
  if(x.seed){
   const el=$('#code'),left=$('#remaining');let last=-1;
   const tick=async()=>{const now=Date.now(),period=Math.floor(now/30000);left.textContent=(30-Math.floor(now/1000)%30)+' с';if(period===last)return;last=period;
@@ -216,7 +276,8 @@ function detail(){
 }
 function edit(x={}){
  clearInterval(clock);mode=x.id?'edit':'new';root.className='editor';root.scrollTop=0;actions.innerHTML=btn('lock','lock','Заблокировать');
- const labels={login:'Логин',key:'Ключ',note:'Заметка'};
+ const labels={login:'Логин',key:'Ключ',note:'Заметка',card:'Карта',identity:'Личные данные'};
+ draftFiles=(x.files||[]).slice();
  root.innerHTML=`<form autocomplete="off" spellcheck="false">
   <div class="toolbar">
    ${btn('cancel','back','Назад')}
@@ -230,6 +291,8 @@ function edit(x={}){
    <section class="card identity">
     <h3>${icon('key')}<span id="category"></span></h3>
     <label>Название<input id="title" required maxlength="120" placeholder="Например, личная почта"></label>
+    <div class="location-fields"><label>Сейф<select id="entry-vault">${option('','Основной')}${session.org.vaults.map(v=>option(v.id,v.name)).join('')}</select></label><label>Папка<select id="entry-folder"></select></label></div>
+    <div id="special-fields"></div>
     <label class="loginOnly">Логин или почта<input id="login" maxlength="512" autocapitalize="off" placeholder="Имя пользователя или email"></label>
     <label class="credential" id="secretBox"></label>
     <div class="loginOnly generator">
@@ -247,22 +310,32 @@ function edit(x={}){
     <h3><label for="note">${icon('note')}Заметка</label></h3>
     <textarea id="note" rows="4" maxlength="32000" placeholder="Добавьте пояснение или коды восстановления"></textarea>
    </section>
+   <section class="card file-card"><h3>${icon('file')}Вложения</h3><div id="file-draft" class="file-list"></div><label>Добавить файлы<input id="entry-files" type="file" multiple></label><small>До 4 файлов по 128 КБ. Файлы шифруются вместе с записью.</small></section>
   </div>
   <div class="foot"><small>${icon('safe')}Шифрование на устройстве</small>${btn('cancel','','Отмена')}<button class="primary">${icon('check')}Сохранить</button></div>
  </form>`;
  $('.editor .toolbar').append(actions);
- $('#type').value=x.type||({login:1,key:1,note:1}[filter]?filter:'login');
+ $('#type').value=x.type||(Object.hasOwn(types,filter)?filter:'login');
+ $('#entry-vault').value=x.id?(x.vault||''):(viewVault==='*'?'':viewVault);
+ editFolders(x.id?(x.folder||''):viewFolder);renderDraftFiles();
  for(const k of ['title','login','url','seed','note'])$('#'+k).value=x[k]||'';
- fields(x.secret||'');if(matchMedia('(pointer:fine)').matches)$('#title').focus({preventScroll:true})
+ fields(x.secret||'',x.details);if(matchMedia('(pointer:fine)').matches)$('#title').focus({preventScroll:true})
 }
-function fields(value=''){
+function editFolders(selectedFolder=''){
+ const f=$('#entry-folder');
+ f.innerHTML=option('','Без папки')+foldersFor($('#entry-vault').value).map(o=>option(o.id,o.name)).join('');
+ if([...f.options].some(o=>o.value===selectedFolder))f.value=selectedFolder
+}
+function fields(value='',details={}){
  const t=$('#type').value;
  root.dataset.kind=t;
- $('#category').textContent=({login:'Данные для входа',key:'Ключ или токен',note:'Защищённая заметка'})[t];
+ $('#category').textContent=kindLabels[t];
+ $('#special-fields').innerHTML=Object.entries(extraFields[t]||{}).map(([k,label])=>'<label>'+label+'<input id="special-'+k+'" maxlength="320" autocomplete="off" '+(k==='number'?'inputmode="numeric"':'')+'></label>').join('');
+ for(const k of Object.keys(extraFields[t]||{}))$('#special-'+k).value=details[k]||'';
  scope.querySelectorAll('.segments button').forEach(el=>el.setAttribute('aria-pressed',String(el.dataset.a==='type-'+t)));
 
  scope.querySelectorAll('.loginOnly').forEach(e=>e.hidden=t!=='login');
- scope.querySelectorAll('.credential').forEach(e=>e.hidden=t==='note');
+ scope.querySelectorAll('.credential').forEach(e=>e.hidden=!['login','key'].includes(t));
  $('#secretBox').innerHTML=t!=='login'?'Значение ключа<textarea id="secret" rows="5" maxlength="32000" autocapitalize="off"></textarea>':'Пароль<div class="inline"><input id="secret" placeholder="Введите пароль" type="password" autocomplete="new-password" maxlength="2048">'+btn('peek-secret','eye','Показать пароль')+btn('copydraft','copy','Копировать пароль')+'</div>';
  $('#secret').value=value
 }
@@ -272,13 +345,21 @@ async function commit(token,x,remove=false,keepOpen=false){
  await save(session,items,token);
  if(epoch!==token)return;
  const editing=mode==='edit'||mode==='new';
- if(editing){filter='all';search='';selected=x.id}
+ if(editing){filter='all';search='';selected=x.id;if(viewVault!=='*')viewVault=x.vault||'';if(viewFolder)viewFolder=x.folder||''}
  home(editing||(keepOpen&&!(filter==='star'&&!x.star)));say(remove?'Запись удалена':'Сохранено')
 }
 scope.addEventListener('submit',e=>{
  e.preventDefault();
  run(async token=>{
   if(e.target.matches('.transfer'))return mergeImport(token);
+  if(mode==='spaces'){
+   const org=structuredClone(session.org),label=$('#group-name').value.trim(),kind=$('#group-type').value,vault=$('#group-vault').value,editId=e.target.dataset.rename;
+   const list=kind==='folder'?org.folders:org.vaults;
+   if(!nameOk(label)||list.some(v=>v.id!==editId&&(kind!=='folder'||v.vault===vault)&&v.name.toLocaleLowerCase('ru')===label.toLocaleLowerCase('ru'))||(!editId&&list.length>=(kind==='folder'?96:24)))throw Error('space');
+   if(editId){const target=list.find(v=>v.id===editId);if(!target)throw Error('space');target.name=label;}
+   else list.push({id:crypto.randomUUID(),name:label,...(kind==='folder'?{vault}:{})});
+   await saveSpaces(token,org,editId?'Название изменено':'Создано');return
+  }
   if(mode==='gate'||mode==='change'){
    const pass=$('#master').value;
    if($('#again')){
@@ -286,7 +367,7 @@ scope.addEventListener('submit',e=>{
     if(pass!==$('#again').value)throw Error('match');
     if(mode==='change'){try{await unlock($('#old').value,row)}catch{throw Error('pass')}}
     if(epoch!==token)return;
-    const salt=bytes(16),s={salt,owner:row.owner,revision:row.revision,key:await derive(pass,salt)};
+    const salt=bytes(16),s={salt,org:session?.org||emptyOrg(),owner:row.owner,revision:row.revision,key:await derive(pass,salt)};
     if(epoch!==token)return;
     await save(s,session?.items||[],token)
    }else{
@@ -298,7 +379,15 @@ scope.addEventListener('submit',e=>{
   const type=$('#type').value,v=k=>$('#'+k).value,old=mode==='edit'?current():null;
   const x={id:old?.id||crypto.randomUUID(),type,title:v('title').trim(),login:type==='login'?v('login').trim():'',secret:type==='note'?'':v('secret'),url:type==='note'?'':v('url').trim(),note:v('note'),seed:type==='login'?v('seed').trim():'',star:!!old?.star,created:old?.created||Date.now(),updated:Date.now()};
   if(!x.title)throw Error('title');
-  if(type==='note'?!x.note.trim():!x.secret&&!x.login&&!x.seed)throw Error('empty');
+  if(v('entry-vault'))x.vault=v('entry-vault');
+  if(v('entry-folder'))x.folder=v('entry-folder');
+  if(draftFiles.length)x.files=draftFiles.slice();
+  if(extraFields[type]){
+   x.secret='';x.url='';
+   x.details=Object.fromEntries(Object.keys(extraFields[type]).map(k=>[k,v('special-'+k).trim()]));
+   if(type==='card')x.details.number=x.details.number.replace(/\s|-/g,'');
+  }
+  if(!x.note.trim()&&!x.secret&&!x.login&&!x.seed&&!x.files?.length&&!Object.values(x.details||{}).some(Boolean))throw Error('empty');
   if(x.seed)base32(x.seed);
   await commit(token,x)
  })
@@ -312,6 +401,22 @@ scope.addEventListener('click',async e=>{
  if(verb==='peek'){const input=$('#'+k),reveal=input.type==='password';input.type=reveal?'text':'password';b.innerHTML=icon(reveal?'hide':'eye');b.title=reveal?'Скрыть пароль':'Показать пароль';b.setAttribute('aria-label',b.title);return}
  if(!session)return;
  const x=current();
+ if(a==='spaces'){editSpaces();return}
+ if(verb==='rename'){
+  const id=a.slice(7),folder=session.org.folders.find(v=>v.id===id),obj=folder||session.org.vaults.find(v=>v.id===id);
+  if(!obj)return;
+  const form=$('.space-form');form.dataset.rename=id;$('#group-type').value=folder?'folder':'vault';$('#group-type').disabled=true;
+  $('#group-vault').value=folder?.vault||'';$('#group-vault').disabled=true;$('#group-parent').hidden=!folder;
+  $('#group-name').value=obj.name;$('#group-save').textContent='Сохранить название';$('#group-name').focus();return
+ }
+ if(verb==='remove'){
+  const id=a.slice(7);
+  if(session.items.some(x=>x.vault===id||x.folder===id)||session.org.folders.some(f=>f.vault===id)){say('Сначала переместите записи и папки, включая записи в корзине.');return}
+  if(!confirm('Удалить пустую группу?'))return;
+  run(t=>saveSpaces(t,{vaults:session.org.vaults.filter(v=>v.id!==id),folders:session.org.folders.filter(f=>f.id!==id)},'Группа удалена'));return
+ }
+ if(verb==='dropfile'){draftFiles=draftFiles.filter((_,i)=>i!==Number(k));renderDraftFiles();return}
+ if(verb==='download'){const f=x?.files?.[Number(k)];if(f)try{downloadFile(f)}catch{say('Не удалось скачать вложение.')}return}
  if(a==='pick'){showFilters($('#choices').hidden);return}
  if(verb==='filter'){
   showFilters(false);filter=k;search='';$('#query').value='';selected='';list();$('#rows').scrollTop=0;$('#filters').focus();return
@@ -332,15 +437,36 @@ scope.addEventListener('click',async e=>{
  else if(a==='generate'){if(!$('#secret').value||confirm('Заменить пароль в форме?'))$('#secret').value=generate(+$('#size').value)}
  else if(verb==='show'){
   const el=$('#v-'+k),show=!el.dataset.visible;
-  el.textContent=show?x[k]:'••••••••••••';el.dataset.visible=show?'1':'';
+  el.textContent=show?valueFor(x,k):'••••••••••••';el.dataset.visible=show?'1':'';
   b.innerHTML=icon(show?'hide':'eye');b.title=show?'Скрыть':'Показать';b.setAttribute('aria-label',b.title)
  }else if(verb==='copy'||a==='copydraft'){
-  try{const value=a==='copydraft'?$('#secret').value:k==='code'?$('#code').textContent.replace(' ',''):x[k];if(!value||(k==='code'&&!/^\d{6}$/.test(value)))return;await navigator.clipboard.writeText(value);say('Скопировано в буфер обмена')}catch{say('Браузер запретил копирование')}
+  try{const value=a==='copydraft'?$('#secret').value:k==='code'?$('#code').textContent.replace(' ',''):valueFor(x,k);if(!value||(k==='code'&&!/^\d{6}$/.test(value)))return;await navigator.clipboard.writeText(value);say('Скопировано в буфер обмена')}catch{say('Браузер запретил копирование')}
  }else if(['star','trash','restore','delete'].includes(a)){
   if(a==='delete'&&!confirm('Удалить запись навсегда? Восстановить её не получится.'))return;
   const updated={...x,updated:Date.now()};
   if(a==='star')updated.star=!x.star;else updated.trash=a==='trash';
   run(t=>commit(t,updated,a==='delete',a==='star'))
+ }
+});
+scope.addEventListener('change',e=>{
+ const id=e.target.id;
+ if(id==='vault-view'||id==='folder-view'){
+  if(id==='vault-view'){viewVault=e.target.value;viewFolder=''}
+  else viewFolder=e.target.value;
+  selected='';filter='all';home();
+  $('#'+id)?.focus({preventScroll:true});return
+ }
+ if(id==='entry-vault'){editFolders();return}
+ if(id==='group-type'){$('#group-parent').hidden=e.target.value!=='folder';return}
+ if(id==='entry-files'){
+  const input=e.target,files=[...input.files];input.value='';
+  if(!files.length)return;
+  run(async t=>{
+   if(files.length+draftFiles.length>FILE_COUNT||files.some(f=>f.size<1||f.size>FILE_LIMIT))throw Error('file_size');
+   const added=await Promise.all(files.map(async f=>({name:takeFileName(f.name),size:f.size,data:b64(new Uint8Array(await f.arrayBuffer()))})));
+   if(t!==epoch||!['new','edit'].includes(mode))return;
+   draftFiles.push(...added);renderDraftFiles();
+  })
  }
 });
 scope.addEventListener('input',e=>{
@@ -382,7 +508,7 @@ scope.addEventListener('keydown',e=>{
   if(e.key==='Escape'&&!panel.hidden){e.preventDefault();showFilters(false);$('#filters').focus();return}
  }
  if(e.key==='Escape'&&!busy){
-  if(mode==='edit'||mode==='new'||mode==='change')home(mode==='edit');
+  if(mode==='edit'||mode==='new'||mode==='change'||mode==='spaces')home(mode==='edit');
   else if(root.classList.contains('focus'))root.classList.remove('focus');
   else lock()
  }
