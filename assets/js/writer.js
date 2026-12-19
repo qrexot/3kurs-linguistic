@@ -529,7 +529,11 @@ function pages(){
  if(!layout[k]||(n===0&&layout.first))continue;
  const line=document.createElement('div');line.className='running';line.textContent=layout[k]==='#'?String(n+layout.start):layout[k];line.style.textAlign=layout[k+'Align'];
  line.style.left=layout.left+'px';line.style.right=layout.right+'px';
- line.style[k==='header'?'top':'bottom']=Math.max(1,(layout[k==='header'?'top':'bottom'])/2-10)+'px';box.append(line)
+ const inset=Math.max(1,layout[k==='header'?'top':'bottom']/2-10)+'px';
+ if(k==='header')line.style.top=inset;
+ // The spread includes the divider, but the footer belongs to the white sheet.
+ else line.style.bottom='calc(var(--sheet-divider-height, 42px) + '+inset+')';
+ box.append(line)
  }
  }
  function mirror(n){

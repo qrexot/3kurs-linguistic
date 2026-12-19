@@ -312,10 +312,10 @@ button.danger:hover{background:#ffb097}
 }
 
 @media screen{
- .sheet-stack{position:relative;margin:0 auto;width:794px;min-height:1165px}
+ .sheet-stack{--sheet-divider-height:42px;position:relative;margin:0 auto;width:794px;min-height:1165px}
  .sheet-stack .spread{position:absolute;left:0;width:794px;height:1165px;margin:0;overflow:clip;zoom:1;background:linear-gradient(#fffefa 0 1123px,transparent 1123px);border-radius:3px 3px 0 0}
  .sheet-stack .spread .paper,.editor .sheet-stack .spread .paper,.public .sheet-stack .spread .paper{left:calc(var(--page-l) - var(--offset));top:var(--page-t);width:var(--page-w);height:var(--page-h);max-height:var(--page-h);column-width:var(--page-w);column-gap:var(--page-gap);tab-size:4}
- .sheet-tag{position:absolute;left:0;right:0;bottom:0;height:42px;display:flex;align-items:center;justify-content:center;gap:16px;color:#d0c6bf;font:500 14px Inter,Arial,sans-serif;background:#151515;user-select:none}
+ .sheet-tag{position:absolute;left:0;right:0;bottom:0;height:var(--sheet-divider-height);display:flex;align-items:center;justify-content:center;gap:16px;color:#d0c6bf;font:500 14px Inter,Arial,sans-serif;background:#151515;user-select:none}
  .sheet-tag:before,.sheet-tag:after{content:"";width:24%;height:1px;background:#3c3937}
  .running{position:absolute;pointer-events:none;white-space:nowrap;text-overflow:ellipsis;overflow:hidden;color:#4a4541;font:15px/20px 'Times New Roman',serif}
  .editor,.public{position:relative}
@@ -354,4 +354,4 @@ dialog:has(#leader) select{display:block;width:100%;margin:6px 0 10px}
 .more-tabs input,.more-tabs select{min-height:40px;margin:6px 0 10px}
 .more-tabs button{grid-column:1/-1}
 </style><body><main><div class="empty" role="status">Открываем страницы…</div></main><dialog></dialog><div role="status" id="notice"></div>
-<script src="assets/js/config.js"></script><script src="assets/js/writer.js?v=tabs12"></script></body></html>
+<script src="assets/js/config.js"></script><script src="assets/js/writer.js?v=page-footer1"></script></body></html>
