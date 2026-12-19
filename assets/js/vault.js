@@ -6,6 +6,7 @@ root.id='root';status.id='status';status.setAttribute('role','status');actions.i
 scope.append(root,status);
 const $=s=>scope.querySelector(s);
 const paths={
+ history:'M3 12a9 9 0 1 1 2.7 6.4M3 5v7h7M12 7v5l3 2',close:'M6 6l12 12M6 18L18 6',
  down:'M6 9l6 6 6-6',check:'M5 12l4 4L19 6',
  sort:'M4 5h11M4 10h8M4 15h5M17 10v10m-4-4 4 4 4-4',
  globe:'M21 12a9 9 0 1 1-18 0 9 9 0 1 1 18 0M3 12h18M12 3q-8 9 0 18 8-9 0-18',
@@ -41,7 +42,18 @@ async function derive(pass,salt,extractable=false){
  return crypto.subtle.deriveKey({name:'PBKDF2',iterations:600000,hash:'SHA-256',salt},base,{name:'AES-GCM',length:256},extractable,['encrypt','decrypt'])
 }
 const params=(owner,iv)=>({name:'AES-GCM',iv,additionalData:enc.encode('agu-v1:'+owner)});
-const FILE_LIMIT=128*1024, FILE_COUNT=4;
+const FILE_LIMIT=128*1024, FILE_COUNT=4, HISTORY_LIMIT=10, HISTORY_MASK='••••••••••••';
+function carryHistory(old,next){
+ if(old?.type!=='login'||next.type!=='login')return next;
+ let entries=old.passwordHistory||[];
+ if(old.secret!==next.secret){
+  entries=entries.filter(v=>v.secret!==next.secret&&v.secret!==old.secret);
+  if(old.secret)entries=[{secret:old.secret,at:next.updated},...entries];
+ }
+ if(entries.length)next.passwordHistory=entries.slice(0,HISTORY_LIMIT);
+ else delete next.passwordHistory;
+ return next
+}
 const extraFields={card:{holder:'Держатель карты',number:'Номер карты',expiry:'Срок действия'},identity:{fullname:'Полное имя',email:'Электронная почта',phone:'Телефон',address:'Адрес',document:'Номер документа'}};
 const emptyOrg=()=>({vaults:[],folders:[]});
 const idOk=x=>typeof x==='string'&&/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/.test(x);
@@ -50,13 +62,20 @@ const nameOk=x=>typeof x==='string'&&!!x.trim()&&x.length<=60;
 function decodePayload(payload){
  const legacy=Array.isArray(payload);
  const {items,org}=legacy?{items:payload,org:emptyOrg()}:payload||{};
- if((!legacy&&payload?.format!==2)||!Array.isArray(items)||!org||!Array.isArray(org.vaults)||!Array.isArray(org.folders)||org.vaults.length>24||org.folders.length>96)throw Error('format');
+ if((!legacy&&![2,3].includes(payload?.format))||!Array.isArray(items)||!org||!Array.isArray(org.vaults)||!Array.isArray(org.folders)||org.vaults.length>24||org.folders.length>96)throw Error('format');
  const vaultIds=new Set(), folderMap=new Map(), itemIds=new Set();
  for(const v of org.vaults){if(!v||!idOk(v.id)||!nameOk(v.name)||vaultIds.has(v.id))throw Error('format');vaultIds.add(v.id)}
  for(const f of org.folders){if(!f||!idOk(f.id)||!nameOk(f.name)||folderMap.has(f.id)||!(f.vault===''||vaultIds.has(f.vault)))throw Error('format');folderMap.set(f.id,f);}
  for(const x of items){
   if(!x||!Object.hasOwn(types,x.type)||!idOk(x.id)||itemIds.has(x.id)||['title','login','secret','note','url','seed'].some(k=>typeof x[k]!=='string'))throw Error('format');
   itemIds.add(x.id);
+  if(x.passwordHistory!==undefined){
+   const seen=new Set([x.secret]),h=x.passwordHistory;
+   if(payload?.format!==3||x.type!=='login'||!Array.isArray(h)||!h.length||h.length>HISTORY_LIMIT||h.some(v=>{
+    if(!v||typeof v.secret!=='string'||!v.secret||v.secret.length>32768||seen.has(v.secret)||!Number.isSafeInteger(v.at)||v.at<0||v.at>8640000000000000)return true;
+    seen.add(v.secret);return false
+   }))throw Error('format');
+  }
   if(x.vault&&!vaultIds.has(x.vault)||x.folder&&folderMap.get(x.folder)?.vault!==(x.vault||''))throw Error('format');
   if(x.details!==undefined&&(!x.details||!extraFields[x.type]||Object.entries(x.details).some(([k,v])=>!Object.hasOwn(extraFields[x.type],k)||typeof v!=='string'||v.length>320)))throw Error('format');
   if(x.files!==undefined&&(!Array.isArray(x.files)||x.files.length>FILE_COUNT||x.files.some(f=>!f||typeof f.name!=='string'||!f.name||f.name.length>120||!Number.isInteger(f.size)||f.size<1||f.size>FILE_LIMIT||typeof f.data!=='string'||f.data.length!==4*Math.ceil(f.size/3)||!/^[A-Za-z0-9+/]+={0,2}$/.test(f.data))))throw Error('format');
@@ -65,7 +84,9 @@ function decodePayload(payload){
 }
 async function seal(key,salt,owner,items,org=emptyOrg()){
  const extended=org.vaults.length||org.folders.length||items.some(x=>x.vault||x.folder||x.details||x.files?.length);
- const payload=extended?{format:2,items,org}:items;
+ // Older clients must refuse this payload rather than silently discard the history during edits.
+ const history=items.some(x=>x.passwordHistory?.length);
+ const payload=history?{format:3,items,org}:extended?{format:2,items,org}:items;
  decodePayload(payload);
  const iv=bytes(12),plain=enc.encode(JSON.stringify(payload));
  if(plain.length>1048000)throw Error('limit');
@@ -120,14 +141,18 @@ let viewVault='*',viewFolder='',draftFiles=[];
 let pending=null,session=null,row=null,epoch=0,busy=false,filter='all',selected='',search='',mode='',order='recent',idle,notice,clock,hiddenAt=0,deadline=0;
 const rpc=args=>DB.rpc('account_vault_v1',args);
 const current=()=>session.items.find(x=>x.id===selected);
-function say(s){clearTimeout(notice);$('#status').textContent=s;notice=setTimeout(()=>$('#status').textContent='',3800)}
+function say(s){
+ clearTimeout(notice);
+ const target=$('#password-history[open] .history-status')||status;
+ status.textContent='';target.textContent=s;notice=setTimeout(()=>target.textContent='',4200)
+}
 function active(){
  if(session&&deadline&&Date.now()>=deadline){lock();return}
  if(session){deadline=Date.now()+300000;clearTimeout(idle);idle=setTimeout(lock,300000)}
 }
 const gateMast=()=>'<div class="vault-gate-mast"><span class="vault-gate-icon">'+icon('lock')+'</span><span>Пароли и ключи</span></div>';
 function lock(){
- ++epoch;root.inert=false;root.removeAttribute('aria-busy');clearTimeout(idle);clearInterval(clock);cancelDevice();viewVault='*';viewFolder='';draftFiles=[];pending=session=row=null;deadline=0;busy=false;hiddenAt=0;search=selected='';filter='all';mode='locked';actions.replaceChildren();$('#status').textContent='';
+ closePasswordHistory(false);++epoch;root.inert=false;root.removeAttribute('aria-busy');clearTimeout(idle);clearInterval(clock);cancelDevice();viewVault='*';viewFolder='';draftFiles=[];pending=session=row=null;deadline=0;busy=false;hiddenAt=0;search=selected='';filter='all';mode='locked';actions.replaceChildren();$('#status').textContent='';
  root.className='gate vault-access-gate';root.innerHTML='<section class="vault-access-card" aria-labelledby="vault-access-title"><div class="vault-access-head">'+gateMast()+'<h1 id="vault-access-title">Хранилище закрыто</h1><p>Чтобы вернуться к записям, разблокируй сейф.</p></div><div class="vault-access-actions">'+btn('load','','Открыть','primary')+'</div></section>'
 }
 async function load(){
@@ -329,12 +354,82 @@ function deviceSettings(){
  root.innerHTML='<form autocomplete="off"><div class="toolbar">'+btn('cancel','back','К записям')+'<h2>Быстрая разблокировка</h2>'+btn('lock','lock','Заблокировать')+'</div><section class="card"><p>После настройки на этом устройстве можно открывать хранилище системным PIN-кодом или биометрией. Мастер-пароль остаётся для новых устройств и восстановления.</p>'+(step?password('device-master','Подтвердите мастер-пароль')+'<button class="primary">Подтвердить и включить</button>':enabled?'<strong>Включена в этом браузере</strong>'+btn('device-forget','trash','Отключить','',true):Device.available()?btn('device-enroll','safe','Настроить на этом устройстве','primary',true):'<p>В этом браузере быстрая разблокировка недоступна.</p>')+'</section></form>';
 }
 const date=t=>new Date(t).toLocaleString('ru-RU',{day:'numeric',month:'short',year:'numeric',hour:'2-digit',minute:'2-digit'});
+let historyReveal=0,historyRestore=-1;
+function historyTrigger(x){
+ if(x.type!=='login'||x.trash||(!x.secret&&!x.passwordHistory?.length))return '';
+ return '<div class="history-access"><button type="button" id="history-trigger" data-a="history" aria-haspopup="dialog">'+icon('history')+'<span>История паролей</span>'+(x.passwordHistory?.length?'<b aria-hidden="true">'+x.passwordHistory.length+'</b>':'')+icon('down')+'</button></div>'
+}
+function closePasswordHistory(restore=true){
+ clearTimeout(historyReveal);historyRestore=-1;
+ const d=$('#password-history');
+ if(!d)return;
+ if(d.open)d.close();
+ d.remove();if(restore)$('#history-trigger')?.focus({preventScroll:true})
+}
+function maskHistory(d){
+ clearTimeout(historyReveal);
+ for(const node of d.querySelectorAll('.history-secret[data-shown]')){
+  node.textContent=HISTORY_MASK;node.removeAttribute('data-shown');
+  const button=node.closest('li').querySelector('[data-a^="history-show-"]');
+  button.innerHTML=icon('eye');button.setAttribute('aria-pressed','false')
+ }
+}
+function openPasswordHistory(x){
+ if(!x||x.type!=='login'||x.trash||$('#password-history'))return;
+ const d=document.createElement('dialog'),entries=x.passwordHistory||[];
+ d.id='password-history';d.className='history-dialog';d.setAttribute('aria-labelledby','history-title');
+ d.innerHTML=`<header class="history-head"><div><h2 id="history-title">История паролей</h2><p>${esc(x.title)}</p></div>${btn('history-close','close','Закрыть историю','history-close')}</header>
+ <div class="history-body">${entries.length?`<ol class="history-list">${entries.map((v,i)=>`<li>
+ <div class="history-data"><small>Заменён <time datetime="${new Date(v.at).toISOString()}">${date(v.at)}</time></small><div id="history-secret-${i}" class="history-secret value">${HISTORY_MASK}</div></div>
+ <div class="history-row-actions"><button type="button" data-a="history-show-${i}" title="Показать пароль" aria-label="Показать пароль, версия ${i+1}" aria-pressed="false">${icon('eye')}</button>
+ ${btn('history-copy-'+i,'copy','Копировать пароль, версия '+(i+1))}<button type="button" data-a="history-restore-${i}" aria-label="Восстановить пароль, версия ${i+1}">${icon('refresh')}<span>Вернуть</span></button></div></li>`).join('')}</ol>`:`<div class="history-empty">${icon('history')}<strong>Предыдущих паролей пока нет</strong><p>Когда вы измените пароль в этой записи, прежний появится здесь.</p></div>`}</div>
+ <footer class="history-foot"><div class="history-confirm" hidden></div><p class="history-status" role="status"></p><small>${icon('safe')}До ${HISTORY_LIMIT} предыдущих паролей · зашифрованы в сейфе</small></footer>`;
+ d.addEventListener('cancel',e=>{e.preventDefault();if(!busy)closePasswordHistory()});
+ d.addEventListener('click',e=>{
+  if(e.target!==d||busy)return;
+  const r=d.getBoundingClientRect();if(e.clientX<r.left||e.clientX>r.right||e.clientY<r.top||e.clientY>r.bottom)closePasswordHistory()
+ });
+ $('article').append(d);d.showModal();d.querySelector('.history-close').focus({preventScroll:true})
+}
+async function historyAction(a,b,x){
+ const d=$('#password-history');
+ if(!d?.open||x?.type!=='login'||x.trash)return;
+ if(a==='history-close'){closePasswordHistory();return}
+ const [,action,index]=a.split('-'),i=Number(index);
+ const confirmBox=d.querySelector('.history-confirm');
+ if(action==='cancel'){
+  const old=historyRestore;historyRestore=-1;confirmBox.hidden=true;
+  d.querySelector('[data-a="history-restore-'+old+'"]')?.focus({preventScroll:true});return
+ }
+ const item=x.passwordHistory?.[action==='apply'?historyRestore:i];
+ if(!item)return;
+ if(action==='show'){
+  const el=$('#history-secret-'+i),wasShown=el.hasAttribute('data-shown');maskHistory(d);
+  if(!wasShown){el.textContent=item.secret;el.setAttribute('data-shown','');b.innerHTML=icon('hide');b.setAttribute('aria-pressed','true');historyReveal=setTimeout(()=>maskHistory(d),15000)}
+ }else if(action==='copy'){
+  const t=epoch;
+  try{await navigator.clipboard.writeText(item.secret);if(epoch===t&&d.isConnected)say('Пароль скопирован')}
+  catch{if(epoch===t&&d.isConnected)say('Браузер запретил копирование')}
+ }else if(action==='restore'){
+  maskHistory(d);historyRestore=i;confirmBox.hidden=false;
+  confirmBox.innerHTML='<strong>Вернуть выбранную версию?</strong><p>Изменится только пароль в сейфе. На самом сайте пароль останется прежним.</p><div>'+btn('history-cancel','','Отмена')+btn('history-apply','','Вернуть пароль','primary')+'</div>';
+  confirmBox.querySelector('[data-a="history-cancel"]').focus();
+ }else if(action==='apply'){
+  const {secret}=item,updated=Date.now(),next=carryHistory(x,{...x,secret,updated});
+  await run(async token=>{
+   const items=session.items.map(v=>v.id===x.id?next:v);
+   await save(session,items,token);if(epoch!==token)return;
+   closePasswordHistory(false);list();say('Пароль восстановлен в сейфе')
+  });
+  if(!d.isConnected)$('#history-trigger')?.focus({preventScroll:true})
+ }
+}
 function detail(){
- clearInterval(clock);
+ closePasswordHistory(false);clearInterval(clock);
  const x=current(),article=$('article');article.scrollTop=0;
  if(!x){root.classList.remove('focus');article.innerHTML='<div class="intro"><div class="emblem">'+icon('key')+'</div><h2>'+(search?'Нет совпадений':'Пароли и ключи')+'</h2><p>'+(search?'Измените запрос.':'Сохраните логин, ключ доступа или личную заметку.')+'</p>'+btn('new','plus','Создать запись','primary',true)+'</div>';return}
  const field=(k,label,secret=false)=>valueFor(x,k)?'<div class="field"><div><small>'+label+'</small><div class="value" id="v-'+k+'">'+(secret?'••••••••••••':esc(valueFor(x,k)))+'</div></div>'+(secret?btn('show-'+k,'eye','Показать'):'')+btn('copy-'+k,'copy','Копировать')+'</div>':'';
- article.innerHTML='<div class="toolbar">'+btn('back','back','К списку','back')+'<h2>'+esc(x.title)+'</h2>'+(x.trash?btn('restore','refresh','Вернуть','',true)+btn('delete','trash','Удалить навсегда','red'):btn('star','star',x.star?'Убрать из избранного':'В избранное',x.star?'gold':'')+btn('edit','edit','Изменить')+btn('trash','trash','В корзину'))+btn('lock','lock','Заблокировать','mobileLock')+'</div><div class="sheet"><div class="kind">'+icon(x.type)+kindLabels[x.type]+'</div><div class="group">'+field('login','Логин или почта')+field('secret',x.type==='key'?'Ключ':'Пароль',true)+(x.seed?'<div class="field"><div><small>Код 2FA · <span id="remaining"></span></small><b id="code">··· ···</b></div>'+btn('copy-code','copy','Копировать код')+'</div>':'')+field('url','Сайт')+field('note','Заметка',true)+Object.entries(extraFields[x.type]||{}).map(([k,label])=>field(k,label,true)).join('')+'</div>'+(x.files?.length?'<div class="group attachments"><h3>Вложения</h3>'+x.files.map((f,i)=>'<div class="field"><div>'+esc(f.name)+' <small>'+Math.ceil(f.size/1024)+' КБ</small></div>'+btn('download-'+i,'file','Скачать', '',true)+'</div>').join('')+'</div>':'')+'<p class="dates">Изменено '+date(x.updated)+'<br>Создано '+date(x.created)+'</p></div>';
+ article.innerHTML='<div class="toolbar">'+btn('back','back','К списку','back')+'<h2>'+esc(x.title)+'</h2>'+(x.trash?btn('restore','refresh','Вернуть','',true)+btn('delete','trash','Удалить навсегда','red'):btn('star','star',x.star?'Убрать из избранного':'В избранное',x.star?'gold':'')+btn('edit','edit','Изменить')+btn('trash','trash','В корзину'))+btn('lock','lock','Заблокировать','mobileLock')+'</div><div class="sheet"><div class="kind">'+icon(x.type)+kindLabels[x.type]+'</div><div class="group">'+field('login','Логин или почта')+field('secret',x.type==='key'?'Ключ':'Пароль',true)+historyTrigger(x)+(x.seed?'<div class="field"><div><small>Код 2FA · <span id="remaining"></span></small><b id="code">··· ···</b></div>'+btn('copy-code','copy','Копировать код')+'</div>':'')+field('url','Сайт')+field('note','Заметка',true)+Object.entries(extraFields[x.type]||{}).map(([k,label])=>field(k,label,true)).join('')+'</div>'+(x.files?.length?'<div class="group attachments"><h3>Вложения</h3>'+x.files.map((f,i)=>'<div class="field"><div>'+esc(f.name)+' <small>'+Math.ceil(f.size/1024)+' КБ</small></div>'+btn('download-'+i,'file','Скачать', '',true)+'</div>').join('')+'</div>':'')+'<p class="dates">Изменено '+date(x.updated)+'<br>Создано '+date(x.created)+'</p></div>';
  if(x.seed){
   const el=$('#code'),left=$('#remaining');let last=-1;
   const tick=async()=>{const now=Date.now(),period=Math.floor(now/30000);left.textContent=(30-Math.floor(now/1000)%30)+' с';if(period===last)return;last=period;
@@ -481,7 +576,7 @@ scope.addEventListener('submit',e=>{
   }
   if(!x.note.trim()&&!x.secret&&!x.login&&!x.seed&&!x.files?.length&&!Object.values(x.details||{}).some(Boolean))throw Error('empty');
   if(x.seed)base32(x.seed);
-  await commit(token,x)
+  await commit(token,carryHistory(old,x))
  })
 });
 scope.addEventListener('click',async e=>{
@@ -517,6 +612,8 @@ scope.addEventListener('click',async e=>{
   });return
  }
  const x=current();
+ if(a==='history'){openPasswordHistory(x);return}
+ if(verb==='history'){await historyAction(a,b,x);return}
  if(a==='location'){openLocation();return}
  if(a==='location-close'){closeLocation();return}
  if(a==='locate'){
@@ -638,6 +735,7 @@ scope.addEventListener('keydown',e=>{
   if(e.key==='Escape'&&!panel.hidden){e.preventDefault();showFilters(false);$('#filters').focus();return}
  }
  if(e.key==='Escape'&&$('.space-parent-picker')?.open){e.preventDefault();$('.space-parent-picker').open=false;$('#group-vault-title').focus();return}
+ if(e.key==='Escape'&&$('#password-history')?.open){e.preventDefault();if(!busy)closePasswordHistory();return}
  if(e.key==='Escape'&&$('#location-picker')?.open){e.preventDefault();closeLocation();return}
  if(e.key==='Escape'&&!busy){
   if(mode==='edit'||mode==='new'||mode==='change'||mode==='spaces'||mode==='device'){cancelDevice();home(mode==='edit')}

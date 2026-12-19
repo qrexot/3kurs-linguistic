@@ -485,3 +485,47 @@ article button:not(.primary):active,.toolbar button:not(.primary):active,.tools 
 .file-secure{gap:7px;color:#b2a49c}
 .file-secure svg{width:14px;height:14px;color:#d7aa96}
 @media(prefers-reduced-motion:reduce){.editor label.file-select{transition:none}}
+
+/* Password history: the row stays with the credential; details use a focused sheet. */
+.history-access{border-top:1px solid var(--line)}
+.history-access>button{width:100%;border:0;border-radius:0;background:transparent;text-align:left;min-height:46px;padding:9px 17px;color:var(--ink);font-size:13px}
+.history-access>button:hover{background:#ffffff07}
+.history-access>button>svg:first-child{color:#d5ae9c}
+.history-access>button>svg:last-child{margin-inline-start:auto;transform:rotate(-90deg);color:#b8aaa3;width:14px;height:14px}
+.history-access b{font-size:11px;background:#ffffff0b;border:1px solid var(--line);color:#d7cbc3;border-radius:8px;padding:1px 6px}
+.history-dialog{box-sizing:border-box;width:min(520px,calc(100vw - 28px));max-height:calc(100dvh - 28px);padding:0;border:1px solid #514843;border-radius:18px;background:#242221;color:var(--ink);box-shadow:0 24px 74px #0009;overflow:hidden}
+.history-dialog[open]{display:grid;grid-template-rows:auto minmax(0,1fr) auto}
+.history-dialog::backdrop{background:#101010bc}
+.history-head,.history-foot{padding:15px 18px}
+.history-head{display:flex;align-items:flex-start;justify-content:space-between;gap:12px;border-bottom:1px solid var(--line)}
+.history-head>div{min-width:0}
+.history-head h2{margin:1px 0 5px;font:650 18px/1.25 var(--font-ui)}
+.history-head p{margin:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:var(--dim);font-size:13px}
+.history-close{min-width:40px;height:40px;justify-content:center;flex:none}
+.history-body{overflow:auto;overscroll-behavior:contain;padding:10px}
+.history-list{list-style:none;margin:0;padding:0;display:grid;gap:7px}
+.history-list li{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:10px;background:#ffffff04;border:1px solid var(--line);border-radius:12px;min-width:0}
+.history-data{min-width:0}
+.history-data small{display:flex;flex-wrap:wrap;gap:2px 4px;font-size:11px;color:var(--dim)}
+.history-secret{min-width:0;margin-top:3px;font:500 13px/1.35 var(--font-mono);letter-spacing:.04em;overflow-wrap:anywhere;white-space:pre-wrap;max-height:95px;overflow:auto}
+.history-row-actions{display:flex;align-items:center;gap:4px;flex:none}
+.history-row-actions button{padding:0 8px;min-width:42px;height:42px;justify-content:center;font-size:12px}
+.history-empty{display:grid;justify-items:center;text-align:center;gap:8px;padding:23px 12px}
+.history-empty>svg{width:23px;height:23px;color:#d5ae9c}
+.history-empty strong,.history-confirm strong{font-size:14px}
+.history-empty p,.history-confirm p{margin:0;font-size:13px;color:var(--dim);line-height:1.5}
+.history-foot{border-top:1px solid var(--line);padding-block:10px}
+.history-foot>small{font-size:11px;color:var(--dim);gap:6px}
+.history-foot>small svg{width:14px;height:14px;flex:none}
+.history-status{margin:0;font-size:13px;color:#f1c9b7}
+.history-status:not(:empty){margin-bottom:7px}
+.history-confirm:not([hidden]){display:grid;gap:7px;margin:0 0 10px;padding:10px;background:#d5ae9c0a;border:1px solid #6d5448;border-radius:10px}
+.history-confirm>div{display:flex;justify-content:flex-end;flex-wrap:wrap;gap:6px}
+.history-confirm button{min-height:40px}
+@media(max-width:520px){
+ .history-dialog{margin:auto auto max(8px,env(safe-area-inset-bottom));width:calc(100vw - 16px);max-height:calc(100dvh - 20px)}
+ .history-head,.history-foot{padding-inline:13px}
+ .history-close{min-width:44px;height:44px}
+ .history-row-actions button{min-width:44px;height:44px}
+}
+@media(max-width:365px){.history-row-actions button:last-child span{display:none}}
