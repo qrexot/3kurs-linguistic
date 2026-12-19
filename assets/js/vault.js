@@ -72,7 +72,7 @@ async function totp(seed,now){
  const mac=new DataView(await crypto.subtle.sign('HMAC',key,block));
  return String((mac.getUint32(mac.getUint8(19)&15)&0x7fffffff)%1000000).padStart(6,'0')
 }
-let session=null,row=null,epoch=0,busy=false,filter='all',selected='',search='',mode='',order='recent',idle,notice,clock,hiddenAt=0,deadline=0;
+let pending=null,session=null,row=null,epoch=0,busy=false,filter='all',selected='',search='',mode='',order='recent',idle,notice,clock,hiddenAt=0,deadline=0;
 const rpc=args=>DB.rpc('account_vault_v1',args);
 const current=()=>session.items.find(x=>x.id===selected);
 function say(s){clearTimeout(notice);$('#status').textContent=s;notice=setTimeout(()=>$('#status').textContent='',3800)}
@@ -81,7 +81,7 @@ function active(){
  if(session){deadline=Date.now()+300000;clearTimeout(idle);idle=setTimeout(lock,300000)}
 }
 function lock(){
- ++epoch;root.inert=false;root.removeAttribute('aria-busy');clearTimeout(idle);clearInterval(clock);session=row=null;deadline=0;busy=false;hiddenAt=0;search=selected='';filter='all';mode='locked';actions.replaceChildren();$('#status').textContent='';
+ ++epoch;root.inert=false;root.removeAttribute('aria-busy');clearTimeout(idle);clearInterval(clock);pending=session=row=null;deadline=0;busy=false;hiddenAt=0;search=selected='';filter='all';mode='locked';actions.replaceChildren();$('#status').textContent='';
  root.className='gate';root.innerHTML='<section class="locked"><div class="emblem">'+icon('lock')+'</div><h1>Хранилище закрыто</h1>'+btn('load','','Открыть','primary')+'</section>'
 }
 async function load(){
@@ -90,7 +90,11 @@ async function load(){
   const data=await rpc({});
   if(token!==epoch)return;
   if(!data?.owner||!Number.isInteger(data.revision)||Boolean(data.revision)!==Boolean(data.envelope))throw Error();
-  row=data;gate(false)
+  row=data;gate(false);
+  if(data.revision)DB.rpc('vault_import_v1',{}).then(pack=>{
+   if(token!==epoch||!pack?.batch||pack.owner!==data.owner)return;
+   pending=pack;if(mode==='home')showImport()
+  }).catch(()=>{if(epoch===token)say('Не удалось проверить наличие импорта. Откройте хранилище заново.')})
  }catch{if(token===epoch){lock();say('Не удалось открыть. Проверьте сеть и вход в аккаунт.')}}
 }
 function password(id,label,repeat=false){
@@ -103,10 +107,10 @@ function gate(change){
  if(change)$('.introhead').append(actions);
  if(matchMedia('(hover:hover) and (pointer:fine)').matches)$('input').focus({preventScroll:true})
 }
-async function save(s,items,token){
+async function save(s,items,token,batch=null){
  const payload=await seal(s.key,s.salt,s.owner,items);
  if(token!==epoch)return;
- const result=await rpc({p_owner:s.owner,p_revision:s.revision,p_envelope:payload});
+ const result=batch?await DB.rpc('vault_import_v1',{p_batch:batch,p_revision:s.revision,p_envelope:payload}):await rpc({p_owner:s.owner,p_revision:s.revision,p_envelope:payload});
  if(token!==epoch)return;
  if(result?.owner!==s.owner||result?.revision!==s.revision+1)throw Error('response');
  row={...result,envelope:payload};session={...s,items,revision:result.revision};active()
@@ -116,7 +120,7 @@ async function run(task){
  try{await task(token)}catch(e){
   if(epoch!==token)return;
   if(e.message==='vault_denied'||e.status===401){lock();say('Сессия завершена. Войдите снова.')}
-  else say(({vault_conflict:'Записи изменены на другом устройстве. Заблокируйте и откройте хранилище заново.',limit:'Хранилище заполнено. Удалите ненужные записи.',seed:'Проверьте секрет 2FA в формате Base32.',pass:'Неверный мастер-пароль или данные повреждены.',match:'Пароли не совпадают.',short:'Введите не менее 14 символов.',title:'Укажите название.',empty:'Добавьте содержимое записи.'})[e.message]||'Не удалось подтвердить сохранение. Проверьте сеть и откройте хранилище заново.')
+  else say(({transfer_code:'Проверьте одноразовый код переноса.',vault_conflict:'Записи изменены на другом устройстве. Заблокируйте и откройте хранилище заново.',limit:'Хранилище заполнено. Удалите ненужные записи.',seed:'Проверьте секрет 2FA в формате Base32.',pass:'Неверный мастер-пароль или данные повреждены.',match:'Пароли не совпадают.',short:'Введите не менее 14 символов.',title:'Укажите название.',empty:'Добавьте содержимое записи.'})[e.message]||'Не удалось подтвердить сохранение. Проверьте сеть и откройте хранилище заново.')
  }finally{if(epoch===token){busy=false;root.inert=false;root.removeAttribute('aria-busy')}}
 }
 function badge(x){
@@ -136,12 +140,36 @@ function list(){
  $('#rows').innerHTML=rows.map(x=>'<button type="button" data-a="item-'+esc(x.id)+'" aria-pressed="'+(selected===x.id)+'">'+badge(x)+'<span><b>'+esc(x.title)+'</b><small>'+esc(x.login||x.url||types[x.type])+'</small></span>'+(x.star?icon('star'):'')+'</button>').join('')||'<div class="empty">'+icon(q?'search':filter==='trash'?'trash':'key')+'<p>'+(q?'Ничего не найдено':filter==='trash'?'Корзина пуста':'Здесь пока нет записей')+'</p></div>';
  detail()
 }
+function showImport(){
+ if(!pending||!session||pending.owner!==session.owner||$('.transfer'))return;
+ const panel=document.createElement('form');
+ panel.className='transfer';panel.autocomplete='off';
+ panel.innerHTML='<div><strong>Импорт из Proton Pass</strong><p>Введите одноразовый код переноса. Ваши записи сохранятся.</p><input id="transfer-code" aria-label="Код переноса" type="password" autocomplete="off" placeholder="Код переноса" required maxlength="64"><button class="primary">Импортировать</button></div>';
+ $('.create').before(panel)
+}
+async function mergeImport(token){
+ const pack=pending,s=session,field=$('#transfer-code');
+ if(!pack||pack.owner!==s.owner)return;
+ let incoming;
+ try{incoming=(await unlock(field.value.trim(),{...pack,owner:'transfer:'+s.owner})).items}
+ catch{field.value='';throw Error('transfer_code')}
+ if(token!==epoch)return;
+ const combined=s.items.slice();
+ for(const x of incoming){
+  if(x.seed)base32(x.seed);
+  if(!combined.some(y=>!y.trash&&['type','title','login','url','secret','note','seed'].every(k=>x[k]===y[k])))combined.push(x)
+ }
+ await save(s,combined,token,pack.batch);
+ if(token!==epoch)return;
+ pending=null;search=selected='';filter='all';home();
+ say('Импорт завершён. Добавлено '+(combined.length-s.items.length)+' из '+incoming.length+'.')
+}
 function home(focus=false){
  mode='home';root.scrollTop=0;root.className='workspace'+(focus?' focus':'');
  actions.innerHTML=btn('change','key','Сменить мастер-пароль')+btn('lock','lock','Заблокировать');
  root.innerHTML='<section class="catalog"><div class="sidehead"><div class="toolbar"><h1>Хранилище</h1></div><label class="inline">'+icon('search')+'<input id="query" type="search" aria-label="Поиск записей" autocomplete="off" placeholder="Поиск записей"></label><div class="tools"><div class="picker"><button type="button" id="filters" data-a="pick" aria-expanded="false" aria-controls="choices"></button><div id="choices" role="group" aria-label="Разделы хранилища" hidden></div></div><button data-a="order" title="Сортировка">'+icon('sort')+(order==='recent'?'Недавние':'А–Я')+'</button></div></div><div id="rows"></div><div class="create">'+btn('new','plus','Создать запись','primary',true)+'</div></section><article></article>';
  $('.sidehead .toolbar').append(actions);
- $('#query').value=search;list()
+ $('#query').value=search;list();showImport()
 }
 const date=t=>new Date(t).toLocaleString('ru-RU',{day:'numeric',month:'short',year:'numeric',hour:'2-digit',minute:'2-digit'});
 function detail(){
@@ -221,6 +249,7 @@ async function commit(token,x,remove=false,keepOpen=false){
 scope.addEventListener('submit',e=>{
  e.preventDefault();
  run(async token=>{
+  if(e.target.matches('.transfer'))return mergeImport(token);
   if(mode==='gate'||mode==='change'){
    const pass=$('#master').value;
    if($('#again')){
