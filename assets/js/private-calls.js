@@ -167,13 +167,20 @@ let remoteScreen=false, previousTitle='', ringNodes=[];
        if(m.event!=='broadcast'||m.topic!==b.topic||m.payload.event!=='frame')return;
        const buf=un64(m.payload.payload.d),iv=buf.slice(0,12);
        if(iv[0]!==3-b.side)return;
-       const data=new Uint8Array(await crypto.subtle.decrypt({name:'AES-GCM',iv},b.key,buf.slice(12)));
+       // Preserve fragment order even if WebCrypto completes out of order.
+       const decrypt=()=>crypto.subtle.decrypt({name:'AES-GCM',iv},b.key,buf.slice(12));
+       let result;
+       if(iv[1]===3){
+         result=(b.videoRead||Promise.resolve()).then(decrypt);
+         b.videoRead=result.then(()=>{},()=>{});
+       }else result=decrypt();
+       const data=new Uint8Array(await result);
        if(bridge!==b)return;
        const seq=new DataView(iv.buffer).getUint32(8),kind=iv[1];
        if(seq<=(b['last'+kind]||0))return;b['last'+kind]=seq;b.last=Date.now();
        if(!b.live){b.live=true;packet(b,0,new Uint8Array(0));activateBridge(b)}
        if(kind===3)decodePart(b,data);
-       if(kind===4)b.forceKey=true;
+       if(kind===4){b.forceKey=true;if(b.adapt)b.adapt.loss=true}
        if(kind===6)b.vp8=false;
        if(kind===5&&display&&b.format&&b.vp8){const [w,h]=b.format.split('/');hint('У собеседника · '+w+' × '+h+' · '+data[0]+' кадр/с')}
        if(kind===1)playAudio(b,data);
@@ -191,10 +198,10 @@ let remoteScreen=false, previousTitle='', ringNodes=[];
    }finally{b.opening=false}
  }
  async function packet(b,kind,bytes){
-   if(!b.joined||bridge!==b||bytes.length>68000||b.ws.bufferedAmount>(kind===2?24000:120000))return;
+   if(!b.joined||bridge!==b||bytes.length>68000||b.ws.bufferedAmount>(kind===2?24000:120000))return false;
    const iv=crypto.getRandomValues(new Uint8Array(12));iv[0]=b.side;iv[1]=kind;new DataView(iv.buffer).setUint32(8,++b.seq);
    const cipher=new Uint8Array(await crypto.subtle.encrypt({name:'AES-GCM',iv},b.key,bytes)),buf=new Uint8Array(12+cipher.length);
-   buf.set(iv);buf.set(cipher,12);if(b===bridge)wire(b,'broadcast',{type:'broadcast',event:'frame',payload:{d:bytes64(buf)}})
+   buf.set(iv);buf.set(cipher,12);if(b!==bridge||b.ws?.readyState!==1)return false;wire(b,'broadcast',{type:'broadcast',event:'frame',payload:{d:bytes64(buf)}});return true
  }
  function activateBridge(b){
    clearTimeout(connectionTimeout);connected=true;pc.getSenders().forEach(s=>s.replaceTrack(null).catch(()=>{}));
@@ -258,9 +265,24 @@ let remoteScreen=false, previousTitle='', ringNodes=[];
    }catch{packet(b,6,new Uint8Array())}
  }
  function encodeScreen(b,track,raw){
-   const now=performance.now(),v=b.video,limit=constraints(),fps=Math.min(18,limit.frameRate.max),vw=raw?.displayWidth||v.videoWidth,vh=raw?.displayHeight||v.videoHeight;
-   if(now-(b.encodedAt||0)<1000/fps-2||b.enc?.encodeQueueSize>0||b.ws.bufferedAmount>48000||b.queued>1)return;
-   const scale=Math.min(1,limit.width.max/vw,limit.height.max/vh,1280/vw,720/vh);
+   const now=performance.now(),v=b.video,limit=constraints(),vw=raw?.displayWidth||v.videoWidth,vh=raw?.displayHeight||v.videoHeight;
+   if(!vw||!vh)return;
+   const busy=b.enc?.encodeQueueSize>0||b.ws.bufferedAmount>48000||b.queued>1;
+   const state=b.adapt??={level:1,start:now,count:0,blocked:0,good:0};
+   state.count++;
+   if(busy)state.blocked++;
+   if(now-state.start>=1500){
+     const pressure=state.blocked/state.count;
+     if(pressure>.18||state.loss){state.level=Math.max(0,state.level-1);state.good=0}
+     else if(pressure<.04&&state.count>=8){
+       if(++state.good>=3){state.level=Math.min(2,state.level+1);state.good=0}
+     }else state.good=0;
+     state.start=now;state.count=state.blocked=0;state.loss=false
+   }
+   const [maxW,maxH,maxF,rate]=[[854,480,15,800000],[1280,720,24,1800000],[1920,1080,30,3600000]][state.level];
+   const fps=Math.min(maxF,limit.frameRate.max);
+   if(busy||now<(b.nextFrame||0)-2)return;
+   const scale=Math.min(1,limit.width.max/vw,limit.height.max/vh,maxW/vw,maxH/vh);
    const width=2*Math.round(vw*scale/2),height=2*Math.round(vh*scale/2),format=[width,height,fps].join('/');
    if(!width||!height)return;
    if(b.format!==format){
@@ -268,30 +290,30 @@ let remoteScreen=false, previousTitle='', ringNodes=[];
      const enc=b.enc=new VideoEncoder({error:()=>{if(b.enc===enc)b.vp8=false},output:chunk=>{
        if(bridge!==b||b.enc!==enc||track!==display?.getVideoTracks()[0])return;
        const n=++b.frameId,total=Math.ceil(chunk.byteLength/60000);
-       if(total>12){b.forceKey=true;return}
+       if(total>12){state.loss=true;b.forceKey=true;return}
        const data=new Uint8Array(chunk.byteLength);chunk.copyTo(data);b.queued++;
        b.sending=b.sending.then(async()=>{
          for(let i=0;i<total;i++){
            if(bridge!==b||b.enc!==enc||track!==display?.getVideoTracks()[0])return;
            const part=data.subarray(i*60000,(i+1)*60000),out=new Uint8Array(part.length+7);
            new DataView(out.buffer).setUint32(0,n);out[4]=Number(chunk.type==='key');out[5]=i;out[6]=total;out.set(part,7);
-           await packet(b,3,out)
+           if(!await packet(b,3,out)){state.loss=true;b.forceKey=true;return}
          }
        }).catch(()=>{b.forceKey=true}).finally(()=>b.queued--)
      }});
-     enc.configure({codec:'vp8',width,height,framerate:fps,bitrate:Math.min(2400000,Math.max(520000,width*height*1.65|0)),latencyMode:'realtime'});
-     b.format=format;b.encodedAt=0
+     enc.configure({codec:'vp8',width,height,framerate:fps,bitrate:Math.min(rate,Math.max(520000,width*height*2|0)),latencyMode:'realtime'});
+     b.format=format
    }
    if(!raw&&v.readyState<2)return;
    const frame=new VideoFrame(raw||v,{timestamp:Math.round(now*1000)});
-   try{const key=b.forceKey||now-b.keyAt>4000;b.enc.encode(frame,{keyFrame:key});if(key)b.keyAt=now;b.forceKey=false;b.encodedAt=now}finally{frame.close()}
+   try{const key=b.forceKey||now-b.keyAt>4000;b.enc.encode(frame,{keyFrame:key});if(key)b.keyAt=now;b.forceKey=false;b.nextFrame=Math.max(now-500/fps,b.nextFrame||now)+1000/fps}finally{frame.close()}
  }
  function sendFrame(b){
    const mic=mix?.track||stream?.getAudioTracks()[0];
    if(mic&&mic!==b.mic){b.input?.disconnect();b.mic=mic;b.input=ac.createMediaStreamSource(new MediaStream([mic]));b.input.connect(b.audio)}
    const track=display?.getVideoTracks()[0]||cam;
    if(track!==b.track){
-     b.reader?.cancel().catch(()=>{});b.reader=null;resetEncoder(b);b.track=track;b.video.srcObject=null;
+     b.reader?.cancel().catch(()=>{});b.reader=null;resetEncoder(b);b.track=track;b.video.srcObject=null;b.adapt=null;b.nextFrame=0;
      if(track&&display&&b.vp8&&window.MediaStreamTrackProcessor){
        try{
          const reader=b.reader=new MediaStreamTrackProcessor({track,maxBufferSize:1}).readable.getReader();
@@ -327,7 +349,7 @@ let remoteScreen=false, previousTitle='', ringNodes=[];
  async function toggleCam(){if(!call||working)return;working=true;try{if(cam){cam.stop();cam=null}else{let m=await navigator.mediaDevices.getUserMedia({video:{facingMode:{ideal:front?'user':'environment'},width:{ideal:1280},height:{ideal:720}}});cam=m.getVideoTracks()[0]}await replaceVideo()}catch(e){hint(err(e))}finally{working=false;render()}}
  async function flipCam(){if(!cam||working)return;working=true;try{front=!front;cam.stop();cam=null;let m=await navigator.mediaDevices.getUserMedia({video:{facingMode:{ideal:front?'user':'environment'}}});cam=m.getVideoTracks()[0];await replaceVideo()}catch(e){hint(err(e));await replaceVideo().catch(()=>{})}finally{working=false;render()}}
  function constraints(){let h=Number(overlay?.querySelector('.pc-resolution').value||720),fps=Number(overlay?.querySelector('.pc-fps').value||30);return {height:{ideal:h,max:h},width:{ideal:Math.round(h*16/9),max:Math.round(h*16/9)},frameRate:{ideal:fps,max:fps}}}
- async function quality(){if(!display)return;try{await display.getVideoTracks()[0].applyConstraints(constraints());let track=display.getVideoTracks()[0],s=track.getSettings();if(bridge?.live){hint(bridge.vp8?'Резервная связь · до 720p и 18 кадр/с':'Совместимый режим · до 8 кадр/с');return}hint('Экран: '+(s.height||'')+'p · '+Math.round(s.frameRate||0)+' кадр/с')}catch{hint('Выбранное качество недоступно для этого источника.')}}
+ async function quality(){if(!display)return;try{await display.getVideoTracks()[0].applyConstraints(constraints());let track=display.getVideoTracks()[0],s=track.getSettings();if(bridge?.live){hint(bridge.vp8?'Резервная связь · авто до 1080p и 30 кадр/с':'Совместимый режим · до 8 кадр/с');return}hint('Экран: '+(s.height||'')+'p · '+Math.round(s.frameRate||0)+' кадр/с')}catch{hint('Выбранное качество недоступно для этого источника.')}}
  let mix=null,picking=false;
  function microphone(natural=false){return {sampleRate:{ideal:48000},channelCount:{ideal:1},echoCancellation:true,noiseSuppression:!natural,autoGainControl:!natural}}
  function clearMix(){if(!mix)return;for(const node of mix.nodes)node.disconnect();mix.track.stop();mix=null}
