@@ -104,6 +104,35 @@ function gate(change){
  const create=change||!row.revision;
  mode=change?'change':'gate';root.className='gate';
  root.innerHTML='<section><div class="introhead"><div class="emblem">'+icon(change?'key':'lock')+'</div><h1>'+(change?'Смена мастер-пароля':create?'Личное хранилище':'Открыть хранилище')+'</h1><p>'+(create?'Придумайте отдельный мастер-пароль из 14 или более символов. Без него восстановить записи не получится.':'Введите мастер-пароль, чтобы расшифровать записи на этом устройстве.')+'</p></div><form autocomplete="off">'+(change?password('old','Текущий мастер-пароль'):'')+password('master',change?'Новый мастер-пароль':'Мастер-пароль',create)+(create?password('again','Повторите пароль',true):'')+'<button class="primary">'+(change?'Сменить пароль':create?'Создать хранилище':'Разблокировать')+'</button>'+(change?btn('cancel','','Отмена'):'')+'</form><small>'+icon('safe')+'Автоблокировка через 5 минут бездействия</small></section>';
+ if(!create){
+  root.classList.add('unlock-gate');
+  const card=root.firstElementChild;
+  card.classList.add('unlock-card');
+  card.setAttribute('aria-labelledby','vault-unlock-title');
+  const head=$('.introhead'),form=$('form'),hint=card.lastElementChild;
+  head.querySelector('h1').id='vault-unlock-title';
+  head.querySelector('h1').textContent='Разблокируйте хранилище';
+  head.querySelector('p').textContent='Записи расшифровываются на этом устройстве после ввода мастер-пароля.';
+  head.querySelector('.emblem').remove();
+  const art=document.createElement('div');
+  art.className='unlock-art';
+  art.setAttribute('aria-hidden','true');
+  art.innerHTML=`<svg viewBox="0 0 232 232" focusable="false">
+    <path class="art-grid" d="M18 56h196M18 116h196M18 176h196M56 18v196M116 18v196M176 18v196"/>
+    <circle cx="116" cy="116" r="83" class="art-orbit"/>
+    <circle cx="116" cy="116" r="61" class="art-orbit art-dashed"/>
+    <circle cx="116" cy="116" r="37" class="art-center"/>
+    <path class="art-lock" d="M106 113v-8a10 10 0 0 1 20 0v8m-22 0h24a4 4 0 0 1 4 4v14a4 4 0 0 1-4 4h-24a4 4 0 0 1-4-4v-14a4 4 0 0 1 4-4zm12 8v6"/>
+    <circle cx="176" cy="59" r="3" class="art-node"/><circle cx="57" cy="175" r="3" class="art-node"/>
+  </svg>`;
+  const pane=document.createElement('div');
+  pane.className='unlock-pane';
+  const label=document.createElement('div');
+  label.className='unlock-caption';
+  label.textContent='Пароли и ключи';
+  pane.append(label,head,form,hint);
+  card.append(art,pane);
+ }
  if(change)$('.introhead').append(actions);
  if(matchMedia('(hover:hover) and (pointer:fine)').matches)$('input').focus({preventScroll:true})
 }

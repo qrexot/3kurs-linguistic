@@ -294,3 +294,54 @@ i.tone4{background:#3a382b;color:#dec895;border-color:#524936}
 .transfer .primary{min-height:38px;width:100%;margin-top:9px}
 .catalog:has(.transfer){overflow:auto}
 .catalog:has(.transfer) #rows{min-height:86px}
+
+/* Locked vault only; the create, change and reader workspace keep their layout. */
+.unlock-gate{padding:24px clamp(14px,3.4cqw,48px)}
+.gate .unlock-card{
+ display:grid;grid-template-columns:minmax(0, .8fr) minmax(0, 1.4fr);
+ width:min(100%,746px);overflow:hidden;border-radius:22px;border-color:#403a36;
+ background:#222120;box-shadow:0 22px 70px #0004;
+}
+.unlock-art{
+ display:grid;place-items:center;min-width:0;padding:18px;color:#efad90;
+ background:radial-gradient(ellipse at 50% 45%,#433027 0%,#302723 57%,#292321 100%);
+ border-right:1px solid #463832;
+}
+.unlock-art svg{display:block;width:min(100%,232px);height:auto;stroke-width:1}
+.art-grid{stroke:#a47560;opacity:.24}
+.art-orbit{stroke:#b4836b;opacity:.68}
+.art-dashed{stroke-dasharray:2 5}
+.art-center{fill:#322621;stroke:#b48169;stroke-width:1.2}
+.art-lock{stroke-width:2}
+.art-node{fill:currentColor;stroke:none}
+.unlock-pane{min-width:0;padding:clamp(24px,4.6cqw,47px)}
+.unlock-caption{font-size:11px;letter-spacing:.13em;text-transform:uppercase;color:#efad90;font-weight:650}
+.unlock-pane .introhead{padding:0;border:0;margin:12px 0 24px}
+.unlock-pane .introhead h1{font-size:clamp(25px,3.3cqw,36px);line-height:1.13}
+.unlock-pane .introhead p{margin:10px 0 0;max-width:37ch;font-size:14px}
+.unlock-pane form{padding:0;gap:12px}
+.unlock-pane form label{gap:8px}
+.unlock-pane .inline{padding:1px 4px 1px 13px;min-height:49px;border-radius:10px}
+.unlock-pane .inline button{height:44px;width:44px;padding:0}
+.unlock-pane .inline:focus-within{border-color:#d3967f;box-shadow:0 0 0 2px #e4a08726}
+.unlock-pane form>.primary{height:47px;border-radius:10px}
+.unlock-pane>small{
+ margin-top:21px;padding-top:16px;border-top:1px solid #3a3531;
+ gap:8px;color:#b5ada7;line-height:1.4;font-size:12px;
+}
+.unlock-pane>small svg{width:15px;height:15px;color:#dbae9a}
+@container (max-width:600px){
+ .gate .unlock-card{width:min(100%,450px);grid-template-columns:minmax(0,1fr);border-radius:17px}
+ .unlock-art{justify-content:start;padding:12px 22px;border-right:0;border-bottom:1px solid #463832;background:linear-gradient(100deg,#3b2c25,#272220)}
+ .unlock-art svg{width:48px;height:48px}
+ .unlock-art svg :is(.art-grid,.art-orbit,.art-node){display:none}
+ .unlock-art .art-center{r:96px;stroke-width:5}
+ .unlock-art .art-lock{transform-box:fill-box;transform-origin:center;transform:scale(3);stroke-width:2.6}
+ .unlock-pane{padding:22px}
+ .unlock-pane .introhead{margin-bottom:19px}
+}
+@media (max-height:500px){
+ .unlock-gate{padding-block:12px}
+ .unlock-pane{padding-block:16px}
+ .unlock-pane>small{margin-top:12px;padding-top:10px}
+}
