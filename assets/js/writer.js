@@ -109,8 +109,8 @@ async function home(){
  if(!dirs.includes(folder))folder='';
  root.innerHTML=`<header><div class="grow"><h1>Документы</h1><small>Мои файлы</small></div><div class="muted">‎${size(used)} из 50 МБ<div class="meter"><div style="width:${used/524288.0}%"></div></div>${files.length} из 500 файлов</div></header>
 
- <div class="row filters"><label class="search grow">${ico("search")}<input class="grow" type="search" placeholder="Поиск по названию" value="${esc(query)}"></label><button id="import">${ico("up")}Импорт</button><button class="primary" id="new-word">${ico("plus")}Создать Word</button><select id="order" aria-label="Сортировка">${options(['По дате','По имени','По размеру'],order)}</select></div>
- <div class="strip"><select aria-label="Папка" id="dir"><option value="">Все папки</option>${options(dirs,folder)}</select>${['Все','Избранное','По ссылке','Корзина'].map(t=>'<button class="'+(t===filter?'on':'')+'">'+t+'</button>').join('')}</div><div id="files"></div>`;
+ <div class="row filters"><label class="search grow">${ico("search")}<input class="grow" type="search" aria-label="Поиск по названию" placeholder="Поиск по названию" value="${esc(query)}"></label><button id="import">${ico("up")}Импорт</button><button class="primary" id="new-word">${ico("plus")}Создать Word</button><select id="order" aria-label="Сортировка">${options(['По дате','По имени','По размеру'],order)}</select></div>
+ <div class="strip"><select aria-label="Папка" id="dir"><option value="">Все папки</option>${options(dirs,folder)}</select>${['Все','Избранное','По ссылке','Корзина'].map(t=>'<button class="'+(t===filter?'on':'')+'" aria-pressed="'+(t===filter)+'">'+t+'</button>').join('')}</div><div id="files"></div>`;
  $('#new-word').onclick=run(()=>openDocument(()=>create('Без названия','<p><br></p>')));
  $('#import').onclick=()=>pick('.txt,.docx',async f=>{
  if(f.size>8388608)return note('Файл больше 8 МБ');
@@ -122,7 +122,7 @@ async function home(){
  $('.grow[type=search]').oninput=e=>{query=e.target.value;draw()};
  $('#order').onchange=e=>{order=e.target.value;draw()};
  $('#dir').onchange=e=>{folder=e.target.value;draw()};
- root.querySelectorAll('.strip button').forEach(b=>b.onclick=()=>{filter=b.textContent;root.querySelectorAll('.strip button').forEach(x=>x.classList.toggle('on',x===b));draw()});
+ root.querySelectorAll('.strip button').forEach(b=>b.onclick=()=>{filter=b.textContent;root.querySelectorAll('.strip button[aria-pressed]').forEach(x=>{x.classList.toggle('on',x===b);x.setAttribute('aria-pressed',String(x===b))});draw()});
  function draw(){
  const list=files.filter(d=>d.trashed===(filter==='Корзина')&&(filter!=='Избранное'||d.starred)&&(filter!=='По ссылке'||d.shared)&&(!folder||folder===d.folder)&&d.title.toLowerCase().includes(query.toLowerCase()));
  if(order==='По имени')list.sort((a,b)=>a.title.localeCompare(b.title,'ru'));

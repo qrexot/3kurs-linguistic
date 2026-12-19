@@ -353,5 +353,86 @@ dialog:has(#leader) select{display:block;width:100%;margin:6px 0 10px}
 .more-tabs{display:grid;grid-template-columns:1fr 1fr;gap:8px;align-items:end;border-top:1px solid #444;margin-top:18px;padding-top:14px}
 .more-tabs input,.more-tabs select{min-height:40px;margin:6px 0 10px}
 .more-tabs button{grid-column:1/-1}
+
+/* Compact, matte controls for the document library and editor on phones. */
+@media screen and (max-width:760px){
+ :root{--phone-panel:#222120;--phone-line:#3b3836;--phone-pressed:#403b37;--phone-accent:#e0b39f}
+ :is(button,.picker){-webkit-tap-highlight-color:transparent;box-shadow:none;text-shadow:none}
+ button:active{transform:none}
+ button:focus-visible,input:focus-visible{outline:2px solid var(--phone-accent);outline-offset:-2px}
+ dialog,.fly,.popup,#notice{box-shadow:none}
+ .library{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px;align-content:start;padding:18px clamp(10px,3.5vw,20px) 24px}
+ .library>header{grid-area:1/1/2/-1;flex-wrap:nowrap;margin:0 0 6px;gap:12px}
+ .library>header h1{font-size:27px;line-height:1.15;margin-bottom:3px}
+ .library>header .muted{text-align:right;font-size:11px;white-space:nowrap}
+ .library>header .meter{width:82px;height:3px;margin:4px 0 3px auto}
+ .library>.filters,.library>.strip{display:contents}
+ .library .filters .search{grid-area:2/1/3/-1;min-width:0;min-height:46px;border-radius:11px;border-color:var(--phone-line);background:var(--phone-panel)}
+ .library .filters .search:focus-within{border-color:#a58576}
+ .library .search input:focus-visible{outline:none}
+ .library #new-word{grid-area:3/1/4/3}
+ .library #import{grid-area:3/3/4/-1}
+ .library .filters .picker{grid-area:4/1/5/3}
+ .library>.strip .picker{grid-area:4/3/5/-1}
+ .library :is(.filters,.strip) button{width:100%;min-width:0;min-height:44px;margin:0;padding:0 10px;border:1px solid var(--phone-line);border-radius:10px;background:var(--phone-panel);color:#e3dfdb;gap:7px;font-size:12px}
+ .library :is(.filters,.strip) .picker{justify-content:space-between;max-width:none}
+ .library :is(.filters,.strip) .picker svg:first-child:not(:last-child){width:15px}
+ .library .filters #new-word{background:#352b26;color:#f0d2c2;border-color:#5e493e;font-weight:650}
+ .library>.strip button:not(.picker){grid-row:5;padding-inline:2px;font-size:clamp(10px,3vw,12px);background:transparent;border-color:transparent}
+ .library>.strip button.on:not(.picker){background:#302a27;color:#f1c6b2;border-color:#554238}
+ .library #files{grid-area:6/1/7/-1;border-radius:12px;background:#1f1e1d;border-color:var(--phone-line)}
+ .library .file{display:grid;grid-template-columns:44px minmax(0,1fr) 44px;align-items:center;gap:2px;padding:5px 4px;border-color:#343230}
+ .library .file:last-child{border-bottom:0}
+ .library .file button{min-height:44px;min-width:0;padding:0;background:transparent;border-radius:8px}
+ .library .file .grow{gap:8px;text-align:left;overflow:hidden}
+ .library .file-icon{display:grid;place-items:center;width:30px;height:34px;padding:0;background:#302b28;color:#cba58f;border-radius:7px}
+ .library .file-text small{margin-top:3px;font-size:11px;color:#b0a7a1}
+ .library .file button.favorite{color:#ddb29b}
+ .library .empty{min-height:185px;font-size:13px}
+
+ .editor>header{display:grid;grid-template-columns:44px minmax(0,1fr) auto auto;align-items:center;gap:4px;padding:5px 8px;background:#1f1e1d;border-bottom:1px solid #33302e}
+ .editor.guest-edit>header{grid-template-columns:minmax(0,1fr) auto}
+ .editor>header :is(#back,#title,#file,#share){height:44px;min-height:44px;margin:0;border-radius:9px}
+ .editor>header #title,.editor.guest-edit>header #title{grid-column:auto;min-width:0;width:100%;padding-inline:5px;font-size:16px;text-overflow:ellipsis}
+ .editor.guest-edit>header #file{grid-column:auto}
+ .editor>header #back{width:44px;padding:0}
+ .editor>header #file{padding-inline:10px;background:#282624;border:1px solid #403b38}
+ .editor>header #share{padding-inline:10px;background:#352b26;color:#f0d2c2;border:1px solid #5e493e}
+ .editor>header #file svg{display:block;width:13px;height:13px;opacity:.7}
+
+ .editor .rail{display:grid;grid-template-columns:32px minmax(0,1fr) 32px;gap:1px;padding:3px 7px;align-items:center;border-bottom:1px solid #33302e;background:#222120}
+ .editor .tools,.editor.guest-edit .tools{grid-row:1;grid-column:2;min-width:0;margin:0;padding:0;gap:3px;overscroll-behavior-inline:contain;scroll-padding-inline:4px}
+ .editor .tools button{height:44px;min-height:44px;min-width:42px;padding-inline:8px;background:transparent;color:#dedad6;border-radius:8px}
+ .editor .tools button:nth-child(4){background:transparent;color:#dedad6}
+ .editor .tools :is(.face,.points){background:#2b2927;border:1px solid #45403d}
+ .editor .tools :is(button.on,button[aria-expanded=true]){background:#3b322d;color:#f0c9b5}
+ .editor .tools i.divider{height:21px;margin-inline:2px;background:#45403d}
+ .editor .rail .pan,.editor .rail .pan:first-of-type{position:static;grid-area:1/1;width:32px;min-height:44px;padding:0;border:1px solid #3b3633;border-radius:8px;background:#2b2927;color:#d1c6bd;box-shadow:none}
+ .editor .rail .pan:last-of-type{grid-column:3}
+ .editor .rail .pan svg{width:14px;height:14px}
+ .editor footer{display:flex;flex-wrap:nowrap;align-items:center;gap:5px;min-height:52px;padding:3px 8px;background:#1f1e1d;border-top:1px solid #393531}
+ .editor #count{display:none}
+ .editor footer #status{min-width:0;color:#beb7b2;font-size:11px}
+ .editor footer .picker,.editor footer #zoom,.editor footer .sheets button,.public .sheets button{min-height:44px}
+ .editor footer .picker,.editor footer #zoom{padding:0 6px;max-width:78px;color:#dfd9d4}
+ .editor footer .sheets button,.public .sheets button{min-width:35px;padding-inline:5px;color:#e3ddd7}
+ .editor footer .sheets .number{min-width:66px}
+ .editor footer :is(#resolve,#resume):not([hidden]){min-height:44px;padding:4px 6px;background:#342d29;color:#e9c4b0}
+ .editor footer:has(:is(#resolve,#resume):not([hidden])) #status{display:none}
+ .editor .page-indicator{display:none}
+ .fly button,.popup button{min-height:44px}
+ .fly .swatches button{min-height:26px}
+ .library :is(.filters,.strip,.file) button:active,.editor :is(header,.tools,.rail,footer) button:active{background:var(--phone-pressed);color:#f5efeb}
+}
+@media screen and (max-width:760px) and (hover:none){
+ .editor footer .sheets button:hover:not(:active),.public .sheets button:hover:not(:active){background:transparent}
+ .editor .tools button:not(.face,.points,.on,[aria-expanded="true"]):hover:not(:active){background:transparent;color:#dedad6}
+ .library .file:hover,.library .file button:hover:not(:active){background:transparent}
+}
+@media screen and (max-width:380px){
+ .editor>header #file svg{display:none}
+ .editor>header #share{padding-inline:8px}
+ .editor footer .sheets .number{min-width:60px}
+}
 </style><body><main><div class="empty" role="status">Открываем страницы…</div></main><dialog></dialog><div role="status" id="notice"></div>
-<script src="assets/js/config.js"></script><script src="assets/js/writer.js?v=page-footer1"></script></body></html>
+<script src="assets/js/config.js"></script><script src="assets/js/writer.js?v=mobile-docs1"></script></body></html>

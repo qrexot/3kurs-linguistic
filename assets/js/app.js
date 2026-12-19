@@ -195,6 +195,11 @@
    body[data-page="docs"] #main:has(#writer-frame){max-width:none;width:100%;padding:0;min-height:0;flex:1 1 0;overflow:hidden;position:relative}
    body[data-page="docs"] .shell:has(#writer-frame.editing)>.topbar{min-height:44px;padding-block:env(safe-area-inset-top,0px) 0;padding-inline:18px}
    #writer-frame,.writer-wait{position:absolute;inset:0;width:100%;height:100%;border:0;display:block;background:#191919;color-scheme:dark}
+   @media screen and (max-width:760px){
+    body[data-page="docs"] .mobile-nav{background:#262321;border-color:#403a36;box-shadow:none;backdrop-filter:none;-webkit-backdrop-filter:none}
+    body[data-page="docs"] .mobile-nav::before{background:#352b26;border-color:#5e493e;box-shadow:none}
+    body[data-page="docs"] .mobile-nav>.active{color:#e2bdaa;filter:none;text-shadow:none}
+   }
    .writer-wait{display:grid;place-content:center;justify-items:center;gap:18px;color:var(--muted);font-size:13px;transition:opacity .22s}
    .writer-wait i{width:42px;height:52px;border-radius:7px;border:2px solid #d9896b;position:relative;transform:rotate(-5deg);box-shadow:6px 5px #d9896b22}
    .writer-wait i:after{content:'';position:absolute;inset:13px 7px auto;height:2px;background:#d9896b;box-shadow:0 9px #d9896b,0 18px #d9896b;transform-origin:left;animation:writer-lines 1.35s ease-in-out infinite}
@@ -203,7 +208,7 @@
    document.head.append(style);
   }
   const frame=document.createElement('iframe'),wait=document.createElement('div');
-  frame.id='writer-frame';frame.title='Документы';frame.src='writer.html?v=page-footer1';
+  frame.id='writer-frame';frame.title='Документы';frame.src='writer.html?v=mobile-docs1';
   wait.className='writer-wait';wait.setAttribute('role','status');
   wait.innerHTML='<i aria-hidden="true"></i>Открываем документы…';
   let fallback;
