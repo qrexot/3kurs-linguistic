@@ -4,7 +4,7 @@ window.PrivateCalls=(()=>{
  const paths={phone:'M22 16.9v3a2 2 0 0 1-2.2 2 18 18 0 0 1-7.9-2.8 18 18 0 0 1-5.5-5.5A18 18 0 0 1 3.6 5.7 2 2 0 0 1 5.6 3.5h3a2 2 0 0 1 2 1.7l.5 2.8a2 2 0 0 1-.6 2.1L9.2 11.4a14 14 0 0 0 3.4 3.4l1.3-1.3a2 2 0 0 1 2.1-.5l2.8.5a2 2 0 0 1 1.7 2Z',video:'M15 10l6-4v12l-6-4M3 6h12v12H3z',mic:'M9 5a3 3 0 0 1 6 0v7a3 3 0 0 1-6 0zM5 10v2a7 7 0 0 0 14 0v-2M12 19v3M8 22h8',screen:'M2 3h20v14H2zM12 17v4M7 21h10',flip:'M4 7h16v12H4zM8 7l2-3h4l2 3M8 13a4 4 0 0 1 7-2l2 2M17 10v3h-3',end:'M3 15c5-6 13-6 18 0l-3 4-4-2v-3h-4v3l-4 2z'};
  const icon=n=>'<svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="'+paths[n]+'"/></svg>';
  const err=e=>({call_offline:'Собеседник не в сети.',call_busy:'Один из участников уже разговаривает.',call_restricted:'Звонок недоступен из-за ограничений чата.',call_ended:'Вызов уже завершён.',call_rate:'Слишком много попыток. Подождите.',NotAllowedError:'Не предоставлен доступ к камере, микрофону или экрану.',NotFoundError:'Микрофон или камера не найдены.',NotReadableError:'Устройство занято или недоступно.'}[e.name]||({call_offline:'Собеседник не в сети.',call_busy:'Один из участников уже разговаривает.',call_restricted:'Звонок недоступен из-за ограничений чата.',call_ended:'Вызов уже завершён.',call_rate:'Слишком много попыток. Подождите.'}[e.message])||'Не удалось выполнить действие. Проверьте подключение и разрешения.');
- let binding=null,status={},call=null,pc=null,stream=null,display=null,cam=null,front=true,remote=new MediaStream(),last=0,ice=[],localIce=[],remoteVideo=false,sending=false,polling=false,working=false,offerMade=false,ready=false,connected=false,connectionTimeout=null,overlay=null,notice=null,typingAt=0,timer=null,ringTimer=null,ac=null,muted=false,stopped=false,failures=0;
+ let binding=null,status={},call=null,pc=null,stream=null,display=null,cam=null,front=true,remote=new MediaStream(),last=0,ice=[],localIce=[],remoteVideo=false,sending=false,polling=false,working=false,offerMade=false,ready=false,connected=false,connectionTimeout=null,overlay=null,notice=null,typingAt=0,timer=null,ringTimer=null,ac=null,muted=false,stopped=false,failures=0,outageAt=0;
  const rpc=(action='tick',params={})=>DB.rpc('chat_call_v1',{p_tab:tab,p_action:action,p_peer:binding?.peer||null,p_after:last,p_typing:!!binding&&Date.now()-typingAt<3500&&document.visibilityState==='visible',p_read:readId(),...params});
  function readId(){if(overlay||!binding||!document.hasFocus()||document.visibilityState!=='visible'||!binding.root.isConnected||binding.root.dataset.pane!=='thread'||binding.state.restriction?.mode==='ban')return null;let log=binding.root.querySelector('.chat-log');if(!log)return null;let r=log.getBoundingClientRect();return Math.max(0,...Array.from(log.querySelectorAll('.chat-post:not(.mine)'),p=>{let q=p.getBoundingClientRect();return q.bottom>r.top&&q.top<r.bottom?Number(p.dataset.postId):0}))||null}
  function showNotice(s){if(!notice){notice=document.createElement('div');notice.className='pc-notice';notice.setAttribute('role','status');document.body.append(notice)}notice.textContent=s;notice.hidden=false;
@@ -92,7 +92,7 @@ let remoteScreen=false, previousTitle='', ringNodes=[];
    box.addEventListener('pointerdown',e=>{if(!e.target.closest('.pc-choice'))box.querySelector('.pc-options:not([hidden]) [role=option]:focus')?.blur()});
  }
   function render(){if(!call){overlay?.remove();overlay=null;silence();return}if(!overlay){overlay=document.createElement('section');overlay.className='pc-overlay';overlay.setAttribute('role','dialog');overlay.setAttribute('aria-label','Личный звонок');overlay.innerHTML='<div class="pc-window"><header><div><small>AGU Notes · личный звонок</small><h2></h2><p class="pc-phase" role="status"></p></div><time class="pc-time"></time></header><div class="pc-stage"><div class="pc-placeholder"><div class="pc-letter"></div><strong></strong></div><video class="pc-remote" autoplay playsinline></video><video class="pc-local" autoplay playsinline muted></video></div><div class="pc-settings"><label>Качество экрана <select class="pc-resolution"><option value="480">480p</option><option value="720" selected>720p</option><option value="1080">1080p</option><option value="1440">1440p</option></select></label><label>Частота кадров <select class="pc-fps"><option>15</option><option>24</option><option selected>30</option><option>60</option></select></label></div><div class="pc-controls"></div><p class="pc-hint" role="status"></p></div>';document.body.append(overlay);overlay.querySelector('.pc-remote').srcObject=remote;overlay.querySelector('.pc-remote').play().catch(()=>{});initPanel()}
- const $=s=>overlay.querySelector(s);$('.pc-window h2').textContent='@'+call.peer;$('.pc-letter').textContent=call.peer.charAt(0).toUpperCase();$('.pc-placeholder strong').textContent='@'+call.peer;$('.pc-phase').textContent=call.state==='ringing'?(call.outgoing?'Ожидание ответа':call.video?'Входящий видеозвонок':'Входящий голосовой звонок'):connected?'Соединение установлено':'Соединение…';
+ const $=s=>overlay.querySelector(s);$('.pc-window h2').textContent='@'+call.peer;$('.pc-letter').textContent=call.peer.charAt(0).toUpperCase();$('.pc-placeholder strong').textContent='@'+call.peer;$('.pc-phase').textContent=call.state==='ringing'?(call.outgoing?'Ожидание ответа':call.video?'Входящий видеозвонок':'Входящий голосовой звонок'):bridge?.recovering?'Восстанавливаем связь…':failures>=3?'Восстанавливаем связь с сайтом…':connected?(bridge?.stats||'Соединение установлено'):'Соединение…';
  $('.pc-time').textContent=call.started_at?duration(Date.now()-Date.parse(call.started_at)):'';
  let active=call.state!=='ringing';$('.pc-settings').hidden=!active||!navigator.mediaDevices?.getDisplayMedia;
  overlay.classList.toggle('ringing',!active);
@@ -110,7 +110,7 @@ let remoteScreen=false, previousTitle='', ringNodes=[];
  async function media(video){if(!navigator.mediaDevices?.getUserMedia||!window.RTCPeerConnection)throw Error('unsupported');let m=await navigator.mediaDevices.getUserMedia({audio:microphone(),video:video?{facingMode:{ideal:front?'user':'environment'},width:{ideal:1280},height:{ideal:720}}:false});stream=m;cam=m.getVideoTracks()[0]||null;muted=false}
  async function start(video){if(!binding||!status.online||call||working)return;let peer=binding.peer;working=true;paintStatus();try{unlock();await media(video);let x=await rpc('start',{p_peer:peer,p_video:video});call=x.call;if(!call)throw Error('call_ended');render();schedule(0)}catch(e){cleanup();showNotice(err(e))}finally{working=false;paintStatus()}}
  async function accept(video){if(!call||working)return;let id=call.id;working=true;silence();try{unlock();let fallback=false;try{await media(video)}catch(e){if(!video)throw e;await media(false);fallback=true} let x=await rpc('accept',{p_call:id});if(!x.call)throw Error('call_ended');call=x.call;render();if(fallback)hint('Камера недоступна. Вы подключены без видео.');schedule(0)}catch(e){cleanup();showNotice(err(e))}finally{working=false}}
- function cleanup(){closeBridge();clearMix();remoteScreen=false;silence();clearTimeout(connectionTimeout);connectionTimeout=null;pc?.close();pc=null;for(let t of [...(stream?.getTracks()||[]),...(display?.getTracks()||[]),...(cam?[cam]:[])])t.stop();stream=null;display=null;cam=null;remote=new MediaStream();ice=[];localIce=[];remoteVideo=false;last=0;offerMade=false;ready=false;connected=false;muted=false;call=null;render();paintStatus()}
+ function cleanup(){failures=outageAt=0;closeBridge();clearMix();remoteScreen=false;silence();clearTimeout(connectionTimeout);connectionTimeout=null;pc?.close();pc=null;for(let t of [...(stream?.getTracks()||[]),...(display?.getTracks()||[]),...(cam?[cam]:[])])t.stop();stream=null;display=null;cam=null;remote=new MediaStream();ice=[];localIce=[];remoteVideo=false;last=0;offerMade=false;ready=false;connected=false;muted=false;call=null;render();paintStatus()}
  async function end(action='end'){if(!call||working)return;let id=call.id;working=true;cleanup();try{await rpc(action,{p_call:id});if(action==='end')showNotice('Вызов завершён.')}catch(e){showNotice(err(e))}finally{working=false;schedule(0)}}
  const send=(kind,data)=>call?rpc('signal',{p_call:call.id,p_kind:kind,p_data:data}):Promise.resolve();
  async function flushIce(){if(sending||!localIce.length||!call||!ready)return;sending=true;let candidates=localIce.splice(0);try{await send('ice',candidates)}catch{if(call)localIce.unshift(...candidates)}finally{sending=false}}
@@ -124,15 +124,39 @@ let remoteScreen=false, previousTitle='', ringNodes=[];
    b.video.srcObject=null;b.canvasStream?.getTracks().forEach(t=>t.stop());
    b.sink?.disconnect()
  }
+ async function updateStats(b){
+   if(!connected||b.live||b.measuring||document.hidden||Date.now()-(b.sampleAt||0)<3000)return;
+   b.measuring=true;b.sampleAt=Date.now();
+   try{
+     const reports=await pc.getStats();
+     if(bridge!==b||!connected||b.live)return;
+     let pair,video;
+     reports.forEach(r=>{
+       if(r.type==='transport'&&r.selectedCandidatePairId)pair=reports.get(r.selectedCandidatePairId);
+       if(r.type===(display?'outbound-rtp':'inbound-rtp')&&r.kind==='video'&&r.framesPerSecond>0)video=r;
+     });
+     const parts=['На связи'];
+     if(Number.isFinite(pair?.currentRoundTripTime))parts.push(Math.round(pair.currentRoundTripTime*1000)+' мс');
+     if(video&&(display||remoteVideo))parts.push((video.frameHeight?video.frameHeight+'p · ':'')+Math.round(video.framesPerSecond)+' кадр/с');
+     b.stats=parts.join(' · ');render()
+   }catch{}finally{b.measuring=false}
+ }
  function prepareBridge(){
    const b=bridge={id:call.id,created:Date.now(),side:call.outgoing?1:2,seq:0,video:document.createElement('video'),canvas:document.createElement('canvas'),out:document.createElement('canvas'),next:0,last:0,ref:0};
    Object.assign(b,{frameId:0,queued:0,decodeErrors:0,sending:Promise.resolve(),waitKey:true,keyAt:0});b.video.muted=true;b.video.playsInline=true;
    b.keys=crypto.subtle.generateKey({name:'ECDH',namedCurve:'P-256'},false,['deriveKey']);
    b.timer=setInterval(()=>{if(bridge!==b)return;
-     if(!connected&&Date.now()-b.created>5200&&!b.requested)requestBridge(b);
+     updateStats(b);
+     if(b.live){
+       const gap=Date.now()-b.last;
+       if(gap>18000){showNotice('Потеряна связь с собеседником.');end();return}
+       if(gap>4000&&!b.recovering){b.recovering=true;render()}
+       if(b.ws&&Date.now()-Math.max(b.last,b.dialAt)>5500)b.retry();
+       if(!b.ws&&!b.opening&&Date.now()>=b.retryAt)openBridge(b,b.pub).catch(()=>{b.retryAt=Date.now()+1500})
+     }
+     if(!connected&&Date.now()-(b.droppedAt||b.created)>(b.droppedAt?2500:5200)&&!b.requested)requestBridge(b);
      if(b.joined){
        if(!b.live||Date.now()-b.last>2000)packet(b,0,new Uint8Array(0));
-       if(b.live&&Date.now()-b.last>11000){showNotice('Потеряна связь с собеседником.');end();return}
        if(b.live&&!b.pump)sendFrame(b)
      }
      if(b.ws?.readyState===1&&Date.now()-b.ping>18000){b.ping=Date.now();wire(b,'heartbeat',{},'phoenix')}
@@ -158,10 +182,11 @@ let remoteScreen=false, previousTitle='', ringNodes=[];
      if(bridge!==b)return;
      await requestBridge(b);if(bridge!==b)return;
      b.topic='realtime:agu-call-'+b.id;
+     b.pub=pub;b.dialAt=Date.now();
      const ws=b.ws=new WebSocket(CONFIG.url.replace(/^https:/,'wss:')+'/realtime/v1/websocket?apikey='+encodeURIComponent(CONFIG.key)+'&vsn=1.0.0');
-     ws.onopen=()=>{b.ping=Date.now();wire(b,'phx_join',{config:{broadcast:{self:false,ack:false},presence:{enabled:false,key:''},postgres_changes:[],private:false},access_token:DB.session?.access_token||CONFIG.key})};
+     ws.onopen=()=>{if(bridge!==b||b.ws!==ws)return;b.ping=Date.now();wire(b,'phx_join',{config:{broadcast:{self:false,ack:false},presence:{enabled:false,key:''},postgres_changes:[],private:false},access_token:DB.session?.access_token||CONFIG.key})};
      ws.onmessage=async e=>{try{
-       if(bridge!==b||typeof e.data!=='string'||e.data.length>102400)return;
+       if(bridge!==b||b.ws!==ws||typeof e.data!=='string'||e.data.length>102400)return;
        const m=JSON.parse(e.data);
        if(m.event==='phx_reply'&&m.ref==='1'){if(m.payload.status==='ok'){b.joined=true;packet(b,0,new Uint8Array(0))}else ws.close();return}
        if(m.event!=='broadcast'||m.topic!==b.topic||m.payload.event!=='frame')return;
@@ -175,10 +200,11 @@ let remoteScreen=false, previousTitle='', ringNodes=[];
          b.videoRead=result.then(()=>{},()=>{});
        }else result=decrypt();
        const data=new Uint8Array(await result);
-       if(bridge!==b)return;
+       if(bridge!==b||b.ws!==ws)return;
        const seq=new DataView(iv.buffer).getUint32(8),kind=iv[1];
        if(seq<=(b['last'+kind]||0))return;b['last'+kind]=seq;b.last=Date.now();
-       if(!b.live){b.live=true;packet(b,0,new Uint8Array(0));activateBridge(b)}
+       if(b.recovering){b.recovering=false;b.tries=0;b.forceKey=true;b.next=0;packet(b,4,new Uint8Array(0));render()}
+       if(!b.live){b.stats='';b.tries=0;b.live=true;packet(b,0,new Uint8Array(0));activateBridge(b)}
        if(kind===3)decodePart(b,data);
        if(kind===4){b.forceKey=true;if(b.adapt)b.adapt.loss=true}
        if(kind===6)b.vp8=false;
@@ -190,18 +216,24 @@ let remoteScreen=false, previousTitle='', ringNodes=[];
          im.close()
        }finally{b.drawing=false}}
      }catch{}};
-     ws.onclose=()=>{if(bridge!==b)return;b.joined=false;
+     ws.onclose=b.retry=()=>{
+       if(bridge!==b||b.ws!==ws)return;
+       b.joined=false;b.ws=null;b.ref=0;ws.close();
+       if(b.live){
+         b.recovering=true;b.tries=(b.tries||0)+1;
+         b.retryAt=Date.now()+Math.min(2500,400*b.tries);render();return
+       }
        if(!b.live&&!connected&&Date.now()-b.created<30000&&(b.tries||0)<3){
          b.tries=(b.tries||0)+1;b.ref=0;b.ws=null;
          setTimeout(()=>{if(bridge===b&&!connected)openBridge(b,pub).catch(()=>{})},800*b.tries);return
-       }if(!connected)hint('Резервный канал недоступен. Проверяем сеть…');if(b.live){showNotice('Связь прервалась.');end()}}
+       }if(!connected)hint('Резервный канал недоступен. Проверяем сеть…');}
    }finally{b.opening=false}
  }
  async function packet(b,kind,bytes){
    if(!b.joined||bridge!==b||bytes.length>68000||b.ws.bufferedAmount>(kind===2?24000:120000))return false;
    const iv=crypto.getRandomValues(new Uint8Array(12));iv[0]=b.side;iv[1]=kind;new DataView(iv.buffer).setUint32(8,++b.seq);
    const cipher=new Uint8Array(await crypto.subtle.encrypt({name:'AES-GCM',iv},b.key,bytes)),buf=new Uint8Array(12+cipher.length);
-   buf.set(iv);buf.set(cipher,12);if(b!==bridge||b.ws?.readyState!==1)return false;wire(b,'broadcast',{type:'broadcast',event:'frame',payload:{d:bytes64(buf)}});return true
+   buf.set(iv);buf.set(cipher,12);if(b!==bridge||!b.joined||b.ws?.readyState!==1)return false;wire(b,'broadcast',{type:'broadcast',event:'frame',payload:{d:bytes64(buf)}});return true
  }
  function activateBridge(b){
    clearTimeout(connectionTimeout);connected=true;pc.getSenders().forEach(s=>s.replaceTrack(null).catch(()=>{}));
@@ -266,7 +298,7 @@ let remoteScreen=false, previousTitle='', ringNodes=[];
  }
  function encodeScreen(b,track,raw){
    const now=performance.now(),v=b.video,limit=constraints(),vw=raw?.displayWidth||v.videoWidth,vh=raw?.displayHeight||v.videoHeight;
-   if(!vw||!vh)return;
+   if(!b.joined||!vw||!vh)return;
    const busy=b.enc?.encodeQueueSize>0||b.ws.bufferedAmount>48000||b.queued>1;
    const state=b.adapt??={level:1,start:now,count:0,blocked:0,good:0};
    state.count++;
@@ -328,7 +360,7 @@ let remoteScreen=false, previousTitle='', ringNodes=[];
      }
      if(track){b.video.srcObject=new MediaStream([track]);b.video.play().catch(()=>{})}return
    }
-   if(b.reader)return;
+   if(b.reader||!b.joined)return;
    if(!track||b.encoding||!b.video.videoWidth||b.video.readyState<2)return;
    if(display&&b.vp8){try{encodeScreen(b,track);return}catch(e){if(e.name==='InvalidStateError')return;resetEncoder(b);b.vp8=false}}
    if(performance.now()-(b.jpegAt||0)<(display?120:245))return;b.jpegAt=performance.now();
@@ -339,7 +371,7 @@ let remoteScreen=false, previousTitle='', ringNodes=[];
  function setup(){if(pc)return;pc=new RTCPeerConnection({iceServers:[{urls:'stun:stun.l.google.com:19302'}]});let instance=pc;prepareBridge();
  pc.onicecandidate=e=>{if(pc!==instance||!e.candidate)return;localIce.push(e.candidate.toJSON());flushIce()};
  pc.ontrack=e=>{if(pc!==instance)return;if(!remote.getTracks().some(t=>t.id===e.track.id))remote.addTrack(e.track);if(e.track.kind==='video'){e.track.onunmute=()=>{if(bridge?.live)return;remoteVideo=true;render()};e.track.onmute=()=>{if(bridge?.live)return;remoteVideo=false;render()}}overlay?.querySelector('.pc-remote')?.play?.().catch(()=>{})};
- pc.onconnectionstatechange=()=>{if(pc!==instance||bridge?.live)return;let s=pc.connectionState;if(s==='connected'){connected=true;clearTimeout(connectionTimeout);rpc('live',{p_call:call.id}).catch(()=>{});render()}else if(s==='failed'){requestBridge(bridge)}else if(s==='disconnected'){connected=false;requestBridge(bridge);clearTimeout(connectionTimeout);connectionTimeout=setTimeout(()=>{if(pc===instance&&!connected){showNotice('Соединение прервано.');end()}},18000);render()}};
+ pc.onconnectionstatechange=()=>{if(pc!==instance||bridge?.live)return;let s=pc.connectionState;if(s==='connected'){connected=true;clearTimeout(connectionTimeout);rpc('live',{p_call:call.id}).catch(()=>{});render()}else if(s==='failed'||s==='disconnected'){if(s==='failed')requestBridge(bridge);connected=false;bridge.stats='';bridge.droppedAt=Date.now();clearTimeout(connectionTimeout);connectionTimeout=setTimeout(()=>{if(pc===instance&&!connected){showNotice('Соединение прервано.');end()}},18000);render()}};
  connectionTimeout=setTimeout(()=>{if(call&&!connected){showNotice('Соединение не установлено. Возможно, сеть блокирует прямую связь.');end()}},44000)}
  async function replaceVideo(){let t=display?.getVideoTracks()[0]||cam||null,v=pc?.getTransceivers().find(x=>x.receiver.track.kind==='video');if(v&&!bridge?.live)await v.sender.replaceTrack(t);if(ready)await send('media',{video:!!t,screen:!!display});render()}
  async function localTracks(){for(let tr of pc.getTransceivers()){let kind=tr.receiver.track.kind;await tr.sender.replaceTrack(kind==='audio'?mix?.track||stream?.getAudioTracks()[0]||null:display?.getVideoTracks()[0]||cam||null);tr.direction='sendrecv'}}
@@ -412,7 +444,15 @@ let remoteScreen=false, previousTitle='', ringNodes=[];
  }
  let nextTimer;
  function schedule(ms){clearTimeout(nextTimer);if(!stopped)nextTimer=setTimeout(tick,ms)}
- async function tick(){if(polling||working){schedule(500);return}if(!DB.session){if(call)cleanup();schedule(5000);return}polling=true;let peer=binding?.peer;try{let x=await rpc();if(working)return;failures=0;if(peer===binding?.peer){status=x;paintStatus()}if(x.call){if(call&&call.id!==x.call.id)cleanup();call=x.call;render();await handleSignals(x)}else if(call){cleanup();showNotice('Вызов завершён.')}else if(!x.me&&overlay)cleanup()}catch(e){if(++failures>=3){status={};paintStatus();if(call){cleanup();showNotice('Связь с сайтом потеряна.')}}}finally{polling=false;schedule(call?1000:document.hidden?5500:binding?2500:5500)}}
+ async function tick(){if(polling||working){schedule(500);return}if(!DB.session){if(call)cleanup();schedule(5000);return}polling=true;let peer=binding?.peer;try{const previous=call?.id;let x=await rpc();if(working||previous!==call?.id)return;if(peer===binding?.peer){status=x;paintStatus()}if(x.call){if(call&&call.id!==x.call.id)cleanup();call=x.call;render();await handleSignals(x)}else if(call){cleanup();showNotice('Вызов завершён.')}else if(!x.me&&overlay)cleanup();const recovered=failures>=3;failures=outageAt=0;if(recovered&&call)render()}catch(e){outageAt||=Date.now();
+ if(++failures>=3){
+   status={};paintStatus();
+   if(call){
+     const limit=connected?30000:18000;
+     if(Date.now()-outageAt>=limit){cleanup();showNotice('Связь с сайтом потеряна.')}
+     else render()
+   }
+ }}finally{polling=false;schedule(call?1000:document.hidden?5500:binding?2500:5500)}}
  document.addEventListener('visibilitychange',()=>schedule(0));window.addEventListener('online',()=>schedule(0));window.addEventListener('pagehide',()=>{stopped=true;clearTimeout(nextTimer);cleanup()});schedule(1000);
  return {bind,unbind,paint:paintStatus};
 })();
