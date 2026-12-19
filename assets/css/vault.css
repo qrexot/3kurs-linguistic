@@ -460,3 +460,28 @@ article button:not(.primary):active,.toolbar button:not(.primary):active,.tools 
 .tools #choices button[aria-pressed=false] .filter-tick{visibility:hidden}
 .tools #choices .filter-trash button:not([aria-pressed=true]){color:#c2b5ae}
 @media(max-width:580px){.tools #choices button{min-height:40px}}
+
+/* Attachment control: accessible native picker with a site-styled surface. */
+.editor .file-card{display:grid;gap:12px}
+.file-card-head{display:flex;align-items:center;justify-content:space-between;gap:8px}
+.editor .file-card h3{margin:0}
+#file-count{flex:none;color:#c6b7ae;font-size:11px;font-variant-numeric:tabular-nums;padding:4px 8px;background:#332c28;border-radius:7px}
+.editor label.file-select{display:flex;align-items:center;gap:11px;min-height:60px;padding:9px 12px;position:relative;border:1px dashed #5b4a41;border-radius:10px;background:#24201e;cursor:pointer;transition:background .14s ease,border-color .14s ease}
+.editor label.file-select:hover:not(.is-full){background:#302723;border-color:#ad7965}
+.editor label.file-select:focus-within{outline:2px solid var(--accent);outline-offset:2px}
+.editor label.file-select.is-full{cursor:default;opacity:.7}
+.editor .file-select input[type=file]{position:absolute;width:1px;height:1px;inset:0;opacity:0;padding:0;border:0;clip-path:inset(50%)}
+.file-select-text{display:grid;gap:2px;min-width:0}
+.file-select-text strong{color:#edc1ae;font-size:13px}
+.file-select-text small,.file-draft-meta small{font-size:11px;line-height:1.25}
+.file-draft-icon{display:grid;place-items:center;flex:none;width:32px;height:32px;border-radius:8px;background:#392e28;color:#e4a991}
+.file-draft-icon svg{width:16px;height:16px}
+.file-list[hidden]{display:none}
+.file-list:not([hidden]){display:grid;gap:6px}
+.file-list .file-draft-row{padding:6px 7px 6px 9px;min-height:49px;border:1px solid #403632;border-radius:9px;background:#242220}
+.file-draft-meta{flex:1;min-width:0}
+.file-draft-meta strong{font-size:13px;font-weight:600;overflow-wrap:anywhere}
+.file-draft-row button{flex:none}
+.file-secure{gap:7px;color:#b2a49c}
+.file-secure svg{width:14px;height:14px;color:#d7aa96}
+@media(prefers-reduced-motion:reduce){.editor label.file-select{transition:none}}

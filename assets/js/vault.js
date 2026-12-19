@@ -307,8 +307,15 @@ async function saveSpaces(token,org,msg){
 }
 function takeFileName(name){return String(name).replace(/[\x00-\x1f\x7f/\\]/g,'_').slice(0,120)||'Вложение'}
 function renderDraftFiles(){
- $('#file-draft').innerHTML=draftFiles.map((f,i)=>'<div>'+icon('file')+'<span>'+esc(f.name)+'</span>'+btn('dropfile-'+i,'trash','Убрать вложение')+'</div>').join('')||'<p>Вложений пока нет</p>';
+ const list=$('#file-draft'),count=draftFiles.length,full=count>=FILE_COUNT;
+ list.hidden=!count;
+ list.innerHTML=draftFiles.map((f,i)=>'<div class="file-draft-row"><span class="file-draft-icon">'+icon('file')+'</span><span class="file-draft-meta"><strong>'+esc(f.name)+'</strong><small>'+(f.size<1024?f.size+' Б':Math.ceil(f.size/1024)+' КБ')+'</small></span>'+btn('dropfile-'+i,'trash','Убрать вложение')+'</div>').join('');
+ $('#file-count').textContent=count+' из '+FILE_COUNT;
+ $('#entry-files').disabled=full;
+ $('#file-select-label').classList.toggle('is-full',full);
+ $('#file-select-action').textContent=full?'Лимит достигнут':count?'Добавить ещё':'Выбрать файлы';
 }
+
 function downloadFile(f){
  const data=un64(f.data);if(data.length!==f.size)throw Error('format');
  const url=URL.createObjectURL(new Blob([data],{type:'application/octet-stream'}));
@@ -371,7 +378,16 @@ function edit(x={}){
     <h3><label for="note">${icon('note')}Заметка</label></h3>
     <textarea id="note" rows="4" maxlength="32000" placeholder="Добавьте пояснение или коды восстановления"></textarea>
    </section>
-   <section class="card file-card"><h3>${icon('file')}Вложения</h3><div id="file-draft" class="file-list"></div><label>Добавить файлы<input id="entry-files" type="file" multiple></label><small>До 4 файлов по 128 КБ. Файлы шифруются вместе с записью.</small></section>
+   <section class="card file-card">
+    <div class="file-card-head"><h3>${icon('file')}Вложения</h3><span id="file-count" aria-live="polite"></span></div>
+    <div id="file-draft" class="file-list" hidden></div>
+    <label id="file-select-label" class="file-select">
+     <input id="entry-files" type="file" multiple aria-describedby="file-limits">
+     <span class="file-draft-icon">${icon('plus')}</span>
+     <span class="file-select-text"><strong id="file-select-action">Выбрать файлы</strong><small id="file-limits">До 4 файлов по 128 КБ</small></span>
+    </label>
+    <small class="file-secure">${icon('safe')}Файлы шифруются вместе с записью.</small>
+   </section>
   </div>
   <div class="foot"><small>${icon('safe')}Шифрование на устройстве</small>${btn('cancel','','Отмена')}<button class="primary">${icon('check')}Сохранить</button></div>
  </form>`;
