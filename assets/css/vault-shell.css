@@ -1,0 +1,23 @@
+body[data-page=vault]:not(.awaiting-access) .shell:has(.vault-page){height:100vh;height:100dvh}
+.shell:has(.vault-page)>.topbar{flex-shrink:0}
+.shell:has(.vault-page)>footer{display:none}
+body[data-page=vault]:not(.awaiting-access) #main:has(.vault-page){
+ display:grid;grid-template: minmax(0,1fr) / minmax(0,1fr);min-height:0;max-width:none;padding:0
+}
+.vault-page{min-height:0;min-width:0;display:block;overflow:hidden}
+@media(max-width:900px),(max-width:1400px) and (hover:none) and (pointer:coarse){
+ #app .mobile-nav:has(a[href="vault.html"]){grid-template-columns:repeat(7,minmax(0,1fr))}
+ #app .mobile-nav:has(a[href="vault.html"])::before{width:calc((100% - var(--dock-pad) - var(--dock-pad)) / 7)}
+ #app .mobile-nav:has(>a:nth-child(7).active){--dock-index:6}
+ #app .mobile-nav>a{min-width:0;padding-inline:0}
+ .shell:has(.vault-page){padding-bottom:calc(var(--mobile-nav-height) + env(safe-area-inset-bottom,0px))}
+}
+@media(max-width:360px){#app .mobile-nav>a>.icon{width:19px;height:19px}}
+@media(max-width:550px){
+ body[data-page=vault] .crumb-root,body[data-page=vault] .crumb .icon{display:none}
+ body[data-page=vault] .crumb b{font-size:11px;letter-spacing:.04em;white-space:normal;text-wrap:balance}
+}
+@media(max-width:380px){
+ body[data-page=vault] .topbar .reader-relogin span{display:none}
+ body[data-page=vault] .topbar .reader-relogin{width:var(--top-action-size);justify-content:center}
+}
