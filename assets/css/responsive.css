@@ -229,7 +229,7 @@ body { min-width:280px; }
     border:1px solid #e9a38840; border-radius:16px;
     background:linear-gradient(155deg,#b779602b,#b7796012); box-shadow:inset 0 1px 0 #ffd6c214;
     opacity:0; transform:translateX(calc(var(--dock-index,0) * 100%));
-    transition:transform .32s cubic-bezier(.2,.75,.25,1),opacity .16s ease;
+    transition:transform .255s cubic-bezier(.22,.65,.28,1),opacity .16s ease;
   }
   .mobile-nav:has(> .active)::before { opacity:1; }
   .mobile-nav:has(>a:nth-child(2).active) { --dock-index:1; }
@@ -243,27 +243,17 @@ body { min-width:280px; }
   }
   .mobile-nav>.active { color:#f0aa90; }
   .mobile-nav>:is(a,button):focus-visible { outline:2px solid var(--accent); outline-offset:-3px; }
-  .mobile-nav>:is(a,button)>.icon { width:22px; height:22px; transition:transform .16s ease; }
-  .mobile-nav>:is(a,button):active>.icon { transform:scale(.9); }
+  .mobile-nav>:is(a,button)>.icon { width:22px; height:22px; }
+  .mobile-nav>:is(a,button):active {color:#ffd1bd}
   .mobile-nav>a>span {
     position:absolute; width:1px; height:1px; padding:0; margin:-1px;
     overflow:hidden; clip-path:inset(50%); white-space:nowrap;
   }
-  .mobile-nav>button{
-    gap:4px;grid-auto-flow:column;justify-content:center;min-width:0;
-    background:none;border:none;font:600 11px/1 var(--font-ui);cursor:pointer;
-  }
-  .mobile-nav>button>.icon{width:19px;height:19px}
-  .shell:has(.chats[data-screen=inbox]) + .mobile-nav {
-    position:relative; inset:auto; flex:none;
-    width:min(420px,calc(100% - max(12px,env(safe-area-inset-left,0px)) - max(12px,env(safe-area-inset-right,0px))));
-    margin-block:6px calc(8px + env(safe-area-inset-bottom,0px));
-  }
+  .mobile-nav>button{background:none;border:0;font:inherit;cursor:pointer}
   #toast { bottom:calc(var(--mobile-nav-height) + 14px + env(safe-area-inset-bottom,0px)); border-radius:12px; }
 }
 @media (prefers-reduced-motion:reduce) {
-  .mobile-nav::before,.mobile-nav>:is(a,button),.mobile-nav>:is(a,button)>.icon { transition:none; }
-  .mobile-nav>:is(a,button):active>.icon { transform:none; }
+  .mobile-nav::before,.mobile-nav>:is(a,button) { transition:none; }
 }
 
 .archive-heading {padding:clamp(18px,3vw,29px);border:1px solid var(--line);border-radius:12px;background:#202020}

@@ -133,7 +133,7 @@
   const primary=mobilePrimary.map(id=>navLinks[nav.findIndex(entry=>entry[0]===id)]).join('');
   const mobileExtra=[nav[2],nav[4],['privacy','privacy.html','file','О сайте'],nav[5]];
   const extras=mobileExtra.map(([id,file,ic,label])=>`<a href="${file}" ${page===id?'class="active" aria-current="page"':''}>${icon(ic)}<span>${label}</span>${navCheck}</a>`).join('');
-  $('#app').innerHTML=`<a class="skip-link" href="#main">К материалам</a><aside class="sidebar"><a class="side-mark" href="index.html" aria-label="Материалы занятий"><div class="mark">${icon('sparkle')}</div><span>Материалы</span></a><div class="nav-label">БИБЛИОТЕКА</div><nav class="side-nav" aria-label="Основная навигация">${links}</nav><div class="side-bottom"><a href="privacy.html" ${page==='privacy'?'aria-current="page"':''}><span class="side-about-icon" aria-hidden="true">${icon('file')}</span><span>О сайте</span></a></div></aside><div class="shell"><header class="topbar"><div class="crumb"><a class="crumb-root" href="index.html">Материалы</a> ${icon('chevron')} <b>${({library:'Все лекции',archive:'Архив',subjects:'Предметы',saved:'Избранное',reader:'Чтение',privacy:'О сайте',chats:'Чаты',vault:'Пароли и ключи'})[page]}</b></div><div class="top-right"><button class="reader-relogin" type="button" hidden title="Выйти и войти под другим аккаунтом" aria-label="Выйти и войти под другим аккаунтом">${icon('out')}<span>Выйти</span></button></div></header><main class="content" id="main" tabindex="-1">${UI.skeleton(page)}</main></div><nav class="mobile-nav" aria-label="Основная навигация на телефоне">${primary}<button id="mobile-more-trigger" type="button" class="${page==='reader'||mobilePrimary.includes(page)?'':'active'}" aria-haspopup="dialog" aria-controls="mobile-more-dialog" aria-expanded="false">${moreIcon}<span>Ещё</span></button></nav><dialog id="mobile-more-dialog" aria-labelledby="mobile-more-title"><div class="mobile-more-head"><h2 id="mobile-more-title">Ещё разделы</h2><button id="mobile-more-close" type="button" aria-label="Закрыть меню">${closeIcon}</button></div><nav class="mobile-more-links" aria-label="Дополнительные разделы">${extras}</nav></dialog>`;
+  $('#app').innerHTML=`<a class="skip-link" href="#main">К материалам</a><aside class="sidebar"><a class="side-mark" href="index.html" aria-label="Материалы занятий"><div class="mark">${icon('sparkle')}</div><span>Материалы</span></a><div class="nav-label">БИБЛИОТЕКА</div><nav class="side-nav" aria-label="Основная навигация">${links}</nav><div class="side-bottom"><a href="privacy.html" ${page==='privacy'?'aria-current="page"':''}><span class="side-about-icon" aria-hidden="true">${icon('file')}</span><span>О сайте</span></a></div></aside><div class="shell"><header class="topbar"><div class="crumb"><a class="crumb-root" href="index.html">Материалы</a> ${icon('chevron')} <b>${({library:'Все лекции',archive:'Архив',subjects:'Предметы',saved:'Избранное',reader:'Чтение',privacy:'О сайте',chats:'Чаты',vault:'Пароли и ключи'})[page]}</b></div><div class="top-right"><button class="reader-relogin" type="button" hidden title="Выйти и войти под другим аккаунтом" aria-label="Выйти и войти под другим аккаунтом">${icon('out')}<span>Выйти</span></button></div></header><main class="content" id="main" tabindex="-1">${UI.skeleton(page)}</main></div><nav class="mobile-nav" aria-label="Основная навигация на телефоне">${primary}<button id="mobile-more-trigger" type="button" class="${page==='reader'||mobilePrimary.includes(page)?'':'active'}" aria-haspopup="dialog" aria-controls="mobile-more-dialog" aria-expanded="false" aria-label="Ещё">${moreIcon}</button></nav><dialog id="mobile-more-dialog" aria-labelledby="mobile-more-title"><div class="mobile-more-head"><h2 id="mobile-more-title">Ещё разделы</h2><button id="mobile-more-close" type="button" aria-label="Закрыть меню">${closeIcon}</button></div><nav class="mobile-more-links" aria-label="Дополнительные разделы">${extras}</nav></dialog>`;
  }
  let catalogLoaded=false;
  async function loadCatalog(){
@@ -162,7 +162,19 @@
   if(!searchPending)searchPending=pagedPublished('lectures','id,lecture_text,full_text,assignment_text,extra_text,extra_images&published=eq.true&deleted_at=is.null').then(rows=>{if(!locked)searchData=new Map(rows.map(x=>[x.id,x]));}).finally(()=>{searchPending=null});
   return searchPending;
  }
- let navigationId=0, chatWarmup=null;
+ let navigationId=0, chatWarmup=null,routeMotion=null;
+ function stopRouteMotion(){
+  if(routeMotion){routeMotion.cancel();routeMotion=null}
+ }
+ function paintRouteMotion(main,frames,options){
+  stopRouteMotion();
+  const animation=main.animate(frames,options);
+  routeMotion=animation;return animation
+ }
+ function mobileRouteMotion(main,nextPage){
+  return nextPage!==page&&nextPage!=='vault'&&page!=='vault'&&typeof main.animate==='function'&&
+   !matchMedia('(prefers-reduced-motion: reduce)').matches&&!!$('.mobile-nav')?.getClientRects().length
+ }
  function warmChats(){
   if(!accessReady||locked||page==='chats'||chatWarmup)return;
   const pending=Chats.prepare();
@@ -175,7 +187,7 @@
   return pending||Chats.prepare(peer);
  }
 
- async function navigateTo(href,{replace=false,pop=false}={}){
+ async function navigateTo(href,{replace=false,pop=false,swipe=0}={}){
   if(locked||!accessReady)return;
   closeMobileMore();
   const target=new URL(href,location.href);
@@ -190,6 +202,7 @@
   const main=$('#main');
   const nextPage=resolved.page;
   const chatPeer=pop?history.state?.chatPeer:null;
+  let outgoing=null;
   try{
    const [,content]=await Promise.all([
     ['chats','vault'].includes(nextPage)?null:loadCatalog(),
@@ -199,6 +212,14 @@
    if(request!==navigationId||locked)return;
    const lecture=nextPage==='reader'?await loadLecture(resolved.params):null;
    if(request!==navigationId||locked)return;
+   const animate=mobileRouteMotion(main,nextPage),offset=Math.sign(swipe)*9;
+   // Fetch first. The outgoing page stays visible while a destination is waiting on the network.
+   if(animate){
+    const currentOpacity=getComputedStyle(main).opacity;
+    outgoing=paintRouteMotion(main,[{opacity:currentOpacity,transform:'translateX(0px)'},{opacity:.38,transform:'translateX('+offset+'px)'}],{duration:86,easing:'ease-in',fill:'forwards'});
+    await outgoing.finished.catch(()=>{});
+    if(request!==navigationId||locked){if(routeMotion===outgoing)stopRouteMotion();return}
+   }else stopRouteMotion();
 
    if(page==='reader')UI.saveReader();
    else if(page==='library'||page==='saved'||page==='archive')UI.saveList();
@@ -225,18 +246,22 @@
    else if(page==='vault')VaultPage.open($('#main'));
    else if(page==='chats')await Chats.open(main,content);
    else library();
-   if(request!==navigationId||locked)return;
+   if(request!==navigationId||locked){if(outgoing&&routeMotion===outgoing)stopRouteMotion();return}
    if(page==='library'||page==='saved'||page==='archive')UI.restoreList(true);
    else if(page!=='reader')window.scrollTo({top:0,behavior:'instant'});
-   UI.ready();
+   if(animate){
+    const incoming=paintRouteMotion(main,[{opacity:.38,transform:'translateX('+(-offset)+'px)'},{opacity:1,transform:'translateX(0px)'}],{duration:190,easing:'cubic-bezier(.22,.65,.28,1)'});
+    incoming.finished.then(()=>{if(routeMotion===incoming)routeMotion=null},()=>{});
+   }else UI.ready();
   }catch(err){
+   if(outgoing&&routeMotion===outgoing)stopRouteMotion();
    if(request!==navigationId||locked)return;
    console.warn('Navigation failed:',err);
    toast('Не удалось открыть раздел. Попробуйте ещё раз.');
   }
  }
  function fail(e){document.documentElement.classList.remove('access-boot');if(window.VisitorAccess&&/visitor_access_status|submit_access_request/.test(e.message))e=new Error(VisitorAccess.error(e));$('#main').innerHTML=empty(e.message==='blocked'?'Доступ ограничен':'Не удалось открыть материалы',errorText(e),`<button class="btn primary" id="retry">Попробовать снова</button>`);$('#retry')?.addEventListener('click',()=>location.reload())}
- function lock(){closeMobileMore();clearTimeout(accessExpiry);window.VaultPage?.close();Chats.close();try{sessionStorage.removeItem(CATALOG_CACHE)}catch{}document.body.classList.add('awaiting-access');locked=true;syncPdfExport();clearInterval(poll);clearInterval(tracking);lectures=[];current=null;$('#main').innerHTML=empty('Доступ ограничен','Владелец ограничил доступ для этого посетителя.');document.title='Доступ ограничен'}
+ function lock(){stopRouteMotion();closeMobileMore();clearTimeout(accessExpiry);window.VaultPage?.close();Chats.close();try{sessionStorage.removeItem(CATALOG_CACHE)}catch{}document.body.classList.add('awaiting-access');locked=true;syncPdfExport();clearInterval(poll);clearInterval(tracking);lectures=[];current=null;$('#main').innerHTML=empty('Доступ ограничен','Владелец ограничил доступ для этого посетителя.');document.title='Доступ ограничен'}
  const fullLectureDate=new Intl.DateTimeFormat('ru-RU',{day:'numeric',month:'long',year:'numeric'});
  const lectureMonth=new Intl.DateTimeFormat('ru-RU',{month:'long',year:'numeric'});
  const lectureDay=new Intl.DateTimeFormat('ru-RU',{day:'numeric',month:'long'});
@@ -665,7 +690,7 @@
 
  }
 
- window.addEventListener('site-paused',()=>{closeMobileMore();window.VaultPage?.close();Chats.close();locked=true;syncPdfExport();clearInterval(poll);clearInterval(tracking);clearTimeout(accessExpiry);lectures=[];current=null});
+ window.addEventListener('site-paused',()=>{stopRouteMotion();closeMobileMore();window.VaultPage?.close();Chats.close();locked=true;syncPdfExport();clearInterval(poll);clearInterval(tracking);clearTimeout(accessExpiry);lectures=[];current=null});
  const availabilityReady=SiteAvailability.start();
 
  document.body.dataset.page=page;
@@ -709,7 +734,7 @@
 
   let checkingAccess=false;
   function reloadForLogin(){
-   locked=true;syncPdfExport();
+   stopRouteMotion();locked=true;syncPdfExport();
    clearInterval(poll);
    clearInterval(tracking);
    clearTimeout(accessExpiry);
@@ -827,7 +852,7 @@
   const x=touch.clientX-swipe.x,y=touch.clientY-swipe.y;
   if(Math.abs(x)<Math.max(64,Math.min(104,innerWidth*.18))||Math.abs(x)<Math.abs(y)*1.5)return;
   const destination=swipeTarget(x);
-  if(destination)void navigateTo(destination.href);
+  if(destination)void navigateTo(destination.href,{swipe:Math.sign(x)});
  },{passive:true});
  swipeSurface.addEventListener('touchcancel',()=>{sectionSwipe=null},{passive:true});
 
@@ -836,7 +861,8 @@
   navigateTo(location.href,{pop:true});
  });
 
- window.addEventListener('session-lost',()=>{closeMobileMore();cancelWeather?.();clearTimeout(accessExpiry);window.VaultPage?.close();Chats.close();try{sessionStorage.removeItem(CATALOG_CACHE)}catch{}document.body.classList.add('awaiting-access');subjects=[];weeks=[];lectures=[];current=null;locked=true;syncPdfExport();clearInterval(poll);clearInterval(tracking);$('#main').innerHTML=empty('Сессия завершена','Обновите страницу, чтобы снова открыть материалы.','<button class="btn" onclick="location.reload()">Обновить</button>')});
+ window.addEventListener('pagehide',stopRouteMotion);
+ window.addEventListener('session-lost',()=>{stopRouteMotion();closeMobileMore();cancelWeather?.();clearTimeout(accessExpiry);window.VaultPage?.close();Chats.close();try{sessionStorage.removeItem(CATALOG_CACHE)}catch{}document.body.classList.add('awaiting-access');subjects=[];weeks=[];lectures=[];current=null;locked=true;syncPdfExport();clearInterval(poll);clearInterval(tracking);$('#main').innerHTML=empty('Сессия завершена','Обновите страницу, чтобы снова открыть материалы.','<button class="btn" onclick="location.reload()">Обновить</button>')});
  window.addEventListener('offline',()=>toast('Нет интернета. Новые материалы пока не загрузятся.'));
 })();
 

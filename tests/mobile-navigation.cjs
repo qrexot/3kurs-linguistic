@@ -17,7 +17,10 @@ const {chromium}=require('playwright'),assert=require('node:assert/strict'),path
    window.NameGate={ensure:async()=>{}};window.VisitorAccess={ensure:async()=>({admin:true}),status:async()=>({allowed:true})};
    window.UI=new Proxy({beginList:()=>({}),skeleton:()=>''},{get:(o,k)=>o[k]||(()=>{})});
    window.SearchUI={sync(){},init(){}};window.Markdown={render:()=>''};
-   window.Chats={prepare:async()=>{},close(){},open:async main=>{main.innerHTML='<section class="chats" data-screen="inbox"><h1>Чаты</h1></section>'}};
+   window.navMotion=[];
+   const animate=Element.prototype.animate;
+   Element.prototype.animate=function(frames,options){if(this.id==='main')window.navMotion.push({frames,duration:options.duration});return animate.call(this,frames,options)};
+   window.Chats={prepare:async()=>window.holdChats?await new Promise(resolve=>{window.releaseChats=()=>resolve({})}):{},close(){},open:async main=>{main.innerHTML='<section class="chats" data-screen="inbox"><h1>Чаты</h1></section>'}};
    window.VaultPage={open:main=>{main.innerHTML='<section class="vault-page"><h1>Пароли и ключи</h1></section>'},close(){}};
    </script><script src="/assets/js/app.js"></script>`});
   });
@@ -33,7 +36,14 @@ const {chromium}=require('playwright'),assert=require('node:assert/strict'),path
    assert.equal(await dock.getByRole('link',{name:'Предметы'}).getAttribute('aria-current'),'page');
    const b=await dock.boundingBox();
    assert(b.x>=0&&b.y>=0&&b.x+b.width<=width&&b.y+b.height<=height);
-   for(const control of await dock.locator(':scope > *').all())assert((await control.boundingBox()).width>=44);
+   const centers=[],iconSizes=[];
+   for(const control of await dock.locator(':scope > *').all()){
+    const box=await control.boundingBox();assert(box.width>=44);centers.push(box.x+box.width/2);
+    iconSizes.push(await control.locator('svg').first().boundingBox());
+   }
+   assert(centers.slice(1).every((x,i)=>Math.abs(x-centers[i]-(centers[1]-centers[0]))<1));
+   assert(iconSizes.every(box=>box.width===22&&Math.abs(box.y-iconSizes[0].y)<1));
+   assert.equal(await more.textContent(),'');
    await more.tap();await d.waitFor();
    if(process.env.NAV_SHOTS)await d.screenshot({path:'/tmp/mobile-more-'+width+'.png'});
    assert.deepEqual(await d.getByRole('link').allTextContents(),['Архив','Избранное','О сайте','Пароли и ключи']);
@@ -50,6 +60,32 @@ const {chromium}=require('playwright'),assert=require('node:assert/strict'),path
    await dock.getByRole('link',{name:'Чаты',exact:true}).tap();await p.locator('body[data-page=chats]').waitFor();
    assert.equal(await dock.getByRole('link',{name:'Чаты',exact:true}).getAttribute('aria-current'),'page');
    assert(!(await more.evaluate(e=>e.classList.contains('active'))));
+   const inboxDock=await dock.boundingBox();assert(Math.abs(inboxDock.y-b.y)<1);
+   assert.equal(await p.locator('#main').evaluate(e=>getComputedStyle(e.closest('.shell')).paddingBottom),'76px');
+   assert.deepEqual(await p.evaluate(()=>navMotion),[]);
+   await p.emulateMedia({reducedMotion:'no-preference'});
+   const swipe=async direction=>p.evaluate(d=>{
+    const target=document.getElementById('main'),x=d>0?53:226,endX=d>0?226:53;
+    const touch=(clientX,clientY)=>new Touch({identifier:1,target,clientX,clientY});
+    const start=touch(x,200),end=touch(endX,202);
+    target.dispatchEvent(new TouchEvent('touchstart',{bubbles:true,touches:[start]}));
+    target.dispatchEvent(new TouchEvent('touchmove',{bubbles:true,touches:[end]}));
+    target.dispatchEvent(new TouchEvent('touchend',{bubbles:true,touches:[],changedTouches:[end]}));
+   },direction);
+   await swipe(1);await p.locator('body[data-page=subjects]').waitFor();
+   await p.waitForFunction(()=>navMotion.length===2);
+   await p.waitForFunction(()=>document.getElementById('main').getAnimations().length===0);
+   const [out,motion]=await p.evaluate(()=>navMotion);
+   assert.equal(out.duration,86);assert.equal(motion.duration,190);
+   assert.equal(out.frames[1].transform,'translateX(9px)');
+   assert.equal(motion.frames[0].transform,'translateX(-9px)');
+   await p.evaluate(()=>{window.holdChats=true});
+   await swipe(-1);await p.waitForFunction(()=>typeof window.releaseChats==='function');
+   assert.equal(await p.locator('body').getAttribute('data-page'),'subjects');
+   assert.equal(await p.locator('#main').evaluate(e=>getComputedStyle(e).opacity),'1');
+   await p.evaluate(()=>window.releaseChats());await p.locator('body[data-page=chats]').waitFor();
+   await p.waitForFunction(()=>navMotion.length===4);
+   await p.waitForFunction(()=>document.getElementById('main').getAnimations().length===0);
    await more.tap();await d.waitFor();
    await p.evaluate(()=>window.dispatchEvent(new Event('session-lost')));await d.waitFor({state:'hidden'});
    assert(!(await dock.isVisible()));
