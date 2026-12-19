@@ -334,5 +334,24 @@ button.danger:hover{background:#ffb097}
  .replica,.sheet-tag,.running,.page-indicator{display:none!important}
  .paper .word-next{break-before:page}
 }
-</style><body><main><div class="empty" role="status">Загрузка страниц…</div></main><dialog></dialog><div role="status" id="notice"></div>
-<script src="assets/js/config.js"></script><script src="assets/js/writer.js?v=word10"></script></body></html>
+
+.word-tab{display:inline-block;position:relative;vertical-align:baseline;box-sizing:border-box;width:var(--advance,2.5em);height:0;white-space:normal;line-height:0;text-indent:0;overflow:visible;user-select:all}
+.word-tab:before{content:"";display:block;position:absolute;bottom:-.12em;left:.28em;right:.28em;text-align:left;white-space:nowrap;overflow:hidden;font:inherit;line-height:1.1;letter-spacing:.055em;text-decoration:none}
+.word-tab[data-leader=dot]:before{content:"............................................................................................................................................................................................................................................................................................................"}
+.word-tab[data-leader=middleDot]:before{content:"············································································································································································································································································································"}
+.word-tab[data-leader=hyphen]:before{content:"----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------"}
+.word-tab[data-leader=underscore]:before,.word-tab[data-leader=heavy]:before{border-bottom:1px solid currentColor;bottom:.01em}
+.word-tab[data-leader=heavy]:before{border-bottom-width:2px}
+.paper :is(p,h1,h2,h3,h4,li):has(.word-tab){text-align:left!important}
+.editor .tools i.divider{display:block;flex:0 0 1px;min-width:1px;max-width:1px;height:16px;background:#464440;margin:0 5px;padding:0}
+dialog:has(#leader) select{display:block;width:100%;margin:6px 0 10px}
+.tab-sample{display:flex;align-items:baseline;gap:6px;font:18px 'Times New Roman',serif;padding:13px 16px;color:#242424;background:#fffefa;border-radius:9px;margin-bottom:15px}
+.tab-sample i{flex:1;border-bottom:2px dotted}
+.tab-sample[data-leader=hyphen] i{border-bottom:1px dashed}
+.tab-sample[data-leader=underscore] i{border-bottom:1px solid}
+.tab-sample[data-leader=none] i{border:none}
+.more-tabs{display:grid;grid-template-columns:1fr 1fr;gap:8px;align-items:end;border-top:1px solid #444;margin-top:18px;padding-top:14px}
+.more-tabs input,.more-tabs select{min-height:40px;margin:6px 0 10px}
+.more-tabs button{grid-column:1/-1}
+</style><body><main><div class="empty" role="status">Загружаем страницы…</div></main><dialog></dialog><div role="status" id="notice"></div>
+<script src="assets/js/config.js"></script><script src="assets/js/writer.js?v=tabs11"></script></body></html>

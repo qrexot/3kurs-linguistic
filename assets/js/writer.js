@@ -152,6 +152,137 @@ function imageURL(raw){
  if(!raw||raw.length>2048||!/^https:\/\//i.test(raw))return '';
  try{const u=new URL(raw);return u.hostname&&u.protocol==='https:'&&!u.username&&!u.password?u.href:''}catch{return ''}
 }
+// Tab stops are stored in twips. The computed width is only for the current browser.
+function tabMark(stop={}){
+ const el=document.createElement('span');
+ el.className='word-tab';el.contentEditable='false';
+ el.dataset.align=['left','right','center','decimal'].includes(stop.align)?stop.align:'left';
+ el.dataset.leader=['dot','hyphen','underscore','middleDot','heavy'].includes(stop.leader)?stop.leader:'none';
+ el.dataset.stop=String(Math.min(30000,Math.max(0,Math.round(Number(stop.pos)||0))));
+ el.textContent='\t';return el
+}
+function tabStops(parent,props){
+ const current=new Map((parent||[]).map(s=>[s.pos,s]));
+ const tabs=Array.from(props?.children||[]).find(n=>n.localName==='tabs');
+ for(const n of tabs?.children||[]){
+ const get=k=>n.getAttribute('w:'+k)||n.getAttribute(k);
+ const pos=Number(get('pos')),align=get('val');
+ if(!Number.isFinite(pos)||pos<=0)continue;
+ if(align==='clear')current.delete(pos);
+ else if(align!=='bar')current.set(pos,{pos,align:align==='end'?'right':align,leader:get('leader')||'none'})
+ }
+ return [...current.values()].sort((a,b)=>a.pos-b.pos)
+}
+const tocStop={align:'right',leader:'dot',pos:0};
+function replaceGap(p,stop,onlyTabs=false){
+ const text=p.textContent,match=/([^\s.])([\t \u00a0.…]+)(\d{1,5}|[ivxlcdm]{1,8})\s*$/iu.exec(text);
+ if(!match||onlyTabs&&!match[2].includes('\t')||!/[\p{L}]/u.test(text.slice(0,match.index+1)))return false;
+ const start=match.index+1,end=start+match[2].length,walk=document.createTreeWalker(p,NodeFilter.SHOW_TEXT),r=document.createRange();
+ let n,offset=0,found=false;
+ while(n=walk.nextNode()){
+ const limit=offset+n.length;
+ if(!found&&start>=offset&&start<limit){r.setStart(n,start-offset);found=true}
+ if(found&&end<=limit){
+ r.setEnd(n,end-offset);r.deleteContents();r.insertNode(tabMark(stop));return true
+ }
+ offset=limit
+ }
+ return false
+}
+function oldContents(container){
+ let inIndex=false;
+ for(const p of container.children){
+ if(!/^(P|DIV|H[1-6])$/.test(p.tagName)){if(p.tagName==='HR')inIndex=false;continue}
+ const text=p.textContent.trim();
+ if(/^(содержание|оглавление|table of contents|contents)\s*:?$/i.test(text)){inIndex=true;continue}
+ if(!inIndex||!text)continue;
+ if(p.querySelector('.word-tab'))continue;
+ if(!replaceGap(p,tocStop,true)&&!text.includes('\t')&&!/\d+$/.test(text))inIndex=false
+ }
+}
+function positionTabs(page){
+ const markers=page.querySelectorAll('.word-tab');if(!markers.length)return;
+ const rows=new Map();
+ for(const m of markers){
+ const p=m.closest('p,li,h1,h2,h3,h4,h5,h6,div,td,th');
+ if(!p||!page.contains(p))continue;
+ if(!rows.has(p))rows.set(p,[]);
+ rows.get(p).push(m);
+ m.style.setProperty('--advance','0px')
+ }
+ const scale=page.getBoundingClientRect().width/page.offsetWidth||1;
+ const geometry=[];
+ for(const [p,tabs] of rows){
+ const css=getComputedStyle(p),box=p.getBoundingClientRect(),left=parseFloat(css.marginLeft)||0;
+ const width=p.clientWidth||box.width/scale;
+ let correction=0,prevY=-1;
+ for(let i=0;i<tabs.length;i++){
+ const m=tabs[i],rect=m.getBoundingClientRect(),r=document.createRange();
+ r.setStartAfter(m);if(tabs[i+1])r.setEndBefore(tabs[i+1]);else r.setEnd(p,p.childNodes.length);
+ let suffix=0;
+ const rects=[...r.getClientRects()].filter(x=>x.width>0&&x.height>0);
+ const lines=new Map();
+ for(const q of rects){
+ const y=Math.round(q.bottom),pair=lines.get(y)||[Infinity,-Infinity];pair[0]=Math.min(pair[0],q.left);pair[1]=Math.max(pair[1],q.right);lines.set(y,pair)
+ }
+ for(const [a,b] of lines.values())suffix+=(b-a)/scale;
+ if(Math.abs(rect.top-prevY)>3)correction=0;prevY=rect.top;
+ let x=(rect.left-box.left)/scale+correction;
+ if(x>width+1)x=x%818;
+ const {align,stop}=m.dataset;
+ let dest=+stop?Math.min(width,+stop/15-left):align==='right'?width:align==='center'?width/2:Math.min(width,(Math.floor((x+left+.5)/48)+1)*48-left);
+ if(align==='right')dest-=suffix;
+ if(align==='center')dest-=suffix/2;
+ if(align==='decimal'){const s=r.toString();const sep=s.search(/[.,]/);dest-=suffix*(sep<0?1:sep/Math.max(1,s.length))}
+ const advance=Math.max(0,Math.min(width,dest-x-.8));correction+=advance;
+ geometry.push([m,advance])
+ }}
+ for(const [m,advance] of geometry)m.style.setProperty('--advance',advance.toFixed(2)+'px')
+}
+function tabXML(block,layout){
+ const tags=[...block.querySelectorAll('.word-tab')].filter(t=>t.closest('p,div,li,h1,h2,h3,h4,h5,h6')===block);
+ if(!tags.length)return '';
+ const width=(794-layout.left-layout.right)*15;
+ const stops=new Map();
+ for(const el of tags){
+ const {align,leader,stop}=el.dataset;
+ const pos=+stop||({right:width,center:Math.round(width/2)})[align];
+ if(pos)stops.set(pos,'<w:tab w:val="'+align+'" w:pos="'+pos+'" w:leader="'+leader+'"/>')
+ }
+ return stops.size?'<w:tabs>'+[...stops.entries()].sort((a,b)=>a[0]-b[0]).map(e=>e[1]).join('')+'</w:tabs>':''
+}
+function insertTab(stop){
+ if(!paper()?.isContentEditable)return;
+ restoreRange();const target=editorRange();if(!target)return;
+ const m=tabMark(stop);
+ cmd('insertHTML',m.outerHTML);
+ const caret=editorRange();if(caret)range=caret
+}
+function formatIndex(leader){
+ const selected=range?.cloneRange();
+ const rows=[...paper().querySelectorAll('p,li,h1,h2,h3,h4,h5,h6,div')].filter(p=>!p.querySelector('p,li,div')&&selected?.intersectsNode(p));
+ const stop={...tocStop,leader};let changed=0;
+ for(const row of rows){
+ const old=[...row.querySelectorAll('.word-tab')].at(-1);
+ if(old){old.replaceWith(tabMark(stop));changed++}
+ else if(replaceGap(row,stop))changed++;
+ else continue;
+ row.style.textAlign='left'
+ }
+ if(!changed){if(!selected||selected.collapsed)return insertTab(stop);note('Выделите строки с номерами страниц в конце');return}
+ range=null;change();note('Оформлено строк: '+changed)
+}
+function tabDialog(){
+ const current=editorRange();if(current)range=current;
+ modal('Табуляция','<p>Для оглавления выделите строки с номерами страниц и нажмите «Оформить строки». Для новой строки поставьте курсор после названия.</p><div class="tab-sample">Введение<i></i>3</div><label>Заполнитель<select id="leader"><option value="dot">Точки ·····</option><option value="hyphen">Дефисы -----</option><option value="underscore">Линия _____</option><option value="none">Без заполнителя</option></select></label><div class="actions"><button id="addTab">Вставить справа</button><button class="primary" id="formatTabs">Оформить строки</button></div><div class="more-tabs"><label>Выравнивание<select id="tabAlign"><option value="left">По левому краю</option><option value="center">По центру</option><option value="right">По правому краю</option></select></label><label>Позиция от поля, см<input id="tabPos" type="number" step="0.1" min="0.1" max="21" value="8"></label><button id="customTab">Вставить по позиции</button></div>');
+ const chosen=()=>$('#leader').value;
+ $('.tab-sample').dataset.leader=chosen();$('#leader').onchange=()=>$('.tab-sample').dataset.leader=chosen();
+ $('#formatTabs').onclick=()=>{const l=chosen();dlg.close();formatIndex(l)};
+ $('#addTab').onclick=()=>{const l=chosen();dlg.close();insertTab({...tocStop,leader:l})};
+ $('#customTab').onclick=()=>{const input=$('#tabPos');if(!input.reportValidity()||!input.value)return;
+ const stop={pos:Math.round(+input.value*1440/2.54),align:$('#tabAlign').value,leader:chosen()};dlg.close();insertTab(stop)}
+}
+
 function clean(html){
  const tpl=document.createElement('template');tpl.innerHTML=html;
  function visit(n,out,depth){
@@ -160,6 +291,7 @@ function clean(html){
  if(n.nodeType!==1)return;
  let tag=n.localName;
  if(!/^(p|div|br|span|b|i|strong|em|u|s|strike|sup|sub|ul|ol|li|h[1-6]|table|tbody|thead|tr|td|th|blockquote|hr|a|font|img|pre|code|mark)$/.test(tag))return;
+ if(tag==='span'&&n.classList.contains('word-tab')){out.append(tabMark({pos:n.dataset.stop,align:n.dataset.align,leader:n.dataset.leader}));return}
  const el=document.createElement(tag);if(tag==='hr'&&n.classList.contains('page-break'))el.className='page-break';
  if(tag==='span'&&n.dataset?.wordPage&&n.dataset.wordPage.length<1800){el.dataset.wordPage=n.dataset.wordPage;el.hidden=true;out.append(el);return}
  if(n.classList?.contains('word-next'))el.className='word-next';
@@ -178,7 +310,7 @@ function clean(html){
  for(const k of ['color','backgroundColor','fontSize','fontWeight','fontFamily','fontStyle','textAlign','textDecorationLine','lineHeight','marginLeft','marginRight','marginTop','marginBottom','textIndent','textTransform','fontVariant','letterSpacing','breakInside','breakAfter','textDecoration','verticalAlign','listStyleType'])if(n.style?.[k]&&!/url|var\(/i.test(n.style[k]))el.style[k]=n.style[k];
  out.append(el);for(const c of n.childNodes)visit(c,el,depth+1)
  }
- const out=document.createElement('div');for(const c of tpl.content.childNodes)visit(c,out,0);return out.innerHTML
+ const out=document.createElement('div');for(const c of tpl.content.childNodes)visit(c,out,0);oldContents(out);return out.innerHTML
 }
 function pick(accept,fn){const file=document.createElement('input');file.type='file';file.accept=accept;file.onchange=async()=>{try{if(file.files[0])await fn(file.files[0])}catch{note('Не удалось открыть файл. Проверьте формат и размер.')}};file.click()}
 const paper=()=>$('.paper'),title=()=>$('#title').value.trim()||'Без названия';
@@ -287,7 +419,7 @@ function resolveConflict(){
  const next=collision;
  modal('Правки пересеклись','<p>Один фрагмент изменили одновременно. Ваш текст остался в редакторе. Сравните его с сохранённым вариантом.</p><div class="compare"></div><div class="row"><button id="keepfile">Скачать мою версию</button><button id="take">Открыть общую</button><button id="both" class="primary">Сохранить оба текста</button></div>');
  for(const [label,content] of [['Ваша версия',snap()],['Общая версия',next]]){
- const div=document.createElement('div');div.innerHTML='<b>'+label+' · '+esc(content.title)+'</b><article>'+clean(content.body)+'</article>';$('.compare').append(div)
+ const div=document.createElement('div');div.innerHTML='<b>'+label+' · '+esc(content.title)+'</b><article>'+clean(content.body)+'</article>';$('.compare').append(div);positionTabs(div.querySelector('article'))
  }
  $('#keepfile').onclick=()=>download(wordFile(),'docx');
  const choose=async both=>{
@@ -431,7 +563,7 @@ function pages(){
  }
  spread.measure=()=>{
  if(!spread.isConnected)return;
- resetLayout();stamp++;
+ resetLayout();positionTabs(page);stamp++;
  const bodyWidth=794-layout.left-layout.right;
  total=Math.max(1,Math.round((page.scrollWidth-bodyWidth)/pitch)+1);
  active=Math.min(active,total-1);
@@ -516,6 +648,7 @@ function loadUsedFonts(scope=paper()){
  scope.querySelectorAll('font[face],[style]').forEach(n=>(n.style.fontFamily||n.getAttribute('face')||'').split(',').slice(0,2).forEach(f=>loadFamily(familyName(f))))
 }
 const pathsExtra={
+ tabs:'M3 7h3m3 0h1m3 0h1m3 0h1M3 17h13m-4-4 4 4-4 4M20 4v16',
  bold:'M6 4h8a4 4 0 0 1 0 8H6zM6 12h9a4 4 0 0 1 0 8H6z',
  italic:'M10 4h9M5 20h9M15 4 9 20',
  underline:'M6 4v7a6 6 0 0 0 12 0V4M4 21h16',
@@ -743,7 +876,7 @@ function palette(anchor,highlight){
 }
 function spacingMenu(anchor){
  flyout(anchor,'Абзац',(box,item,heading)=>{
- heading('Межстрочный интервал');
+ item('Табуляция и точки…',tabDialog);heading('Межстрочный интервал');
  const row=document.createElement('div');row.className='segments';box.append(row);
  for(const n of [1,1.15,1.5,2,2.5])item(n,()=>setParagraph('lineHeight',n),row);
  heading('Отступ первой строки');
@@ -760,7 +893,17 @@ function edit(d){
  paper().innerHTML=clean(d.body);convertSizes(36);loadUsedFonts();count();
  $('#title').oninput=change;paper().oninput=e=>{ensureTypingFont(e);convertSizes();change()};
  paper().addEventListener('pointerdown',()=>{typingFont='';fontSnapshot=null});
- paper().addEventListener('keydown',e=>{if(/^(Arrow|Home|End|Page)/.test(e.key)||(e.ctrlKey||e.metaKey)&&['a','z','y'].includes(e.key.toLowerCase()))typingFont=''});
+ paper().addEventListener('keydown',e=>{
+ if(e.key==='Tab'&&!e.ctrlKey&&!e.metaKey&&!e.altKey&&!e.shiftKey){
+ const r=editorRange();if(!r)return;
+ e.preventDefault();range=r;
+ const block=anchorElement()?.closest('p,h1,h2,h3,h4,li,div');
+ const near=block?.previousElementSibling;
+ if(near?.querySelector('.word-tab[data-leader="dot"]')&&!block.querySelector('.word-tab'))insertTab(tocStop);
+ else insertTab({align:'left'});
+ return
+ }
+ if(/^(Arrow|Home|End|Page)/.test(e.key)||(e.ctrlKey||e.metaKey)&&['a','z','y'].includes(e.key.toLowerCase()))typingFont=''});
  $('#title').onfocus=()=>$('#title').select();
  $('#zoom').onchange=e=>{paper().style.zoom=e.target.value==='Авто'?'':e.target.value};
  $('#back').onclick=run(async()=>{await save();if(!window.writerDirty)await home()});
@@ -801,7 +944,7 @@ function edit(d){
  }
  iconTool('undo','Отменить · Ctrl+Z','undo');iconTool('redo','Повторить · Ctrl+Y','redo');group();
  const insert=iconTool('plus','Вставка',()=>choices('Вставка',{
- 'Разрыв страницы':pageBreak,'Символы и IPA':insertSymbols,'Время':()=>cmd('insertText',new Date().toLocaleTimeString('ru',{hour:'2-digit',minute:'2-digit'})),
+ 'Табуляция с точками':tabDialog,'Разрыв страницы':pageBreak,'Символы и IPA':insertSymbols,'Время':()=>cmd('insertText',new Date().toLocaleTimeString('ru',{hour:'2-digit',minute:'2-digit'})),
  'Задача':()=>cmd('insertText','☐ '),'Неразрывный пробел':()=>cmd('insertText','\u00a0'),
   'Подпись':signature,'Изображение по ссылке':linkedImage,
  'Таблица':async()=>{const [r,c]=await ask('Вставить таблицу','','Вставить',[['Строки',3,'number',30],['Столбцы',3,'number',10]])||[];if(r>0&&r<=30&&c>0&&c<=10)cmd('insertHTML','<table>'+('<tr>'+'<td><br></td>'.repeat(c)+'</tr>').repeat(r)+'</table><p><br></p>')},
@@ -819,6 +962,7 @@ function edit(d){
  group();
  listTool('align','Выравнивание',['По левому краю','По центру','По правому краю','По ширине'],i=>cmd(['justifyLeft','justifyCenter','justifyRight','justifyFull'][i]));
  const spacing=iconTool('spacing','Интервал и отступы',()=>spacingMenu(spacing),'',true);
+ iconTool('tabs','Табуляция с точками',tabDialog);
  iconTool('insertUnorderedList','Маркированный список','insertUnorderedList');
  iconTool('insertOrderedList','Нумерованный список','insertOrderedList');
  group();
@@ -833,7 +977,7 @@ function edit(d){
  item('ПРОПИСНЫЕ',()=>transformText(t=>t.toLocaleUpperCase()));item('строчные',()=>transformText(t=>t.toLocaleLowerCase()));
  item('Убрать лишние пробелы',()=>transformText(t=>t.replace(/ {2,}/g,' ')));
  for(const [label,k] of [['Верхний индекс','superscript'],['Нижний индекс','subscript'],['Увеличить отступ','indent'],['Уменьшить отступ','outdent'],['Убрать ссылку','unlink'],['Выделить всё','selectAll']])item(label,()=>cmd(k));
- heading('Документ');if(!guestKey)item('История версий',historyPanel);item('Статистика',documentStats);item('Содержание',outline);item('Символы и IPA',insertSymbols);
+ item('Табуляция с точками',tabDialog);heading('Документ');if(!guestKey)item('История версий',historyPanel);item('Статистика',documentStats);item('Содержание',outline);item('Символы и IPA',insertSymbols);
  item('Проверка орфографии · '+(paper().spellcheck?'вкл.':'выкл.'),()=>{paper().spellcheck=!paper().spellcheck;note(paper().spellcheck?'Проверка включена':'Проверка отключена')});
  item('Режим чтения',()=>{paper().contentEditable='false';root.classList.add('reading');$('#resume').hidden=false;note('Для выхода нажмите «Редактировать»')})
  }),'Ещё');
@@ -900,7 +1044,7 @@ async function historyPanel(){
  b.onclick=run(async()=>{
  const previous=await rpc('preview',{id:current.id,snapshot:v.rev});if(current!==doc)return;
  modal('Версия № '+v.rev,'<p>'+esc(previous.title)+'</p><article class="version-preview">'+clean(previous.body)+'</article><div class="actions"><button id="past">Назад</button><button id="restore" class="primary">Восстановить</button></div>');
- loadUsedFonts($('.version-preview'));$('#past').onclick=run(historyPanel);
+ loadUsedFonts($('.version-preview'));positionTabs($('.version-preview'));$('#past').onclick=run(historyPanel);
  $('#restore').onclick=run(async()=>{
  if(!await ask('Восстановить версию № '+v.rev+'?','Текущий вариант останется в истории. Изменения увидят все, у кого есть ссылка.','Восстановить'))return;
  if(current!==doc||window.writerDirty)return;
@@ -982,6 +1126,7 @@ function wordFile(){
  line+='<w:r><w:rPr><w:rFonts w:ascii="'+esc(familyName(s.fontFamily))+'" w:hAnsi="'+esc(familyName(s.fontFamily))+'"/>'+(n.parentElement.closest('s,strike')?'<w:strike/>':'')+(+s.fontWeight>=600?'<w:b/>':'')+(s.fontStyle==='italic'?'<w:i/>':'')+(n.parentElement.closest('u')||s.textDecorationLine?.includes('underline')?'<w:u w:val="single"/>':'')+'<w:color w:val="'+color+'"/><w:sz w:val="'+Math.round(parseFloat(s.fontSize)*1.5)+'"/></w:rPr><w:t xml:space="preserve">'+esc(n.data.replace(/[\x00-\x08\x0b-\x1f]/g,'')).replace(/\n/g,'</w:t><w:br/><w:t xml:space="preserve">')+'</w:t></w:r>';return
  }
  if(n.nodeType!==1)return;
+ if(n.classList?.contains('word-tab')){line+='<w:r><w:tab/></w:r>';return}
  if(n.tagName==='IMG'){
  const url=imageURL(n.getAttribute('src'));if(!url)return;
  const id=++idx,x=Math.min(n.width||420,590)*9525,y=Math.round(x*(n.naturalWidth?n.naturalHeight/n.naturalWidth:0.65));
@@ -994,7 +1139,7 @@ function wordFile(){
  if(block){
  flush();const css=getComputedStyle(n);align=({center:'center',right:'right',justify:'both'})[css.textAlign]||'left';
  const indent=tw(css.textIndent),linePx=parseFloat(css.lineHeight),height=Number.isFinite(linePx)?Math.round(linePx/parseFloat(css.fontSize)*240/1.15):240;
- props=(n.classList.contains('word-next')?'<w:pageBreakBefore/>':'')+
+ props=(n.classList.contains('word-next')?'<w:pageBreakBefore/>':'')+tabXML(n,layout)+
  '<w:spacing w:before="'+tw(css.marginTop)+'" w:after="'+tw(css.marginBottom)+'" w:line="'+height+'" w:lineRule="auto"/><w:ind w:left="'+tw(css.marginLeft)+'" w:right="'+tw(css.marginRight)+'" w:'+(indent<0?'hanging':'firstLine')+'="'+Math.abs(indent)+'"/>'
  }
  if(n.tagName==='LI')line+='<w:r><w:t xml:space="preserve">'+(n.parentNode.tagName==='OL'?[...n.parentNode.children].indexOf(n)+1+'. ':'• ')+'</w:t></w:r>';
@@ -1088,7 +1233,7 @@ async function readWord(buffer){
  if(!id||depth>14||!byId.has(id))return {p:{},r:{}};
  if(styleCache.has(id))return styleCache.get(id);
  const s=byId.get(id),parent=style(val(s,'basedOn'),depth+1),p=child(s,'pPr');
- const result={p:{...parent.p,...paraProps(p)},r:{...parent.r,...runProps(child(s,'rPr'))},num:child(p,'numPr')||parent.num};
+ const result={tabs:tabStops(parent.tabs||tabStops([],child(defaultPara,'pPr')),p),p:{...parent.p,...paraProps(p)},r:{...parent.r,...runProps(child(s,'rPr'))},num:child(p,'numPr')||parent.num};
  styleCache.set(id,result);return result
  }
  const baseRun={fontFamily:'"Times New Roman", serif',fontSize:'12pt',...runProps(child(defaultRun,'rPr'))};
@@ -1131,7 +1276,8 @@ async function readWord(buffer){
  const top=host===out;
  if(top&&(pending||css.breakBefore==='column')&&hasContent)hardBreak(host);
  if(top)pending=false;delete css.breakBefore;
- const tabs=kids(child(pp,'tabs')).map(n=>num(attr(n,'pos'))/15);
+ const tabs=tabStops(s.tabs||tabStops([],child(defaultPara,'pPr')),pp);
+ const tocStyle=/^(?:toc|оглавление|содержание)\s*\d*/i.test(id||'')||/^(?:toc|оглавление|содержание)\s*\d*/i.test(val(byId.get(id),'name')||'');
  let el=null,tab=0,afterBreak=false;
  function start(){
  el=document.createElement(heading?'h'+heading[1]:'p');Object.assign(el.style,css);host.append(el);
@@ -1163,8 +1309,10 @@ async function readWord(buffer){
  }
  if(k==='drawing'||k==='pict'){drawings++;continue}
  if(k==='tab'){
- const t=document.createElement('span');t.textContent='\t';el.append(t);
- if(tabs[tab]&&!el.textContent.trim()){el.style.textIndent=tabs[tab]+'px';t.remove()}tab++;span=null;continue
+ const available=tabs.filter(t=>t.pos>num(attr(child(pp,'ind'),'left')));
+ const right=available.find(t=>t.align==='right'&&t.leader&&t.leader!=='none');
+ const stop=(el.textContent.trim()&&right&&(!available[tab]||!available[tab].leader)&&tocStyle)?right:available[tab]||(tocStyle?tocStop:{});
+ el.append(tabMark(stop));tab++;span=null;continue
  }
  if(k==='br'||k==='cr'){el.append(document.createElement('br'));span=null;continue}
  if(!['t','noBreakHyphen','softHyphen'].includes(k))continue;
