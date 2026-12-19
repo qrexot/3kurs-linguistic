@@ -21,3 +21,6 @@ body[data-page=vault]:not(.awaiting-access) #main:has(.vault-page){
  body[data-page=vault] .topbar .reader-relogin span{display:none}
  body[data-page=vault] .topbar .reader-relogin{width:var(--top-action-size);justify-content:center}
 }
+@media(min-width:901px) and (max-width:1168px){
+ .side-nav a[href="vault.html"]{gap:8px;padding-right:7px;font-size:12.5px;white-space:nowrap}
+}

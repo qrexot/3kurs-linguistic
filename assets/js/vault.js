@@ -5,6 +5,12 @@ root.id='root';status.id='status';status.setAttribute('role','status');actions.i
 scope.append(root,status);
 const $=s=>scope.querySelector(s);
 const paths={
+ down:'M6 9l6 6 6-6',check:'M5 12l4 4L19 6',
+ sort:'M4 5h11M4 10h8M4 15h5M17 10v10m-4-4 4 4 4-4',
+ globe:'M21 12a9 9 0 1 1-18 0 9 9 0 1 1 18 0M3 12h18M12 3q-8 9 0 18 8-9 0-18',
+ otp:'M3 9V5q0-2 2-2h4m6 0h4q2 0 2 2v4m0 6v4q0 2-2 2h-4M9 21H5q-2 0-2-2v-4M7 12h.3m4.5 0h.3m4.5 0h.3',
+ tag:'M3 4h9l10 10-8 8L3 11z M8 8h.3',
+
  lock:'M6 10V7a6 6 0 0 1 12 0v3 M4 10h16v11H4z M12 14v3',
  key:'M14 13a6 6 0 1 0-3-3l-8 8v4h4v-3h3v-3z M17 7h.1',
  all:'M3 3h7v7H3z M14 3h7v7h-7z M3 14h7v7H3z M14 14h7v7h-7z',
@@ -122,8 +128,9 @@ function badge(x){
 function list(){
  const q=search.trim().toLowerCase(),items=session.items;
  const matches=(x,k)=>k==='trash'?x.trash:!x.trash&&(k==='all'||(k==='star'?x.star:x.type===k));
- $('#filters').innerHTML=Object.entries(filters).map(([k,v])=>'<option value="'+k+'">'+v+' · '+items.filter(x=>matches(x,k)).length+'</option>').join('');
- $('#filters').value=filter;
+ const counts=Object.entries(filters).map(([k,v])=>[k,v,items.filter(x=>matches(x,k)).length]);
+ $('#filters').innerHTML=icon(filter)+'<span>'+filters[filter]+'</span><b>'+counts.find(([k])=>k===filter)[2]+'</b>'+icon('down');
+ $('#choices').innerHTML=counts.map(([k,v,count])=>'<button type="button" data-a="filter-'+k+'" aria-pressed="'+(filter===k)+'">'+icon(k)+'<span>'+v+'</span>'+(filter===k?icon('check'):'')+'<b>'+count+'</b></button>').join('');
  const rows=items.filter(x=>matches(x,filter)&&[x.title,x.login,x.url].some(v=>v?.toLowerCase().includes(q))).sort((a,b)=>order==='recent'?b.updated-a.updated:a.title.localeCompare(b.title,'ru'));
  if(!rows.some(x=>x.id===selected))selected=rows[0]?.id||'';
  $('#rows').innerHTML=rows.map(x=>'<button type="button" data-a="item-'+esc(x.id)+'" aria-pressed="'+(selected===x.id)+'">'+badge(x)+'<span><b>'+esc(x.title)+'</b><small>'+esc(x.login||x.url||types[x.type])+'</small></span>'+(x.star?icon('star'):'')+'</button>').join('')||'<div class="empty">'+icon(q?'search':filter==='trash'?'trash':'key')+'<p>'+(q?'Ничего не найдено':filter==='trash'?'Корзина пуста':'Здесь пока нет записей')+'</p></div>';
@@ -132,7 +139,7 @@ function list(){
 function home(focus=false){
  mode='home';root.scrollTop=0;root.className='workspace'+(focus?' focus':'');
  actions.innerHTML=btn('change','key','Сменить мастер-пароль')+btn('lock','lock','Заблокировать');
- root.innerHTML='<section class="catalog"><div class="sidehead"><div class="toolbar"><h1>Хранилище</h1></div><label class="inline">'+icon('search')+'<input id="query" type="search" aria-label="Поиск записей" autocomplete="off" placeholder="Поиск записей"></label><div class="tools"><select id="filters" aria-label="Раздел хранилища"></select><button data-a="order" title="Сортировка">'+(order==='recent'?'Недавние':'А–Я')+'</button></div></div><div id="rows"></div><div class="create">'+btn('new','plus','Создать запись','primary',true)+'</div></section><article></article>';
+ root.innerHTML='<section class="catalog"><div class="sidehead"><div class="toolbar"><h1>Хранилище</h1></div><label class="inline">'+icon('search')+'<input id="query" type="search" aria-label="Поиск записей" autocomplete="off" placeholder="Поиск записей"></label><div class="tools"><div class="picker"><button type="button" id="filters" data-a="pick" aria-expanded="false" aria-controls="choices"></button><div id="choices" role="group" aria-label="Разделы хранилища" hidden></div></div><button data-a="order" title="Сортировка">'+icon('sort')+(order==='recent'?'Недавние':'А–Я')+'</button></div></div><div id="rows"></div><div class="create">'+btn('new','plus','Создать запись','primary',true)+'</div></section><article></article>';
  $('.sidehead .toolbar').append(actions);
  $('#query').value=search;list()
 }
@@ -152,7 +159,40 @@ function detail(){
 }
 function edit(x={}){
  clearInterval(clock);mode=x.id?'edit':'new';root.className='editor';root.scrollTop=0;actions.innerHTML=btn('lock','lock','Заблокировать');
- root.innerHTML='<form autocomplete="off" spellcheck="false"><div class="toolbar">'+btn('cancel','back','Назад')+'<h2>'+(x.id?'Изменить запись':'Новая запись')+'</h2></div><label>Тип записи<select id="type" '+(x.id?'disabled':'')+'><option value="login">Логин и пароль</option><option value="key">Ключ или токен</option><option value="note">Защищённая заметка</option></select></label><label>Название<input id="title" required maxlength="120" placeholder="Например, личная почта"></label><label class="loginOnly">Логин или почта<input id="login" maxlength="512" autocapitalize="off"></label><label class="credential" id="secretBox"></label><div class="loginOnly generator"><label>Длина <output id="length">24</output><input type="range" min="14" max="64" value="24" id="size"></label>'+btn('generate','refresh','Сгенерировать','',true)+'</div><label class="credential">Сайт<input id="url" maxlength="2048" autocapitalize="off" placeholder="https://"></label><label class="loginOnly">Секрет 2FA · Base32, SHA-1, 6 цифр, 30 с<input id="seed" type="password" autocomplete="new-password" maxlength="400" placeholder="Необязательно"></label><label>Заметка<textarea id="note" rows="4" maxlength="32000"></textarea></label><div class="foot">'+btn('cancel','','Отмена')+'<button class="primary">Сохранить</button></div></form>';
+ const labels={login:'Логин',key:'Ключ',note:'Заметка'};
+ root.innerHTML=`<form autocomplete="off" spellcheck="false">
+  <div class="toolbar">
+   ${btn('cancel','back','Назад')}
+   <h2>${x.id?'Изменить запись':'Новая запись'}</h2>
+   <input type="hidden" id="type">
+   <div class="segments" role="group" aria-label="Тип записи">
+    ${Object.entries(labels).map(([k,label])=>'<button type="button" '+(x.id?'disabled':'')+' data-a="type-'+k+'">'+icon(k)+'<span>'+label+'</span></button>').join('')}
+   </div>
+  </div>
+  <div class="panels">
+   <section class="card identity">
+    <h3>${icon('key')}<span id="category"></span></h3>
+    <label>Название<input id="title" required maxlength="120" placeholder="Например, личная почта"></label>
+    <label class="loginOnly">Логин или почта<input id="login" maxlength="512" autocapitalize="off" placeholder="Имя пользователя или email"></label>
+    <label class="credential" id="secretBox"></label>
+    <div class="loginOnly generator">
+     <label>Длина <output id="length">24</output><input type="range" min="14" max="64" value="24" id="size"></label>
+     ${btn('generate','refresh','Сгенерировать','',true)}
+    </div>
+    <label class="credential">Сайт<div class="inline">${icon('globe')}<input id="url" maxlength="2048" autocapitalize="off" placeholder="https://"></div></label>
+   </section>
+   <section class="card loginOnly auth">
+    <h3>${icon('otp')}Код 2FA</h3>
+    <label>Секретный ключ<input id="seed" type="password" autocomplete="new-password" maxlength="400" placeholder="Необязательно"></label>
+    <small>Base32 · SHA-1 · 6 цифр · 30 секунд</small>
+   </section>
+   <section class="card notes">
+    <h3><label for="note">${icon('note')}Заметка</label></h3>
+    <textarea id="note" rows="4" maxlength="32000" placeholder="Добавьте пояснение или коды восстановления"></textarea>
+   </section>
+  </div>
+  <div class="foot"><small>${icon('safe')}Шифрование на устройстве</small>${btn('cancel','','Отмена')}<button class="primary">${icon('check')}Сохранить</button></div>
+ </form>`;
  $('.editor .toolbar').append(actions);
  $('#type').value=x.type||({login:1,key:1,note:1}[filter]?filter:'login');
  for(const k of ['title','login','url','seed','note'])$('#'+k).value=x[k]||'';
@@ -160,9 +200,13 @@ function edit(x={}){
 }
 function fields(value=''){
  const t=$('#type').value;
+ root.dataset.kind=t;
+ $('#category').textContent=({login:'Данные для входа',key:'Ключ или токен',note:'Защищённая заметка'})[t];
+ scope.querySelectorAll('.segments button').forEach(el=>el.setAttribute('aria-pressed',String(el.dataset.a==='type-'+t)));
+
  scope.querySelectorAll('.loginOnly').forEach(e=>e.hidden=t!=='login');
  scope.querySelectorAll('.credential').forEach(e=>e.hidden=t==='note');
- $('#secretBox').innerHTML=t!=='login'?'Ключ или токен<textarea id="secret" rows="5" maxlength="32000" autocapitalize="off"></textarea>':'Пароль<div class="inline"><input id="secret" type="password" autocomplete="new-password" maxlength="2048">'+btn('peek-secret','eye','Показать пароль')+btn('copydraft','copy','Копировать пароль')+'</div>';
+ $('#secretBox').innerHTML=t!=='login'?'Значение ключа<textarea id="secret" rows="5" maxlength="32000" autocapitalize="off"></textarea>':'Пароль<div class="inline"><input id="secret" placeholder="Введите пароль" type="password" autocomplete="new-password" maxlength="2048">'+btn('peek-secret','eye','Показать пароль')+btn('copydraft','copy','Копировать пароль')+'</div>';
  $('#secret').value=value
 }
 async function commit(token,x,remove=false,keepOpen=false){
@@ -210,9 +254,19 @@ scope.addEventListener('click',async e=>{
  if(verb==='peek'){const input=$('#'+k),reveal=input.type==='password';input.type=reveal?'text':'password';b.innerHTML=icon(reveal?'hide':'eye');b.title=reveal?'Скрыть пароль':'Показать пароль';b.setAttribute('aria-label',b.title);return}
  if(!session)return;
  const x=current();
+ if(a==='pick'){showFilters($('#choices').hidden);return}
+ if(verb==='filter'){
+  showFilters(false);filter=k;search='';$('#query').value='';selected='';list();$('#rows').scrollTop=0;$('#filters').focus();return
+ }
+ if(verb==='type'){
+  if(mode!=='new'||k===$('#type').value)return;
+  const value=$('#secret').value;
+  if(k==='login'&&(/[\r\n]/.test(value)||value.length>2048)){say('Для многострочного ключа выберите тип «Ключ или токен».');return}
+  $('#type').value=k;fields(value);return
+ }
  if(verb==='item'){selected=a.slice(5);root.classList.add('focus');list()}
  else if(a==='back')root.classList.remove('focus');
- else if(a==='order'){order=order==='recent'?'alpha':'recent';b.textContent=order==='recent'?'Недавние':'А–Я';list()}
+ else if(a==='order'){order=order==='recent'?'alpha':'recent';b.innerHTML=icon('sort')+(order==='recent'?'Недавние':'А–Я');list()}
  else if(a==='change'){clearInterval(clock);actions.innerHTML=btn('lock','lock','Заблокировать');gate(true)}
  else if(a==='new')edit();
  else if(a==='edit')edit(x);
@@ -233,16 +287,21 @@ scope.addEventListener('click',async e=>{
 });
 scope.addEventListener('input',e=>{
  if(e.target.id==='query'){search=e.target.value;list();$('#rows').scrollTop=0}
- if(e.target.id==='size')$('#length').textContent=e.target.value
+ if(e.target.id==='size'){$('#length').textContent=e.target.value;e.target.style.setProperty('--fill',((e.target.value-14)*2)+'%')}
 });
-scope.addEventListener('change',e=>{if(e.target.id==='filters'){
- filter=e.target.value;search='';$('#query').value='';selected='';list();$('#rows').scrollTop=0
- }
- if(e.target.id==='type'){
-   const value=$('#secret').value;
-   if(e.target.value==='login'&&(/[\r\n]/.test(value)||value.length>2048)){e.target.value='key';say('Для многострочного ключа выберите тип «Ключ или токен».');return}
-   fields(value)
- }});
+function showFilters(open){
+ const panel=$('#choices');if(!panel)return;
+ panel.hidden=!open;
+ $('#filters').setAttribute('aria-expanded',String(open));
+ if(open)panel.querySelector('[aria-pressed=true]').focus({preventScroll:true})
+}
+function outside(e){
+ if(!e.target.closest?.('.picker'))showFilters(false)
+}
+scope.addEventListener('pointerdown',outside);
+scope.addEventListener('focusin',outside);
+document.addEventListener('pointerdown',e=>{if(e.target!==scope.host)showFilters(false)},{signal});
+scope.addEventListener('focusout',e=>{if(e.relatedTarget&&!scope.contains(e.relatedTarget))showFilters(false)});
 for(const event of ['pointerdown','keydown','input','wheel','touchstart'])scope.addEventListener(event,active,{capture:true,passive:true});
 document.addEventListener('visibilitychange',()=>{
  if(document.hidden){hiddenAt=Date.now();if(session&&mode==='home')detail();
@@ -254,6 +313,16 @@ scope.addEventListener('touchstart',e=>{
 },{passive:true});
 scope.addEventListener('keydown',e=>{
  e.stopPropagation();
+ if(e.target.closest('.picker')){
+  const panel=$('#choices');
+  if(['ArrowDown','ArrowUp','Home','End'].includes(e.key)){
+   e.preventDefault();
+   if(panel.hidden){showFilters(true);return}
+   const choices=Array.from(panel.children),i=choices.indexOf(e.target),n=choices.length;
+   choices[e.key==='Home'?0:e.key==='End'?n-1:(i+(e.key==='ArrowDown'?1:n-1))%n].focus();return
+  }
+  if(e.key==='Escape'&&!panel.hidden){e.preventDefault();showFilters(false);$('#filters').focus();return}
+ }
  if(e.key==='Escape'&&!busy){
   if(mode==='edit'||mode==='new'||mode==='change')home(mode==='edit');
   else if(root.classList.contains('focus'))root.classList.remove('focus');
