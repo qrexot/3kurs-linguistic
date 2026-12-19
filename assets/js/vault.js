@@ -257,11 +257,34 @@ const option=(value,label)=>'<option value="'+esc(value)+'">'+esc(label)+'</opti
 const vaultName=id=>session.org.vaults.find(v=>v.id===id)?.name||'Основной';
 const foldersFor=v=>session.org.folders.filter(f=>f.vault===v);
 function spaceBar(){
- const bar=document.createElement('div');bar.className='vault-spaces';
- bar.innerHTML='<label>Сейф<select id="vault-view">'+option('*','Все сейфы')+option('','Основной')+session.org.vaults.map(v=>option(v.id,v.name)).join('')+'</select></label>'+btn('spaces','folder','Управление сейфами и папками')+'<label>Папка<select id="folder-view">'+option('','Все папки')+(viewVault==='*'?[]:foldersFor(viewVault)).map(f=>option(f.id,f.name)).join('')+'</select></label>';
- bar.querySelector('#vault-view').value=viewVault;
- const f=bar.querySelector('#folder-view');f.value=viewFolder;f.disabled=viewVault==='*';
+ const bar=document.createElement('div');bar.className='vault-location';
+ const title=viewVault==='*'?'Все сейфы':vaultName(viewVault);
+ const folder=session.org.folders.find(f=>f.id===viewFolder);
+ bar.innerHTML='<button type="button" id="space-trigger" class="space-trigger" data-a="location" aria-haspopup="dialog" aria-expanded="false" aria-controls="location-picker"><span class="location-mark">'+icon(folder?'folder':'safe')+'</span><span class="location-text"><small>Расположение</small><strong>'+esc(folder?folder.name:title)+'</strong>'+(folder?'<small class="location-parent">'+esc(title)+'</small>':'')+'</span>'+icon('down')+'</button>';
  return bar
+}
+function openLocation(){
+ if(mode!=='home'||$('#location-picker'))return;
+ const d=document.createElement('dialog');
+ d.id='location-picker';d.className='location-dialog';d.setAttribute('aria-labelledby','location-title');
+ const rowFor=(name,subtitle,id,folder,ic)=>{
+  const on=id===viewVault&&folder===viewFolder;
+  return '<button type="button" class="location-option'+(folder?' is-folder':'')+'" data-a="locate" data-vault="'+esc(id)+'" data-folder="'+esc(folder)+'" aria-pressed="'+on+'"><span class="location-icon">'+icon(ic)+'</span><span class="location-name"><strong>'+esc(name)+'</strong>'+(subtitle?'<small>'+esc(subtitle)+'</small>':'')+'</span>'+(on?'<span class="location-current">'+icon('check')+'</span>':'')+'</button>';
+ };
+ d.innerHTML='<header class="location-head"><div><h2 id="location-title">Сейфы и папки</h2><p>Выбери, какие записи показать</p></div><button type="button" data-a="location-close" class="location-close" aria-label="Закрыть">×</button></header><div class="location-scroll">'+rowFor('Все сейфы','Записи из всех расположений','*','','safe')+'<p class="location-kicker">Личные сейфы</p>'+[{id:'',name:'Основной'},...session.org.vaults].map(v=>'<div class="location-group">'+rowFor(v.name,'',v.id,'','lock')+foldersFor(v.id).map(f=>rowFor(f.name,'',v.id,f.id,'folder')).join('')+'</div>').join('')+'</div><footer class="location-foot">'+btn('spaces','folder','Управление сейфами и папками','location-manage',true)+'</footer>';
+ root.append(d);
+ d.addEventListener('cancel',e=>{e.preventDefault();closeLocation()});
+ d.addEventListener('click',e=>{if(e.target===d)closeLocation()});
+ d.showModal();
+ $('#space-trigger')?.setAttribute('aria-expanded','true');
+ d.querySelector('.location-option[aria-pressed="true"]')?.focus()
+}
+function closeLocation(restore=true){
+ const d=$('#location-picker');if(!d)return;
+ d.close();d.remove();
+ const trigger=$('#space-trigger');
+ trigger?.setAttribute('aria-expanded','false');
+ if(restore)trigger?.focus({preventScroll:true})
 }
 function editSpaces(){
  clearInterval(clock);mode='spaces';root.className='editor space-editor';root.scrollTop=0;
@@ -470,7 +493,14 @@ scope.addEventListener('click',async e=>{
   });return
  }
  const x=current();
- if(a==='spaces'){editSpaces();return}
+ if(a==='location'){openLocation();return}
+ if(a==='location-close'){closeLocation();return}
+ if(a==='locate'){
+  viewVault=b.dataset.vault;viewFolder=b.dataset.folder;
+  selected='';filter='all';closeLocation(false);home();
+  $('#space-trigger')?.focus({preventScroll:true});return
+ }
+ if(a==='spaces'){closeLocation(false);editSpaces();return}
  if(verb==='rename'){
   const id=a.slice(7),folder=session.org.folders.find(v=>v.id===id),obj=folder||session.org.vaults.find(v=>v.id===id);
   if(!obj)return;
@@ -519,12 +549,6 @@ scope.addEventListener('click',async e=>{
 });
 scope.addEventListener('change',e=>{
  const id=e.target.id;
- if(id==='vault-view'||id==='folder-view'){
-  if(id==='vault-view'){viewVault=e.target.value;viewFolder=''}
-  else viewFolder=e.target.value;
-  selected='';filter='all';home();
-  $('#'+id)?.focus({preventScroll:true});return
- }
  if(id==='entry-vault'){editFolders();return}
  if(id==='group-type'){$('#group-parent').hidden=e.target.value!=='folder';return}
  if(id==='entry-files'){
@@ -576,6 +600,7 @@ scope.addEventListener('keydown',e=>{
   }
   if(e.key==='Escape'&&!panel.hidden){e.preventDefault();showFilters(false);$('#filters').focus();return}
  }
+ if(e.key==='Escape'&&$('#location-picker')?.open){e.preventDefault();closeLocation();return}
  if(e.key==='Escape'&&!busy){
   if(mode==='edit'||mode==='new'||mode==='change'||mode==='spaces'||mode==='device'){cancelDevice();home(mode==='edit')}
   else if(root.classList.contains('focus'))root.classList.remove('focus');

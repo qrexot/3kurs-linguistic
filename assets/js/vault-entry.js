@@ -14,11 +14,11 @@ window.VaultPage=(()=>{
    host.className='vault-page';host.setAttribute('aria-label','Пароли и ключи');
    const scope=host.attachShadow({mode:'closed'});
    const abort=new AbortController(),current=view={host,abort};
-   scope.innerHTML='<link rel="stylesheet" href="assets/css/vault.css?v=vault-device1"><div class="loading" role="status">Открываем хранилище…</div>';
+   scope.innerHTML='<link rel="stylesheet" href="assets/css/vault.css?v=vault-location1"><div class="loading" role="status">Открываем хранилище…</div>';
    const css=scope.querySelector('link');
    const ready=new Promise((resolve,reject)=>{css.onload=resolve;css.onerror=reject});
    main.replaceChildren(host);
-   Promise.all([ready,import('./vault.js?v=vault-device1')]).then(([,module])=>{
+   Promise.all([ready,import('./vault.js?v=vault-location1')]).then(([,module])=>{
      if(view!==current||!host.isConnected)return;
      scope.querySelector('.loading').remove();
      current.lock=module.mount(scope,abort.signal)
