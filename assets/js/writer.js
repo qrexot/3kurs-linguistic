@@ -12,7 +12,7 @@ async function openDocument(fn){
 const rpc=(op,args={})=>parent.DB.rpc('writer_v1',{op,args});
 let doc,filter='Все',folder='',query='',order='По дате',timer,banner,range,writing;
 function note(msg){clearTimeout(banner);$('#notice').textContent=msg;banner=setTimeout(()=>$('#notice').textContent='',4500)}
-function error(e){return /quota/.test(e.message)?'Хранилище заполнено':/conflict/.test(e.message)?'Есть другая версия. Сохраните копию через «Файл».':'Ошибка сохранения или доступа. Проверьте соединение и вход.'}
+function error(e){if(/writer_no_embedded_images/.test(e.message))return 'Картинки можно добавить только по HTTPS-ссылке';return /quota/.test(e.message)?'Хранилище заполнено':/conflict/.test(e.message)?'Есть другая версия. Сохраните копию через «Файл».':'Ошибка сохранения или доступа. Проверьте соединение и вход.'}
 function run(fn){return async e=>{try{await fn(e)}catch(ex){note(error(ex))}}}
 const paths={
  close:'M6 6l12 12M18 6L6 18',back:'M20 12H4m7-7-7 7 7 7',
@@ -54,7 +54,7 @@ function ask(title,detail,yes,fields=[],danger=false){
 }
 function choices(title,items){
  modal(title,'<div class="menu"></div>');
- const icons={'Восстановить':'undo','Удалить навсегда':'trash','Переместить':'folder','Создать копию':'copy','В корзину':'trash','Закрыть доступ':'lock','Сохранить':'check','Сохранить копию':'copy','Скачать DOCX':'down','Текст TXT':'file','Печать / PDF':'print','Найти и заменить':'search','Подпись':'pen','Картинка':'photo','Таблица':'grid','Ссылка':'link','Дата':'file','Линия':'plus'};
+ const icons={'Восстановить':'undo','Удалить навсегда':'trash','Переместить':'folder','Создать копию':'copy','В корзину':'trash','Закрыть доступ':'lock','Сохранить':'check','Сохранить копию':'copy','Скачать DOCX':'down','Текст TXT':'file','Печать / PDF':'print','Найти и заменить':'search','Подпись':'pen','Изображение по ссылке':'photo','Таблица':'grid','Ссылка':'link','Дата':'file','Линия':'plus'};
  for(const [name,fn] of Object.entries(items)){
  const b=document.createElement('button'),k=icons[name]||'photo';b.innerHTML=ico(k)+esc(name);if(k==='trash')b.className='warn';b.onclick=run(()=>{dlg.close();return fn()});dlg.querySelector('.menu').append(b)}
 }
@@ -89,12 +89,6 @@ function enhance(scope){
  })
 }
 function options(list,current){return list.map(t=>'<option '+(t===current?'selected':'')+'>'+esc(t)+'</option>').join('')}
-const templates={
- 'Новый файл':'<p><br></p>',
- 'Конспект':'<h1>Тема лекции</h1><p>'+new Date().toLocaleDateString('ru')+'</p><h2>Основные понятия</h2><ul><li>Термин — определение</li></ul><h2>Примеры</h2><p><br></p><h2>Выводы</h2><p><br></p>',
- 'Заявление':'<p style="text-align:right">Декану факультета<br>от студента группы</p><h2 style="text-align:center">Заявление</h2><p>Прошу </p><p><br></p><p>Дата __________________</p><p>Подпись </p>',
- 'Реферат':'<p style="text-align:center">Абхазский государственный университет</p><br><br><h1 style="text-align:center">Реферат</h1><p style="text-align:center">Тема работы</p><p style="text-align:right">Выполнил(а) </p><h2>Введение</h2><p><br></p><h2>Основная часть</h2><p><br></p><h2>Заключение</h2><p><br></p><h2>Список литературы</h2>'
-};
 const size=n=>n<1024? n+' Б':n<1048576?Math.ceil(n/1024)+' КБ':(n/1048576).toFixed(2)+' МБ';
 async function create(title,body,dir=folder){
  if(new Blob([body]).size>4194304)return note('Документ превышает 4 МБ');
@@ -106,11 +100,11 @@ async function home(){
  doc=null;root.className='library';
  const dirs=[...new Set(files.filter(d=>!d.trashed).map(d=>d.folder).filter(Boolean))].sort();
  if(!dirs.includes(folder))folder='';
- root.innerHTML=`<header><div class="grow"><h1>Документы</h1><small>Личное хранилище</small></div><div class="muted">‎${size(used)} из 50 МБ<div class="meter"><div style="width:${used/524288.0}%"></div></div>${files.length} из 500 файлов</div></header>
- <div class="templates">${Object.keys(templates).map((t,i)=>'<button><span class="mini">'+(i?'<i></i><i></i><i></i><i></i>':'+')+'</span>'+t+'</button>').join('')}</div>
- <div class="row filters"><label class="search grow">${ico("search")}<input class="grow" type="search" placeholder="Поиск по названию" value="${esc(query)}"></label><button id="import">${ico("up")}Импорт</button><select id="order" aria-label="Сортировка">${options(['По дате','По имени','По размеру'],order)}</select></div>
+ root.innerHTML=`<header><div class="grow"><h1>Документы</h1><small>Мои файлы</small></div><div class="muted">‎${size(used)} из 50 МБ<div class="meter"><div style="width:${used/524288.0}%"></div></div>${files.length} из 500 файлов</div></header>
+
+ <div class="row filters"><label class="search grow">${ico("search")}<input class="grow" type="search" placeholder="Поиск по названию" value="${esc(query)}"></label><button id="import">${ico("up")}Импорт</button><button class="primary" id="new-word">${ico("plus")}Создать Word</button><select id="order" aria-label="Сортировка">${options(['По дате','По имени','По размеру'],order)}</select></div>
  <div class="strip"><select aria-label="Папка" id="dir"><option value="">Все папки</option>${options(dirs,folder)}</select>${['Все','Избранное','По ссылке','Корзина'].map(t=>'<button class="'+(t===filter?'on':'')+'">'+t+'</button>').join('')}</div><div id="files"></div>`;
- root.querySelectorAll('.templates button').forEach((b,i)=>b.onclick=run(()=>{let t=b.textContent.replace('+','');return openDocument(()=>create(i?t:'Без названия',templates[t]))}));
+ $('#new-word').onclick=run(()=>openDocument(()=>create('Без названия','<p><br></p>')));
  $('#import').onclick=()=>pick('.txt,.docx',async f=>{
  if(f.size>8388608)return note('Файл больше 8 МБ');
  const word=/\.docx$/i.test(f.name);
@@ -126,7 +120,7 @@ async function home(){
  const list=files.filter(d=>d.trashed===(filter==='Корзина')&&(filter!=='Избранное'||d.starred)&&(filter!=='По ссылке'||d.shared)&&(!folder||folder===d.folder)&&d.title.toLowerCase().includes(query.toLowerCase()));
  if(order==='По имени')list.sort((a,b)=>a.title.localeCompare(b.title,'ru'));
  if(order==='По размеру')list.sort((a,b)=>b.bytes-a.bytes);
- $('#files').innerHTML=list.length?'':'<div class="empty">'+ico(files.length?'search':'file')+(files.length?'Здесь пока нет документов':'Выберите шаблон или импортируйте DOCX или TXT')+'</div>';
+ $('#files').innerHTML=list.length?'':'<div class="empty">'+ico(files.length?'search':'file')+(files.length?'Здесь пока нет документов':'Создайте документ Word или импортируйте DOCX или TXT')+'</div>';
  for(const d of list){
  const row=document.createElement('div');row.className='file';
  row.innerHTML=`<button title="${d.trashed?'Восстановить':'Избранное'}" class="accent">${d.trashed?'↶':d.starred?'★':'☆'}</button><button class="grow">${esc(d.title)}<small>${d.shared?'По ссылке · ':''}${d.folder?esc(d.folder)+' · ':''}${new Date(d.modified).toLocaleString('ru',{day:'numeric',month:'short',hour:'2-digit',minute:'2-digit'})} · ${size(d.bytes)}</small></button><button title="Действия">•••</button>`;
@@ -147,6 +141,10 @@ async function home(){
  }draw();enhance(root)
 }
 // Rebuild only supported elements in a fresh tree, including for guest views.
+function imageURL(raw){
+ if(!raw||raw.length>2048||!/^https:\/\//i.test(raw))return '';
+ try{const u=new URL(raw);return u.hostname&&u.protocol==='https:'&&!u.username&&!u.password?u.href:''}catch{return ''}
+}
 function clean(html){
  const tpl=document.createElement('template');tpl.innerHTML=html;
  function visit(n,out,depth){
@@ -156,7 +154,10 @@ function clean(html){
  let tag=n.localName;
  if(!/^(p|div|br|span|b|i|strong|em|u|s|strike|sup|sub|ul|ol|li|h[1-6]|table|tbody|thead|tr|td|th|blockquote|hr|a|font|img|pre|code|mark)$/.test(tag))return;
  const el=document.createElement(tag);
- if(tag==='img'){if(!/^data:image\/(png|jpeg|webp);base64,[a-z0-9+/=]+$/i.test(n.getAttribute('src')))return;el.src=n.getAttribute('src');el.width=Math.min(720,n.width||250)}
+ if(tag==='img'){
+ const src=imageURL(n.getAttribute('src'));if(!src)return;
+ el.referrerPolicy='no-referrer';el.alt='Изображение по ссылке';el.width=Math.min(720,n.width||420);el.src=src
+ }
  if(tag==='a'&&/^https?:\/\//i.test(n.getAttribute('href'))){el.href=n.href;el.rel='noopener noreferrer';el.target='_blank'}
  if(tag==='font')for(const k of ['size','face','color'])if(n.hasAttribute(k))el.setAttribute(k,n.getAttribute(k));
  if(n.hasAttribute('align'))el.style.textAlign=n.getAttribute('align');
@@ -199,11 +200,11 @@ function edit(d){
  doc=d;range=null;root.className='editor';window.scrollTo(0,0);
  root.innerHTML=`<header><button id="back" title="Мои документы">←</button><input id="title" class="grow" aria-label="Название документа" maxlength="160" value="${esc(d.title)}"><button id="file">Файл</button><button id="share" class="primary">Поделиться</button></header>
  <div class="strip tools" role="toolbar"></div><div class="desk"><article class="paper" spellcheck="true" contenteditable="true" aria-label="Документ"></article></div>
- <footer class="row"><span class="grow" id="status">Сохранено</span><span id="count"></span><select aria-label="Масштаб" id="zoom">${options(['75%','90%','100%','125%','150%'],'100%')}</select></footer>`;
+ <footer class="row"><span class="grow" id="status">Сохранено</span><span id="count"></span><select aria-label="Масштаб" id="zoom">${options(['Авто','75%','90%','100%','125%','150%','175%','200%'],'Авто')}</select></footer>`;
  paper().innerHTML=clean(d.body);count();
  $('#title').oninput=paper().oninput=change;
  $('#title').onfocus=()=>$('#title').select();
- $('#zoom').onchange=e=>paper().style.zoom=e.target.value;
+ $('#zoom').onchange=e=>{paper().style.zoom=e.target.value==='Авто'?'':e.target.value};
  $('#back').onclick=run(async()=>{await save();if(!window.writerDirty)await home()});
  $('#share').onclick=run(share);
  $('#file').onclick=()=>choices('Файл',{
@@ -215,8 +216,14 @@ function edit(d){
  document.onselectionchange=()=>{const s=getSelection();if(s.rangeCount&&paper()?.contains(s.getRangeAt(0).commonAncestorContainer)){
  range=s.getRangeAt(0).cloneRange();for(const b of root.querySelectorAll('[data-command]'))b.classList.toggle('on',document.queryCommandState(b.dataset.command))
  }};
- paper().onpaste=e=>{e.preventDefault();let image=[...e.clipboardData.files].find(f=>f.type.startsWith('image/'));if(image)return insertImage(image).catch(()=>note('Не удалось вставить изображение'));cmd('insertText',e.clipboardData.getData('text/plain'))};
- paper().ondrop=e=>e.preventDefault();
+ paper().onpaste=e=>{
+ e.preventDefault();
+ const t=e.clipboardData.getData('text/plain');
+ if(t)cmd('insertText',t);
+ else if(e.clipboardData.files.length)note('Для картинки выберите «Вставка → Изображение по ссылке»')
+ };
+ paper().ondrop=e=>{e.preventDefault();note('Добавить картинку можно только по HTTPS-ссылке')};
+ paper().addEventListener('beforeinput',e=>{if(e.inputType==='insertFromDrop'||e.inputType==='insertFromPaste')e.preventDefault()});
  paper().onclick=e=>{if(e.target.tagName==='IMG')choices('Ширина изображения',Object.fromEntries([120,220,360,560].map(n=>[n+' px',()=>{e.target.width=n;change()}])))};
  const bar=$('.tools');
  function tool(label,hint,action){
@@ -229,7 +236,7 @@ function edit(d){
  }
  tool('↶','Отменить','undo');tool('↷','Повторить','redo');
  tool('Вставка','Вставить объект',()=>choices('Вставка',{
- 'Подпись':signature,'Картинка':()=>pick('image/jpeg,image/png,image/webp',insertImage),
+ 'Подпись':signature,'Изображение по ссылке':linkedImage,
  'Таблица':async()=>{const [r,c]=await ask('Вставить таблицу','','Вставить',[['Строки',3,'number',30],['Столбцы',3,'number',10]])||[];if(r>0&&r<=30&&c>0&&c<=10)cmd('insertHTML','<table>'+('<tr>'+'<td><br></td>'.repeat(c)+'</tr>').repeat(r)+'</table><p><br></p>')},
  'Ссылка':async()=>{const [u]=await ask('Вставить ссылку','','Вставить',[['Адрес сайта','','url']])||[];if(/^https?:\/\/.+/i.test(u)){if(!range||range.collapsed)cmd('insertHTML','<a href="'+esc(u)+'">'+esc(u)+'</a>');else cmd('createLink',u)}},
  'Дата':()=>cmd('insertText',new Date().toLocaleDateString('ru')),'Линия':()=>cmd('insertHorizontalRule')
@@ -267,20 +274,16 @@ async function share(){
  if(doc.token){$('#url').value=location.href.split(/[?#]/)[0]+'#'+doc.token;$('#url').onclick=e=>e.target.select();$('#copy').onclick=async e=>{$('#url').select();try{await navigator.clipboard.writeText($('#url').value);e.target.textContent='Скопировано'}catch{e.target.textContent='Скопируйте выделенный адрес'}}}
  $('#toggle').onclick=run(async e=>{e.target.disabled=true;root.inert=true;dlg.close();try{const r=await rpc(doc.token?'private':'share',{id:doc.id,rev:doc.rev});doc.rev=r.rev;doc.token=r.token;await share()}finally{root.inert=false}})
 }
-function signature(){
- modal('Подпись','<canvas width="900" height="340"></canvas><p class="muted">Распишитесь пальцем или мышью. Вставляется рисунок без проверки личности и цифрового сертификата.</p><div class="row"><button id="clear">Очистить</button><button class="primary" id="sign" disabled>Вставить</button></div>');
- const c=$('canvas'),ctx=c.getContext('2d');ctx.lineWidth=5;ctx.lineCap='round';ctx.strokeStyle='#152c69';
- function point(e){let r=c.getBoundingClientRect();return [(e.clientX-r.left)*900/r.width,(e.clientY-r.top)*340/r.height]}
- c.onpointerdown=e=>{c.setPointerCapture(e.pointerId);ctx.beginPath();ctx.moveTo(...point(e))};
- c.onpointermove=e=>{if(c.hasPointerCapture(e.pointerId)&&e.buttons){ctx.lineTo(...point(e));ctx.stroke();$('#sign').disabled=false}};
- $('#clear').onclick=()=>{ctx.clearRect(0,0,900,340);$('#sign').disabled=true};
- $('#sign').onclick=()=>{dlg.close();cmd('insertHTML','<img width="220" alt="Подпись" src="'+c.toDataURL()+'">')}
+async function signature(){
+ const [name]=await ask('Текстовая подпись','В документ будет вставлено имя курсивом.','Вставить',[['Имя и фамилия','']])||[];
+ if(name)cmd('insertHTML','<i>'+esc(name)+'</i>&nbsp;')
 }
-async function insertImage(f){
- if(f.size>20971520)return note('Изображение больше 20 МБ');
- const img=await createImageBitmap(f),c=document.createElement('canvas'),scale=Math.min(1,1440/Math.max(img.width,img.height));
- c.width=img.width*scale;c.height=img.height*scale;let ctx=c.getContext('2d');ctx.fillStyle='white';ctx.fillRect(0,0,c.width,c.height);ctx.drawImage(img,0,0,c.width,c.height);img.close();
- cmd('insertHTML','<img width="'+Math.min(c.width,520)+'" src="'+c.toDataURL('image/jpeg',.85)+'">')
+async function linkedImage(){
+ const [address]=await ask('Изображение по ссылке','Хранится только адрес. При открытии документа браузер загрузит картинку с внешнего сайта. Используйте общедоступную прямую ссылку.','Вставить',[['HTTPS-ссылка','','url']])||[];
+ if(!address)return;
+ const src=imageURL(address);
+ if(!src)return note('Нужна HTTPS-ссылка до 2048 символов без логина и пароля');
+ cmd('insertHTML','<img referrerpolicy="no-referrer" alt="Изображение по ссылке" width="420" src="'+esc(src)+'">')
 }
 function download(blob,ext){const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=title()+'.'+ext;a.click();setTimeout(()=>URL.revokeObjectURL(a.href),30000)}
 async function guest(){
@@ -325,10 +328,10 @@ function wordFile(){
  }
  if(n.nodeType!==1)return;
  if(n.tagName==='IMG'){
- const id=++idx,path='media/image'+id+'.'+n.src.split(';')[0].split('/')[1],x=Math.min(n.width,590)*9525,y=Math.round(x*n.naturalHeight/(n.naturalWidth||1));
- files['word/'+path]=Uint8Array.from(atob(n.src.split(',')[1]),c=>c.charCodeAt(0));
- links+='<Relationship Id="i'+id+'" Type="'+rel+'/image" Target="'+path+'"/>';
- line+=`<w:r><w:drawing><wp:inline><wp:extent cx="${x}" cy="${y}"/><wp:docPr id="${id}" name="Picture ${id}"/><a:graphic><a:graphicData uri="${draw}picture"><pic:pic><pic:nvPicPr><pic:cNvPr id="${id}" name="Picture"/><pic:cNvPicPr/></pic:nvPicPr><pic:blipFill><a:blip r:embed="i${id}"/><a:stretch><a:fillRect/></a:stretch></pic:blipFill><pic:spPr><a:xfrm><a:off x="0" y="0"/><a:ext cx="${x}" cy="${y}"/></a:xfrm><a:prstGeom prst="rect"><a:avLst/></a:prstGeom></pic:spPr></pic:pic></a:graphicData></a:graphic></wp:inline></w:drawing></w:r>`;return
+ const url=imageURL(n.getAttribute('src'));if(!url)return;
+ const id=++idx,x=Math.min(n.width||420,590)*9525,y=Math.round(x*(n.naturalWidth?n.naturalHeight/n.naturalWidth:0.65));
+ links+='<Relationship Id="i'+id+'" Type="'+rel+'/image" TargetMode="External" Target="'+esc(url)+'"/>';
+ line+=`<w:r><w:drawing><wp:inline><wp:extent cx="${x}" cy="${y}"/><wp:docPr id="${id}" name="Picture ${id}"/><a:graphic><a:graphicData uri="${draw}picture"><pic:pic><pic:nvPicPr><pic:cNvPr id="${id}" name="Picture"/><pic:cNvPicPr/></pic:nvPicPr><pic:blipFill><a:blip r:link="i${id}"/><a:stretch><a:fillRect/></a:stretch></pic:blipFill><pic:spPr><a:xfrm><a:off x="0" y="0"/><a:ext cx="${x}" cy="${y}"/></a:xfrm><a:prstGeom prst="rect"><a:avLst/></a:prstGeom></pic:spPr></pic:pic></a:graphicData></a:graphic></wp:inline></w:drawing></w:r>`;return
  }
  if(n.tagName==='BR'){line+='<w:r><w:br/></w:r>';return}
  const block=/^(H[1-6]|DIV|P|LI|BLOCKQUOTE|TR|PRE|ARTICLE)$/.test(n.tagName);
