@@ -6,7 +6,7 @@
   try{
    const u=new URL(urlStr,location.href),vp=u.searchParams.get('view');
    if(vp==='military')return {page:'library',params:u.searchParams};
-   if(vp&&['library','subjects','saved','reader','privacy','chats','vault','archive'].includes(vp))return {page:vp,params:u.searchParams};
+   if(vp&&['library','subjects','saved','reader','privacy','chats','vault','docs','archive'].includes(vp))return {page:vp,params:u.searchParams};
    const path=u.pathname.split('/').pop().toLowerCase();
    if(path==='subjects.html')return {page:'subjects',params:u.searchParams};
    if(path==='vault.html')return {page:'vault',params:u.searchParams};
@@ -115,7 +115,7 @@
   window.addEventListener('resize',()=>{if(d.open&&!trigger.getClientRects().length)closeMobileMore()})
  }
  function updateChrome(p){
-  const titles={library:'Все лекции',archive:'Архив',subjects:'Предметы',saved:'Избранное',reader:'Чтение',privacy:'О сайте',chats:'Чаты',vault:'Пароли и ключи'};
+  const titles={library:'Все лекции',archive:'Архив',subjects:'Предметы',saved:'Избранное',reader:'Чтение',privacy:'О сайте',chats:'Чаты',docs:'Документы',vault:'Пароли и ключи'};
   const b=document.querySelector('.topbar .crumb b');if(b)b.textContent=titles[p]||'Все лекции';
   const section=p==='reader'?(subjectArchived(current?.subject_id)?'archive':'library'):p;
   document.querySelectorAll('.side-nav a, .mobile-nav a, .side-bottom a, .mobile-more-links a').forEach(a=>{
@@ -127,13 +127,13 @@
   $('#mobile-more-trigger')?.classList.toggle('active',!mobilePrimary.includes(section));
  }
  function shell(){
-  const nav=[['library','index.html','grid','Все лекции'],['subjects','subjects.html','book','Предметы'],['archive','index.html?view=archive','archive','Архив'],['chats','chats.html','chat','Чаты'],['saved','saved.html','star','Избранное'],['vault','vault.html','lock','Пароли и ключи']];
+  const nav=[['library','index.html','grid','Все лекции'],['subjects','subjects.html','book','Предметы'],['archive','index.html?view=archive','archive','Архив'],['chats','chats.html','chat','Чаты'],['saved','saved.html','star','Избранное'],['vault','vault.html','lock','Пароли и ключи'],['docs','index.html?view=docs','file','Документы']];
   const navLinks=nav.map(([id,file,ic,label])=>{const on=page===id||(page==='reader'&&id==='library');return `<a href="${file}" class="${on?'active':''}" ${on?'aria-current="page"':''}>${icon(ic)}<span>${label}</span></a>`});
   const links=navLinks.join('');
   const primary=mobilePrimary.map(id=>navLinks[nav.findIndex(entry=>entry[0]===id)]).join('');
-  const mobileExtra=[nav[2],nav[4],['privacy','privacy.html','file','О сайте'],nav[5]];
+  const mobileExtra=[nav[6],nav[2],nav[4],['privacy','privacy.html','file','О сайте'],nav[5]];
   const extras=mobileExtra.map(([id,file,ic,label])=>`<a href="${file}" ${page===id?'class="active" aria-current="page"':''}>${icon(ic)}<span>${label}</span>${navCheck}</a>`).join('');
-  $('#app').innerHTML=`<a class="skip-link" href="#main">К материалам</a><aside class="sidebar"><a class="side-mark" href="index.html" aria-label="Материалы занятий"><div class="mark">${icon('sparkle')}</div><span>Материалы</span></a><div class="nav-label">БИБЛИОТЕКА</div><nav class="side-nav" aria-label="Основная навигация">${links}</nav><div class="side-bottom"><a href="privacy.html" ${page==='privacy'?'aria-current="page"':''}><span class="side-about-icon" aria-hidden="true">${icon('file')}</span><span>О сайте</span></a></div></aside><div class="shell"><header class="topbar"><div class="crumb"><a class="crumb-root" href="index.html">Материалы</a> ${icon('chevron')} <b>${({library:'Все лекции',archive:'Архив',subjects:'Предметы',saved:'Избранное',reader:'Чтение',privacy:'О сайте',chats:'Чаты',vault:'Пароли и ключи'})[page]}</b></div><div class="top-right"><button class="reader-relogin" type="button" hidden title="Выйти и войти под другим аккаунтом" aria-label="Выйти и войти под другим аккаунтом">${icon('out')}<span>Выйти</span></button></div></header><main class="content" id="main" tabindex="-1">${UI.skeleton(page)}</main></div><nav class="mobile-nav" aria-label="Основная навигация на телефоне">${primary}<button id="mobile-more-trigger" type="button" class="${page==='reader'||mobilePrimary.includes(page)?'':'active'}" aria-haspopup="dialog" aria-controls="mobile-more-dialog" aria-expanded="false" aria-label="Ещё">${moreIcon}</button></nav><dialog id="mobile-more-dialog" aria-labelledby="mobile-more-title"><div class="mobile-more-head"><h2 id="mobile-more-title">Ещё разделы</h2><button id="mobile-more-close" type="button" aria-label="Закрыть меню">${closeIcon}</button></div><nav class="mobile-more-links" aria-label="Дополнительные разделы">${extras}</nav></dialog>`;
+  $('#app').innerHTML=`<a class="skip-link" href="#main">К материалам</a><aside class="sidebar"><a class="side-mark" href="index.html" aria-label="Материалы занятий"><div class="mark">${icon('sparkle')}</div><span>Материалы</span></a><div class="nav-label">БИБЛИОТЕКА</div><nav class="side-nav" aria-label="Основная навигация">${links}</nav><div class="side-bottom"><a href="privacy.html" ${page==='privacy'?'aria-current="page"':''}><span class="side-about-icon" aria-hidden="true">${icon('file')}</span><span>О сайте</span></a></div></aside><div class="shell"><header class="topbar"><div class="crumb"><a class="crumb-root" href="index.html">Материалы</a> ${icon('chevron')} <b>${({library:'Все лекции',archive:'Архив',subjects:'Предметы',saved:'Избранное',reader:'Чтение',privacy:'О сайте',chats:'Чаты',docs:'Документы',vault:'Пароли и ключи'})[page]}</b></div><div class="top-right"><button class="reader-relogin" type="button" hidden title="Выйти и войти под другим аккаунтом" aria-label="Выйти и войти под другим аккаунтом">${icon('out')}<span>Выйти</span></button></div></header><main class="content" id="main" tabindex="-1">${UI.skeleton(page)}</main></div><nav class="mobile-nav" aria-label="Основная навигация на телефоне">${primary}<button id="mobile-more-trigger" type="button" class="${page==='reader'||mobilePrimary.includes(page)?'':'active'}" aria-haspopup="dialog" aria-controls="mobile-more-dialog" aria-expanded="false" aria-label="Ещё">${moreIcon}</button></nav><dialog id="mobile-more-dialog" aria-labelledby="mobile-more-title"><div class="mobile-more-head"><h2 id="mobile-more-title">Ещё разделы</h2><button id="mobile-more-close" type="button" aria-label="Закрыть меню">${closeIcon}</button></div><nav class="mobile-more-links" aria-label="Дополнительные разделы">${extras}</nav></dialog>`;
  }
  let catalogLoaded=false;
  async function loadCatalog(){
@@ -187,7 +187,17 @@
   return pending||Chats.prepare(peer);
  }
 
+ function openWriter(){
+  const frame=document.createElement('iframe');
+  frame.title='Документы';frame.src='writer.html';
+  frame.style.cssText='display:block;width:100%;height:calc(100dvh - 158px);min-height:340px;border:0';
+  $('#main').replaceChildren(frame);
+ }
  async function navigateTo(href,{replace=false,pop=false,swipe=0}={}){
+  if(page==='docs' && $('#main iframe')?.contentWindow?.writerDirty){
+    if(pop)history.pushState({},'',routePath);
+    toast('Сначала сохраните документ');return;
+  }
   if(locked||!accessReady)return;
   closeMobileMore();
   const target=new URL(href,location.href);
@@ -205,7 +215,7 @@
   let outgoing=null;
   try{
    const [,content]=await Promise.all([
-    ['chats','vault'].includes(nextPage)?null:loadCatalog(),
+    ['chats','vault','docs'].includes(nextPage)?null:loadCatalog(),
     nextPage==='privacy'?loadAbout().then(info=>({info}),error=>({error})):
     nextPage==='chats'?prepareChatRoute(chatPeer):null
    ]);
@@ -221,6 +231,7 @@
     if(request!==navigationId||locked){if(routeMotion===outgoing)stopRouteMotion();return}
    }else stopRouteMotion();
 
+   if(page==='docs' && $('#main iframe')?.contentWindow?.writerDirty){stopRouteMotion();if(pop)history.pushState({},'',routePath);toast('Сначала сохраните документ');return}
    if(page==='reader')UI.saveReader();
    else if(page==='library'||page==='saved'||page==='archive')UI.saveList();
    if(page==='chats')Chats.close();
@@ -243,6 +254,7 @@
    if(page==='subjects')subjectPage();
    else if(page==='reader')await reader(lecture);
    else if(page==='privacy')await privacy(content);
+   else if(page==='docs')openWriter();
    else if(page==='vault')VaultPage.open($('#main'));
    else if(page==='chats')await Chats.open(main,content);
    else library();
@@ -728,7 +740,7 @@
   if(locked)return;
   accessReady=true;
 
-  if(!['chats','vault'].includes(page))await loadCatalog();
+  if(!['chats','vault','docs'].includes(page))await loadCatalog();
   // Do not persist lecture text in browser storage.
 
 
@@ -768,6 +780,7 @@
    if(page==='subjects')subjectPage();
    else if(page==='reader')await reader();
    else if(page==='privacy')await privacy();
+   else if(page==='docs')openWriter();
    else if(page==='vault')VaultPage.open($('#main'));
    else if(page==='chats')await Chats.open($('#main'));
    else {library();UI.restoreList(true);}
