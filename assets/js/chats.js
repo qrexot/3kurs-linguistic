@@ -90,6 +90,7 @@ window.Chats = (() => {
     let active = true, timer, me, room, threads = [], lastList = '';
     const avatars = new Map(), avatarFetchedAt = new Map();
     let groups = [], controls;
+    let threadsCheckedAt = -Infinity, groupsCheckedAt = -Infinity;
     const isGroup = key => typeof key === 'string' && key.startsWith('~');
     const groupFor = key => groups.find(g => g.key === key);
     function avatar(handle) {
@@ -138,6 +139,7 @@ window.Chats = (() => {
     }
     function showList() {
       root.dataset.pane = 'list';
+      if (room) void sync(room,true);
       $('.chat-row[aria-current=true]')?.focus({preventScroll:true});
     }
     function restorePane() {
@@ -150,7 +152,7 @@ window.Chats = (() => {
       if (typeof history.state?.chatPeer === 'string') history.back();
       else showList();
     }
-    const visible = () => { if (!document.hidden && room) sync(room); };
+    const visible = () => { if (!document.hidden && room) sync(room,true); };
     document.addEventListener('visibilitychange', visible);
     window.addEventListener('online', visible);
     dispose = () => {
@@ -207,7 +209,7 @@ window.Chats = (() => {
       controls=ChatControls.create({root,me,avatar,avatars,explain,
         onAvatar:id=>{avatarRevision++;avatars.set(me,id);repaintAvatars();},
         onGroup:g=>{if(!active)return;groups=[g,...groups];select(g.key);controls.people(g);},
-        onChange:(key,exited)=>{if(!active)return;if(exited)removeGroup(key);else if(room)sync(room);}
+        onChange:(key,exited)=>{if(!active)return;if(exited)removeGroup(key);else if(room)sync(room,true);}
       });
       $('.chat-identity').onclick=controls.pickAvatar;
       $('.chat-search').onsubmit = async event => {
@@ -239,7 +241,7 @@ window.Chats = (() => {
       if(ready){threads=initial.threads;groups=initial.groups;}
       select(peer,ready?initial.posts:null,false);
       if (phone.matches && typeof initialPeer !== 'string') root.dataset.pane = 'list';
-      timer = setInterval(visible, 4000);
+      timer = setInterval(() => { if (!document.hidden && room) sync(room); }, 4000);
     }
 
     function rolesLabel(role) {
@@ -335,7 +337,7 @@ window.Chats = (() => {
             drafts.delete(peer);
             if (active && room.peer === peer) { $('textarea').value = ''; room.renderReply(); if (room !== state) $('.chat-compose [type=submit]').disabled = true; }
           }
-          if (active && room === state) { state.scrollEnd = true; await sync(state); }
+          if (active && room === state) { state.scrollEnd = true; await sync(state,true); }
         } catch (err) {
           if (active && room === state) {
             if (/^(room_banned|chat_banned|room_muted|chat_muted|group_muted)$/.test(err.message)) {
@@ -363,7 +365,7 @@ window.Chats = (() => {
       };
       list();
       if (initial) receive(state,initial,true);
-      sync(state);
+      sync(state,true);
     }
 
     function wireReplies(state, chooseReply) {
@@ -489,20 +491,26 @@ window.Chats = (() => {
       }
     }
 
-    async function sync(state) {
-      if (state.syncing || !active || room !== state) return;
+    async function sync(state, refreshList=false) {
+      if (!active || room !== state) return;
+      if (state.syncing) { if (refreshList) state.syncAgain=true; return; }
       state.syncing = true;
       try {
+        // Keep message and moderation checks prompt; list summaries change less often.
+        const now=Date.now(), interval=root.dataset.pane==='list'?8000:20000;
+        const getThreads=refreshList||now-threadsCheckedAt>=interval;
+        const getGroups=refreshList||now-groupsCheckedAt>=interval;
         const [feed, nextThreads, nextGroups, access] = await Promise.allSettled([
           DB.rpc('chat_timeline_v2',{p_peer:state.peer,p_after:state.loaded ? state.posts.at(-1)?.id || 0 : null}),
-          DB.rpc('chat_threads'), DB.rpc('chat_groups_list'),
+          getThreads ? DB.rpc('chat_threads') : null,
+          getGroups ? DB.rpc('chat_groups_list') : null,
           DB.rpc('chat_display_status',{p_peer:state.peer})
         ]);
         if (!active || room !== state) return;
         if (access.status === 'rejected') throw access.reason;
         const status = access.value;
-        if (nextThreads.status === 'fulfilled') threads = nextThreads.value;
-        if (nextGroups.status === 'fulfilled') groups = nextGroups.value;
+        if (getThreads && nextThreads.status === 'fulfilled') {threads=nextThreads.value;threadsCheckedAt=now;}
+        if (getGroups && nextGroups.status === 'fulfilled') {groups=nextGroups.value;groupsCheckedAt=now;}
         list();
         applyRestriction(state,status);
         if (status.mode === 'ban') return;
@@ -522,7 +530,10 @@ window.Chats = (() => {
           return;
         }
         $('.chat-feedback').textContent = explain(e);
-      } finally { state.syncing = false; }
+      } finally {
+        state.syncing=false;
+        if (state.syncAgain) {state.syncAgain=false;void sync(state,true);}
+      }
     }
 
     try {

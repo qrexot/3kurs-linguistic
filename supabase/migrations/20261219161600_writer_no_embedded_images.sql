@@ -1,0 +1,1 @@
+alter table lecture_private.writer_docs add constraint writer_no_embedded_images check (body !~* '<img[[:space:]][^>]*[[:space:]]?src[[:space:]]*=[[:space:]]*["'']?(data|blob|file):' and body !~* 'data:image/[^,[:space:]]{1,96};base64,')

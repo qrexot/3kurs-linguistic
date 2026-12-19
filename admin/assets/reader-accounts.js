@@ -15,17 +15,46 @@
  async function refresh(){if(loading||!dialog?.isConnected)return;loading=true;const target=dialog;try{const [rows,handles]=await Promise.all([DB.rpc('admin_reader_accounts'),DB.rpc('admin_account_handles')]);if(dialog===target&&target.isConnected){target.querySelector('#reader-accounts-error').textContent='';render(rows,handles)}}catch(e){if(dialog===target&&target.isConnected)target.querySelector('#reader-accounts-error').textContent=App.errorText(e)}finally{loading=false}}
  async function deleteAccount(button){
   const {id,login}=button.dataset;
-  const entered=window.prompt('Удалить аккаунт «'+login+'» навсегда? Будут удалены пароль, привязки устройств, история IP аккаунта, профиль чата, его сообщения и личные переписки. Для подтверждения введите логин.');
-  if(entered===null)return;
-  const status=dialog.querySelector('#reader-accounts-error');
-  if(entered!==login){status.textContent='Логин не совпадает. Аккаунт сохранён.';return;}
-  button.disabled=true;
+  const d=document.createElement('dialog');d.className='desk-dialog reader-confirm';
+  d.setAttribute('aria-labelledby','reader-delete-title');
+  d.innerHTML='<header><h2 id="reader-delete-title">Удалить аккаунт навсегда?</h2><button class="icon-btn" type="button" aria-label="Закрыть">✕</button></header><div class="desk-dialog-body"><p role="status">Проверяем, какие данные будут удалены…</p><button class="btn" type="button" data-cancel-delete>Отмена</button></div>';
+  let pending=false;
+  const close=()=>{if(!pending)d.close()};
+  d.querySelector('header button').onclick=close;
+  d.querySelector('[data-cancel-delete]').onclick=close;
+  d.addEventListener('cancel',e=>{if(pending)e.preventDefault()});
+  d.onclose=()=>d.remove();
+  document.body.append(d);d.showModal();
+  const body=d.querySelector('.desk-dialog-body');
   try{
-   await DB.rpc('admin_delete_reader_account',{p_id:id,p_login:entered});
-   button.closest('.reader-account')?.remove();
-   await refresh();
-   toast('Аккаунт удалён');
-  }catch(error){status.textContent=App.errorText(error);button.disabled=false;}
+   const summary=await DB.rpc('admin_reader_deletion_summary',{p_id:id});
+   if(!d.open)return;
+   const {documents,versions,has_vault:hasVault,has_pending_vault:pendingVault=false}=summary||{};
+   if(!Number.isSafeInteger(documents)||documents<0||!Number.isSafeInteger(versions)||versions<0||typeof hasVault!=='boolean'||typeof pendingVault!=='boolean')throw new Error('Не удалось проверить состав данных. Удаление недоступно.');
+   const hasData=documents>0||versions>0||hasVault||pendingVault;
+   body.innerHTML=`<p>Аккаунт: <strong>${esc(login)}</strong>.</p><p>Вместе с аккаунтом удалятся данные входа, привязки браузеров, история IP, профиль чата, его сообщения и личные переписки.</p><p>Документы Word (включая корзину): <strong>${documents}</strong><br>Версии документов: <strong>${versions}</strong><br>Хранилище «Пароли и ключи»: <strong>${hasVault?'будет удалено':'нет'}</strong>${pendingVault?'<br>Незавершённый перенос паролей: <strong>будет удалён</strong>':''}</p>${hasData?'<p>Перед удалением попросите владельца экспортировать документы и хранилище, если данные нужно сохранить.</p>':''}<p>Чтобы только запретить вход и сохранить данные, отмените удаление и выберите «Закрыть доступ» в списке аккаунтов.</p><form><label>Введите логин для подтверждения<input name="confirm_login" maxlength="16" autocomplete="off" autocapitalize="none" spellcheck="false" required></label>${hasData?'<label class="reader-checkbox"><input type="checkbox" name="confirm_data" required>Понимаю, что документы, их история и данные хранилища не восстановятся.</label>':''}<p class="reader-dialog-error" role="alert"></p><div class="visitor-detail-actions"><button class="btn" type="button" data-cancel-delete>Отмена</button><button class="btn danger" type="submit" disabled>Удалить навсегда</button></div></form>`;
+   const form=body.querySelector('form'),input=form.elements.confirm_login,check=form.elements.confirm_data;
+   const remove=form.querySelector('[type=submit]'),cancel=form.querySelector('[data-cancel-delete]'),cross=d.querySelector('header button');
+   const ready=()=>input.value===login&&(!hasData||check.checked);
+   const sync=()=>{remove.disabled=pending||!ready()};
+   cancel.onclick=close;form.oninput=sync;form.onchange=sync;cancel.focus();
+   form.onsubmit=async e=>{
+    e.preventDefault();if(pending||!ready())return;
+    const entered=input.value;
+    pending=true;sync();input.disabled=true;if(check)check.disabled=true;cancel.disabled=cross.disabled=true;
+    const status=form.querySelector('[role=alert]');status.textContent='';
+    try{
+     await DB.rpc('admin_delete_reader_account_confirmed',{p_id:id,p_login:entered,p_confirm_data:hasData});
+     d.close();button.closest('.reader-account')?.remove();
+     await refresh();toast('Аккаунт удалён');
+    }catch(error){
+     status.textContent=App.errorText(error);
+     input.disabled=false;if(check){check.disabled=false;check.checked=false}cancel.disabled=cross.disabled=false;
+    }finally{pending=false;sync()}
+   };
+  }catch(error){
+   if(d.open)body.querySelector('[role=status]').textContent=App.errorText(error);
+  }
  }
  function confirmAction(action,id){
   const d=document.createElement('dialog');d.className='desk-dialog reader-confirm';const password=action==='password',signOut=action==='sign_out';
