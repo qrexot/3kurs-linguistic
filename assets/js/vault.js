@@ -288,7 +288,29 @@ function closeLocation(restore=true){
 }
 function editSpaces(){
  clearInterval(clock);mode='spaces';root.className='editor space-editor';root.scrollTop=0;
- root.innerHTML='<form class="space-form" autocomplete="off"><div class="toolbar">'+btn('cancel','back','К записям')+'<h2>Сейфы и папки</h2></div><section class="card"><h3>Новый сейф или папка</h3><p>Личные группы под одним мастер-паролем. Доступ другим людям не открывается.</p><label>Тип<select id="group-type"><option value="vault">Сейф</option><option value="folder">Папка</option></select></label><label id="group-parent" hidden>В сейфе<select id="group-vault">'+option('','Основной')+session.org.vaults.map(v=>option(v.id,v.name)).join('')+'</select></label><label>Название<input id="group-name" maxlength="60" required></label><button class="primary" id="group-save">Создать</button></section><section class="card"><h3>Личные сейфы</h3><div class="space-list">'+[{id:'',name:'Основной'},...session.org.vaults].map(v=>'<div><strong>'+esc(v.name)+'</strong>'+(v.id?btn('rename-'+v.id,'edit','Переименовать сейф')+btn('remove-'+v.id,'trash','Удалить пустой сейф'):'')+'</div>'+foldersFor(v.id).map(f=>'<div class="nested">'+icon('folder')+esc(f.name)+btn('rename-'+f.id,'edit','Переименовать папку')+btn('remove-'+f.id,'trash','Удалить пустую папку')+'</div>').join('')).join('')+'</div></section></form>';
+ const places=[{id:'',name:'Основной'},...session.org.vaults];
+ const counts=new Map(), folderCounts=new Map();
+ for(const item of session.items){if(!item.trash){const v=item.vault||'';counts.set(v,(counts.get(v)||0)+1);if(item.folder)folderCounts.set(item.folder,(folderCounts.get(item.folder)||0)+1)}}
+ const caption=n=>n+' '+((n%100>=11&&n%100<=14)?'записей':n%10===1?'запись':[2,3,4].includes(n%10)?'записи':'записей');
+ const manageRow=(item,folder=false)=>{
+  const iconKey=folder?'folder':'lock',n=(folder?folderCounts:counts).get(item.id)||0;
+  return '<div class="space-group-row'+(folder?' space-subfolder':'')+'"><span class="space-badge">'+icon(iconKey)+'</span><span class="space-row-name"><strong>'+esc(item.name)+'</strong><small>'+(!item.id?'Сейф по умолчанию · ':'')+caption(n)+'</small></span>'+(item.id?'<div class="space-row-actions">'+btn('rename-'+item.id,'edit',folder?'Переименовать папку':'Переименовать сейф')+btn('remove-'+item.id,'trash',folder?'Удалить пустую папку':'Удалить пустой сейф')+'</div>':'')+'</div>';
+ };
+ root.innerHTML='<form class="space-form" autocomplete="off"><header class="space-heading"><div class="space-back">'+btn('cancel','back','К записям')+'<span>Хранилище</span></div><h2>Сейфы и папки</h2><p>Разложи записи по личным сейфам и папкам внутри них.</p></header><div class="space-layout"><section class="card space-directory"><div class="space-card-heading"><h3>Личные сейфы</h3><span>'+places.length+'</span></div><div class="space-list">'+places.map(v=>'<div class="space-group">'+manageRow(v)+foldersFor(v.id).map(f=>manageRow(f,true)).join('')+'</div>').join('')+'</div></section><section class="card space-create"><div class="space-card-heading"><h3 id="group-heading">Добавить</h3></div><div class="space-type" role="group" aria-label="Тип"><input type="hidden" id="group-type" value="vault"><button type="button" data-a="grouptype-vault" aria-pressed="true">'+icon('lock')+'<span>Сейф</span></button><button type="button" data-a="grouptype-folder" aria-pressed="false">'+icon('folder')+'<span>Папка</span></button></div><p id="group-help">Отдельная группа для личных записей.</p><div id="group-parent" hidden><label for="group-vault-title">В каком сейфе</label><input type="hidden" id="group-vault" value=""><details class="space-parent-picker"><summary id="group-vault-title"><span>'+icon('lock')+'<b>Основной</b></span>'+icon('down')+'</summary><div class="space-parent-options">'+places.map(v=>'<button type="button" data-a="groupvault" data-vault="'+esc(v.id)+'" aria-pressed="'+(!v.id)+'">'+icon('lock')+'<span>'+esc(v.name)+'</span>'+icon('check')+'</button>').join('')+'</div></details></div><label>Название<input id="group-name" maxlength="60" required placeholder="Например, Личное"></label><div class="space-form-actions"><button type="button" data-a="groupreset" id="group-reset" hidden>Отмена</button><button class="primary" id="group-save">'+icon('plus')+'Создать сейф</button></div></section></div><p class="space-privacy">'+icon('safe')+'<span>Сейфы и папки защищены твоим мастер-паролем и видны только тебе.</span></p></form>';
+}
+function setGroupType(kind){
+ $('#group-type').value=kind;
+ scope.querySelectorAll('.space-type button').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.a==='grouptype-'+kind)));
+ $('#group-parent').hidden=kind!=='folder';
+ $('#group-help').textContent=kind==='folder'?'Папка внутри выбранного сейфа.':'Отдельная группа для личных записей.';
+ $('#group-save').innerHTML=icon('plus')+(kind==='folder'?'Создать папку':'Создать сейф');
+ $('#group-name').placeholder=kind==='folder'?'Например, Учёба':'Например, Личное';
+}
+function setGroupParent(id){
+ $('#group-vault').value=id;
+ $('#group-vault-title b').textContent=vaultName(id);
+ scope.querySelectorAll('.space-parent-options button').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.vault===id)));
+ $('.space-parent-picker').open=false;
 }
 async function saveSpaces(token,org,msg){
  await save({...session,org},session.items,token);
@@ -501,12 +523,16 @@ scope.addEventListener('click',async e=>{
   $('#space-trigger')?.focus({preventScroll:true});return
  }
  if(a==='spaces'){closeLocation(false);editSpaces();return}
+ if(verb==='grouptype'&&!$('.space-form')?.dataset.rename){setGroupType(k);return}
+ if(a==='groupvault'&&!$('.space-form')?.dataset.rename){setGroupParent(b.dataset.vault);$('#group-vault-title').focus();return}
+ if(a==='groupreset'){editSpaces();return}
  if(verb==='rename'){
   const id=a.slice(7),folder=session.org.folders.find(v=>v.id===id),obj=folder||session.org.vaults.find(v=>v.id===id);
   if(!obj)return;
-  const form=$('.space-form');form.dataset.rename=id;$('#group-type').value=folder?'folder':'vault';$('#group-type').disabled=true;
-  $('#group-vault').value=folder?.vault||'';$('#group-vault').disabled=true;$('#group-parent').hidden=!folder;
-  $('#group-name').value=obj.name;$('#group-save').textContent='Сохранить название';$('#group-name').focus();return
+  const form=$('.space-form');form.dataset.rename=id;setGroupType(folder?'folder':'vault');setGroupParent(folder?.vault||'');
+  $('.space-type').hidden=true;$('#group-parent').hidden=true;$('#group-help').hidden=true;
+  $('#group-heading').textContent=folder?'Переименовать папку':'Переименовать сейф';
+  $('#group-name').value=obj.name;$('#group-save').innerHTML=icon('check')+'Сохранить';$('#group-reset').hidden=false;$('#group-name').focus();return
  }
  if(verb==='remove'){
   const id=a.slice(7);
@@ -550,7 +576,6 @@ scope.addEventListener('click',async e=>{
 scope.addEventListener('change',e=>{
  const id=e.target.id;
  if(id==='entry-vault'){editFolders();return}
- if(id==='group-type'){$('#group-parent').hidden=e.target.value!=='folder';return}
  if(id==='entry-files'){
   const input=e.target,files=[...input.files];input.value='';
   if(!files.length)return;
@@ -600,6 +625,7 @@ scope.addEventListener('keydown',e=>{
   }
   if(e.key==='Escape'&&!panel.hidden){e.preventDefault();showFilters(false);$('#filters').focus();return}
  }
+ if(e.key==='Escape'&&$('.space-parent-picker')?.open){e.preventDefault();$('.space-parent-picker').open=false;$('#group-vault-title').focus();return}
  if(e.key==='Escape'&&$('#location-picker')?.open){e.preventDefault();closeLocation();return}
  if(e.key==='Escape'&&!busy){
   if(mode==='edit'||mode==='new'||mode==='change'||mode==='spaces'||mode==='device'){cancelDevice();home(mode==='edit')}
