@@ -299,6 +299,7 @@ async function refreshRemote(){
  const next=await rpc('sync',{id:current.id,rev});
  if(doc!==current||rev!==current.rev||writing||busyEditor||composing||dlg.open||$('.fly'))return;
  if(next.rev!==rev&&!window.writerDirty)acceptRemote(next);
+ else if(!window.writerDirty&&$('#status')?.textContent.includes('Нет связи'))status('Синхронизировано');
  if(window.writerDirty&&!timer&&!collision)save().catch(()=>{})
  }catch(e){if(current!==doc)return;if(/revoked|missing|denied/.test(e.message))revoked();else status('Нет связи · повторим автоматически')}
  finally{syncing=false}
@@ -333,8 +334,11 @@ async function save(){
  try{await writing}finally{writing=null}
 }
 
-let pageFrame=0;
-function schedulePages(){cancelAnimationFrame(pageFrame);pageFrame=requestAnimationFrame(()=>$('.spread')?.measure?.())}
+let pageQueued=false;
+function schedulePages(){
+ if(pageQueued)return;
+ pageQueued=true;queueMicrotask(()=>{pageQueued=false;$('.spread')?.measure?.()})
+}
 function pages(){
  const page=paper(),desk=$('.desk'),spread=document.createElement('div'),nav=document.createElement('div');
  spread.className='spread';page.before(spread);spread.append(page);
@@ -362,7 +366,7 @@ function pages(){
  spread.measure=()=>{
  if(!spread.isConnected)return;
  total=Math.max(1,Math.ceil((page.scrollWidth-642-2)/pitch)+1);
- spread.style.width=(794+(total-1)*pitch)+'px';locate()
+ const width=(794+(total-1)*pitch)+'px';if(spread.style.width!==width)spread.style.width=width;locate()
  };
  if($('#zoom'))$('#zoom').onchange=scale;
  function follow(){
@@ -388,23 +392,25 @@ function pages(){
  move(current+(down?1:-1));if(!down)desk.scrollTop=desk.scrollHeight
  }
  },{...opts,passive:false});
- const observer=new ResizeObserver(scale);observer.observe(desk);scale();
+ let width=desk.clientWidth;
+ const observer=new ResizeObserver(()=>{if(desk.clientWidth!==width){width=desk.clientWidth;scale()}else spread.measure()});observer.observe(desk);scale();
  return ()=>{ac.abort();observer.disconnect()}
 }
 function startSession(){
- const active=doc;baseline=snap();collision=null;composing=lockedOut=false;window.writerDirty=false;
+ baseline=snap();collision=null;composing=lockedOut=false;window.writerDirty=false;
  const resolve=document.createElement('button');resolve.id='resolve';resolve.textContent='Сравнить';resolve.hidden=true;resolve.onclick=resolveConflict;$('#status').after(resolve);
  if(guestKey){
  $('#share').hidden=true;$('#back').hidden=true;
  $('#title').title='Гостевое редактирование';status('Гостевой доступ');
  }
  paper().oncompositionstart=()=>{composing=true};paper().oncompositionend=()=>{composing=false;change()};
- const stopPages=pages(),interval=setInterval(refreshRemote,2400);
+ const stopPages=pages(),interval=setInterval(refreshRemote,2400);document.addEventListener('visibilitychange',refreshRemote);
  const previous=root.onwriterleave;
- root.onwriterleave=()=>{clearInterval(interval);stopPages();previous?.();clearTimeout(timer)};
+ root.onwriterleave=()=>{clearInterval(interval);document.removeEventListener('visibilitychange',refreshRemote);stopPages();previous?.();clearTimeout(timer)};
 }
 function pageBreak(){
- cmd('insertHTML','<hr class="page-break"><p><br></p>');schedulePages()
+ cmd('insertHTML','<hr class="page-break"><p><br></p>');schedulePages();
+ requestAnimationFrame(()=>{const r=editorRange();if(r?.collapsed){const n=anchorElement();if(n&&n!==paper())n.scrollIntoView({inline:'center',block:'nearest'})}})
 }
 
 window.onbeforeunload=e=>{if(window.writerDirty){e.preventDefault();e.returnValue=true}};
