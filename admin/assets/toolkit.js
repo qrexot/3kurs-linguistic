@@ -12,28 +12,6 @@ window.AdminKit=(()=>{
  body.querySelectorAll('[data-version]').forEach((b,i)=>{b.onclick=()=>{current=b.dataset.version;draw()};b.onkeydown=ev=>{if(!['ArrowRight','ArrowLeft'].includes(ev.key))return;ev.preventDefault();const key=modes[(i+(ev.key==='ArrowRight'?1:3))%4][0];body.querySelector('[data-version='+key+']').click();body.querySelector('[data-version='+key+']').focus()}});body.querySelector('#kit-download-text').onclick=()=>download('lecture-'+current+'-'+dateStamp()+'.md',l[current]||'','text/markdown;charset=utf-8');draw()}
  function audit(ctx){const live=ctx.lectures.filter(l=>!l.deleted_at),dups=duplicates(live),rows=live.map(l=>({l,issues:issues(l,ctx.subjects,ctx.weeks,dups)})).filter(x=>x.issues.length);const d=modal('Проверка материалов'),body=d.querySelector('.desk-dialog-body');body.innerHTML='<p class="kit-audit-intro">Проверены '+live.length+' материалов. '+(rows.length?'Внимания требуют: '+rows.length+'.':'Структурных недочётов не найдено.')+' Это подсказки: проверка не оценивает содержание и ничего не меняет.</p><label class="form-field"><span>Показать</span><select id="kit-audit-filter"><option value="">Все замечания</option>'+[...new Set(rows.flatMap(x=>x.issues))].map(v=>'<option>'+e(v)+'</option>').join('')+'</select></label><div class="kit-audit-list"></div>';function draw(){const filter=body.querySelector('select').value;body.querySelector('.kit-audit-list').innerHTML=rows.filter(x=>!filter||x.issues.includes(filter)).map(({l,issues})=>'<div class="kit-audit-row"><div><a href="editor.html?id='+encodeURIComponent(l.id)+'">'+e(l.title||'Без названия')+'</a><p>'+issues.map(e).join(' · ')+'</p></div><button type="button" class="btn" data-audit-preview="'+e(l.id)+'">Посмотреть</button></div>').join('')||'<p class="muted">По этому условию замечаний нет.</p>';body.querySelectorAll('[data-audit-preview]').forEach(b=>b.onclick=()=>preview(live.find(l=>l.id===b.dataset.auditPreview),ctx.subjects))}body.querySelector('select').onchange=draw;draw()}
  function filterLink(status,subject=''){return 'index.html?status='+encodeURIComponent(status)+'&subject='+encodeURIComponent(subject)}
- async function instagramAccess(){
-  const card=document.getElementById('kit-instagram-access');
-  if(!card)return;
-  const status=card.querySelector('[role="status"]'),button=card.querySelector('button');
-  let action='admin-status';
-  async function update(request){
-   button.disabled=true;
-   try{
-    const state=await DB.rpc('agu_instagram_gallery_v1',{p_action:request});
-    const available=state?.available===true,enabled=state?.enabled===true;
-    status.textContent=!available?'Исходный аккаунт leonard недоступен.':enabled?'Включена только для leonard.':'Выключена. Кнопка скрыта у всех.';
-    action=enabled?'admin-disable':'admin-enable';
-    button.textContent=enabled?'Выключить':'Включить для leonard';
-    button.disabled=!available;
-   }catch{
-    status.textContent='Сервер не подтвердил состояние галереи. Проверьте ещё раз.';
-    action='admin-status';button.textContent='Проверить снова';button.disabled=false;
-   }
-  }
-  button.onclick=()=>update(action);
-  await update('admin-status');
- }
  async function overview(ctx){
   const live=ctx.lectures.filter(l=>!l.deleted_at),published=live.filter(l=>l.published),drafts=live.filter(l=>!l.published),dups=duplicates(live),needs=live.filter(l=>issues(l,ctx.subjects,ctx.weeks,dups).length),today=dateStamp();
   const future=live.filter(l=>l.lecture_date>=today).sort((a,b)=>a.lecture_date.localeCompare(b.lecture_date)).slice(0,5),recent=[...live].sort((a,b)=>String(b.updated_at||'').localeCompare(String(a.updated_at||''))).slice(0,6);
@@ -133,11 +111,6 @@ window.AdminKit=(()=>{
       </section>
     </div>
     <div class="kit-col-side">
-      <section class="panel kit-section" id="kit-instagram-access">
-        <header><h2>Медиагалерея</h2></header>
-        <p class="muted" role="status">Проверяем доступ…</p>
-        <button class="btn btn-sm" type="button" disabled>Включить для leonard</button>
-      </section>
       <section class="panel kit-section">
         <header class="spread align-center">
           <div><h2>Сайт и доступ</h2></div>
@@ -183,7 +156,6 @@ window.AdminKit=(()=>{
       </section>
     </div>
   </div>`;
-  void instagramAccess();
 
   document.querySelector('#kit-audit').onclick=()=>audit(ctx);
   document.querySelectorAll('[data-kit-preview]').forEach(b=>b.onclick=()=>preview(live.find(l=>l.id===b.dataset.kitPreview),ctx.subjects));
