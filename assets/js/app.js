@@ -33,7 +33,13 @@
  let page=initResolved.page,params=initResolved.params;let routePath=location.pathname+location.search;
  let subjects=[],weeks=[],lectures=[],profile=null,deviceId=null,currentIp='',selected=params.get('subject')||'',search='',current=null,mode='lecture',poll=null,tracking=null,accessExpiry=null,activity=Date.now(),hiddenAt=0,locked=false,accessReady=false;
  let copyDisabled=false;
- let pdfModule=null;
+ let pdfModule=null,instagramGallery=null,instagramImport=null;
+ const galleryAllowed=()=>accessReady&&!locked;
+ function syncInstagramGallery(){
+  if(!galleryAllowed())return;
+  instagramImport??=import('./instagram-gallery.js?v=ig-gallery1').then(m=>instagramGallery=m).catch(()=>{instagramImport=null});
+  return instagramImport.then(m=>m?.refresh(galleryAllowed)).catch(()=>{});
+ }
  const pdfSubject=()=>accessReady&&!locked&&((page==='library')||(page==='archive'))&&selected
   ?subjects.find(subject=>subject.id===selected&&!!subject.archived_at===(page==='archive')):null;
  const pdfVisible=()=>!!pdfSubject();
@@ -320,7 +326,7 @@
   }
  }
  function fail(e){document.documentElement.classList.remove('access-boot');if(window.VisitorAccess&&/visitor_access_status|submit_access_request/.test(e.message))e=new Error(VisitorAccess.error(e));$('#main').innerHTML=empty(e.message==='blocked'?'Доступ ограничен':'Не удалось открыть материалы',errorText(e),`<button class="btn primary" id="retry">Попробовать снова</button>`);$('#retry')?.addEventListener('click',()=>location.reload())}
- function lock(){stopRouteMotion();closeMobileMore();clearTimeout(accessExpiry);window.VaultPage?.close();Chats.close();try{sessionStorage.removeItem(CATALOG_CACHE)}catch{}document.body.classList.add('awaiting-access');locked=true;syncPdfExport();clearInterval(poll);clearInterval(tracking);lectures=[];current=null;$('#main').innerHTML=empty('Доступ ограничен','Владелец ограничил доступ для этого посетителя.');document.title='Доступ ограничен'}
+ function lock(){stopRouteMotion();closeMobileMore();clearTimeout(accessExpiry);window.VaultPage?.close();Chats.close();try{sessionStorage.removeItem(CATALOG_CACHE)}catch{}document.body.classList.add('awaiting-access');locked=true;instagramGallery?.shutdown();syncPdfExport();clearInterval(poll);clearInterval(tracking);lectures=[];current=null;$('#main').innerHTML=empty('Доступ ограничен','Владелец ограничил доступ для этого посетителя.');document.title='Доступ ограничен'}
  const fullLectureDate=new Intl.DateTimeFormat('ru-RU',{day:'numeric',month:'long',year:'numeric'});
  const lectureMonth=new Intl.DateTimeFormat('ru-RU',{month:'long',year:'numeric'});
  const lectureDay=new Intl.DateTimeFormat('ru-RU',{day:'numeric',month:'long'});
@@ -792,7 +798,7 @@
 
  }
 
- window.addEventListener('site-paused',()=>{stopRouteMotion();closeMobileMore();window.VaultPage?.close();Chats.close();locked=true;syncPdfExport();clearInterval(poll);clearInterval(tracking);clearTimeout(accessExpiry);lectures=[];current=null});
+ window.addEventListener('site-paused',()=>{stopRouteMotion();closeMobileMore();window.VaultPage?.close();Chats.close();locked=true;instagramGallery?.shutdown();syncPdfExport();clearInterval(poll);clearInterval(tracking);clearTimeout(accessExpiry);lectures=[];current=null});
  for(const type of ['copy','cut'])document.addEventListener(type,e=>{
   if(!copyDisabled&&!locked)return;
   const reading=$('#reading-text'),selection=window.getSelection();
@@ -834,6 +840,7 @@
   try{await track()}catch(e){if(/blocked|access_denied/.test(e.message)){lock();return}toast('Связь со статистикой временно недоступна.')}
   if(locked)return;
   accessReady=true;
+  void syncInstagramGallery();
 
   if(!['chats','vault','docs'].includes(page))await loadCatalog();
   // Do not persist lecture text in browser storage.
@@ -841,7 +848,7 @@
 
   let checkingAccess=false;
   function reloadForLogin(){
-   stopRouteMotion();locked=true;syncPdfExport();
+   stopRouteMotion();locked=true;instagramGallery?.shutdown();syncPdfExport();
    clearInterval(poll);
    clearInterval(tracking);
    clearTimeout(accessExpiry);
@@ -863,6 +870,7 @@
     const nextCopyDisabled=access.copy_disabled===true;
     if(copyDisabled!==nextCopyDisabled){copyDisabled=nextCopyDisabled;pdfModule?.closeSubjectPdf();syncCopyButton();syncPdfExport()}
     scheduleExpiry(access);
+    void syncInstagramGallery();
    }catch{ /* Retry on the next check. The local deadline stays in place. */ }
    finally{checkingAccess=false}
   }
@@ -970,7 +978,7 @@
  });
 
  window.addEventListener('pagehide',stopRouteMotion);
- window.addEventListener('session-lost',()=>{stopRouteMotion();closeMobileMore();cancelWeather?.();clearTimeout(accessExpiry);window.VaultPage?.close();Chats.close();try{sessionStorage.removeItem(CATALOG_CACHE)}catch{}document.body.classList.add('awaiting-access');subjects=[];weeks=[];lectures=[];current=null;locked=true;syncPdfExport();clearInterval(poll);clearInterval(tracking);$('#main').innerHTML=empty('Сессия завершена','Обновите страницу, чтобы снова открыть материалы.','<button class="btn" onclick="location.reload()">Обновить</button>')});
+ window.addEventListener('session-lost',()=>{stopRouteMotion();closeMobileMore();cancelWeather?.();clearTimeout(accessExpiry);window.VaultPage?.close();Chats.close();try{sessionStorage.removeItem(CATALOG_CACHE)}catch{}document.body.classList.add('awaiting-access');subjects=[];weeks=[];lectures=[];current=null;locked=true;instagramGallery?.shutdown();syncPdfExport();clearInterval(poll);clearInterval(tracking);$('#main').innerHTML=empty('Сессия завершена','Обновите страницу, чтобы снова открыть материалы.','<button class="btn" onclick="location.reload()">Обновить</button>')});
  window.addEventListener('offline',()=>toast('Нет интернета. Новые материалы пока не загрузятся.'));
 })();
 

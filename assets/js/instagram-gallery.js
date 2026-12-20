@@ -1,0 +1,137 @@
+const rpc=(action,params={})=>DB.rpc('agu_instagram_gallery_v1',{p_action:action,...params});
+const pathPattern=/^(p|reel)\/[A-Za-z0-9_-]{5,32}$/;
+const toUrl=path=>'https://www.instagram.com/'+path+'/';
+function parseLink(text){
+ try{
+  const u=new URL(text.trim());
+  if(u.protocol!=='https:'||!['instagram.com','www.instagram.com'].includes(u.hostname)||u.port||u.username||u.password)return null;
+  return u.pathname.match(/^\/(p|reel)\/([A-Za-z0-9_-]{5,32})\/?$/)?.slice(1).join('/')||null;
+ }catch{return null}
+}
+const glyph='<svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65"><rect x="3.5" y="3.5" width="17" height="17" rx="4"/><circle cx="12" cy="12" r="4"/><circle cx="17" cy="7" r="1" fill="currentColor" stroke="none"/></svg>';
+const closeGlyph='<svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"><path d="m6 6 12 12M18 6 6 18"/></svg>';
+let trigger,dialog,pending,cycle=0,canUse=()=>false;
+function hide(){
+ cycle++;
+ if(trigger){trigger.hidden=true;trigger.disabled=true}
+ dialog?.close();
+ dialog?.remove();
+ dialog=null;
+}
+export function shutdown(){canUse=()=>false;hide()}
+export async function refresh(allowed){
+ canUse=allowed;
+ if(!canUse()){hide();return}
+ if(pending)return pending;
+ const version=cycle;
+ pending=(async()=>{
+  let enabled=false;
+  try{enabled=(await rpc('status'))?.enabled===true}catch{}
+  if(version!==cycle)return;
+  if(!enabled||!canUse()){hide();return}
+  if(!trigger){
+   const top=document.querySelector('.top-right');if(!top)return;
+   const css=document.createElement('link');css.rel='stylesheet';css.href='assets/css/instagram-gallery.css?v=ig-gallery1';document.head.append(css);
+   trigger=document.createElement('button');trigger.type='button';trigger.id='ig-gallery-trigger';trigger.hidden=true;trigger.disabled=true;
+   trigger.title='Медиагалерея';trigger.setAttribute('aria-label','Открыть медиагалерею');
+   trigger.setAttribute('aria-haspopup','dialog');trigger.innerHTML=glyph;trigger.onclick=open;
+   top.prepend(trigger);
+  }
+  trigger.hidden=false;trigger.disabled=false;
+ })().finally(()=>{pending=null});
+ return pending;
+}
+function node(tag,cls,txt){
+ const el=document.createElement(tag);
+ if(cls)el.className=cls;
+ if(txt)el.textContent=txt;
+ return el;
+}
+function open(){
+ if(!trigger||trigger.disabled||trigger.hidden||!canUse()||dialog?.open)return;
+ const d=dialog=document.createElement('dialog');d.className='ig-gallery';d.setAttribute('aria-labelledby','ig-gallery-title');
+ d.innerHTML=`<header class="ig-head"><div><div class="ig-eyebrow">ЛИЧНАЯ КОЛЛЕКЦИЯ</div><h2 id="ig-gallery-title">Медиагалерея</h2><p>Публичные посты и Reels из Instagram</p></div><button type="button" class="ig-icon" data-close aria-label="Закрыть">${closeGlyph}</button></header>
+ <div class="ig-body"><form class="ig-form"><label>Ссылка на пост или Reel<input name="url" type="url" required maxlength="300" placeholder="https://www.instagram.com/p/…" autocomplete="off"></label>
+ <label>Подпись <span>(необязательно)</span><input name="caption" maxlength="100" autocomplete="off" placeholder="Для себя"></label><button class="ig-button" type="submit" disabled>Добавить</button></form>
+ <p class="ig-status" role="status" aria-live="polite">Загружаем коллекцию…</p>
+ <div class="ig-preview" hidden></div>
+ <div class="ig-list"></div>
+ <p class="ig-note">Превью загружает Instagram только по нажатию. Сторис и «Актуальное» открываются в самом Instagram.</p></div>`;
+ const query=s=>d.querySelector(s), close=query('[data-close]'), form=query('form'), preview=query('.ig-preview'), status=query('.ig-status'), list=query('.ig-list'), url=form.elements.namedItem('url'), caption=form.elements.namedItem('caption'), button=query('[type="submit"]');
+ let busy=false;
+ function resetPreview(){preview.hidden=true;preview.replaceChildren()}
+ function display(path,title){
+  resetPreview();
+  const head=node('header','ig-preview-head');
+  head.append(node('strong','',title),outside(path));
+  const dismiss=node('button','ig-icon');dismiss.type='button';dismiss.innerHTML=closeGlyph;dismiss.setAttribute('aria-label','Закрыть превью');
+  dismiss.onclick=resetPreview;head.append(dismiss);
+  const frame=node('iframe','ig-frame');frame.title='Instagram: '+title;
+  frame.referrerPolicy='no-referrer';frame.setAttribute('sandbox','allow-scripts allow-same-origin allow-popups allow-popups-to-escape-sandbox');
+  frame.setAttribute('allow','encrypted-media; fullscreen');frame.src=toUrl(path)+'embed/';
+  preview.append(head,frame);preview.hidden=false;preview.scrollIntoView({block:'nearest'});
+ }
+ function outside(path){
+  const a=node('a','ig-external','Открыть в Instagram');
+  a.href=toUrl(path);a.target='_blank';a.rel='noreferrer noopener';return a;
+ }
+ function render(rows){
+  list.replaceChildren();
+  const items=Array.isArray(rows)?rows.filter(x=>pathPattern.test(x?.path)):[];
+  status.textContent=items.length?'В коллекции: '+items.length+' / 100':'Коллекция пока пуста. Добавь ссылку на публичную публикацию.';
+  for(const row of items){
+   const reel=row.path.startsWith('reel/'),title=row.title||(reel?'Reel':'Публикация');
+   const card=node('article','ig-card'),label=node('div','ig-card-type',reel?'REEL':'ПОСТ');
+   const heading=node('h3','',title), actions=node('div','ig-card-actions');
+   const watch=node('button','ig-button ig-secondary','Показать');watch.type='button';
+   watch.onclick=async()=>{
+    watch.disabled=true;
+    await refresh(canUse);
+    if(d.open&&canUse()&&!trigger.hidden)display(row.path,title);
+    watch.disabled=false;
+   };
+   const remove=node('button','ig-remove','Убрать');remove.type='button';
+   remove.setAttribute('aria-label','Убрать из коллекции: '+title);
+   remove.onclick=()=>{
+    if(busy)return;
+    if(!window.confirm('Убрать эту ссылку из коллекции? Публикация в Instagram не изменится.'))return;
+    resetPreview();request('remove',{p_path:row.path});
+   };
+   actions.append(watch,outside(row.path),remove);card.append(label,heading,actions);list.append(card);
+  }
+ }
+ async function request(action,args={}){
+  if(busy||!canUse()||dialog!==d)return;
+  busy=true;button.disabled=true;list.inert=true;
+  status.textContent=action==='list'?'Загружаем коллекцию…':'Сохраняем…';
+  try{
+   const response=await rpc(action,args);
+   if(dialog!==d||!d.open)return;
+   if(response?.enabled!==true){hide();return}
+   render(response.items);
+   if(action==='save'){form.reset();url.focus()}
+  }catch(e){
+   if(dialog!==d||!d.open)return;
+   if(e?.code==='42501'||e?.message==='gallery_denied'){hide();return}
+   status.textContent=e?.message==='gallery_limit_reached'?'В коллекции максимум 100 ссылок.':'Не удалось обновить коллекцию. Попробуй ещё раз.';
+   if(action==='list'){
+    const retry=node('button','ig-button ig-secondary','Повторить');retry.type='button';retry.onclick=()=>request('list');
+    list.replaceChildren(retry);
+   }
+  }finally{busy=false;button.disabled=false;list.inert=false}
+ }
+ form.onsubmit=e=>{
+  e.preventDefault();if(busy)return;
+  const path=parseLink(url.value);
+  if(!path){status.textContent='Нужна прямая HTTPS-ссылка на пост или Reel в Instagram.';url.focus();return}
+  request('save',{p_path:path,p_title:caption.value.trim()});
+ };
+ close.onclick=()=>d.close();
+ d.addEventListener('click',e=>{
+  if(e.target!==d)return;
+  const box=d.getBoundingClientRect();
+  if(e.clientX<box.left||e.clientX>box.right||e.clientY<box.top||e.clientY>box.bottom)d.close();
+ });
+ d.addEventListener('close',()=>{resetPreview();d.remove();if(dialog===d)dialog=null;if(!trigger.hidden)trigger.focus({preventScroll:true})},{once:true});
+ document.body.append(d);d.showModal();close.focus();request('list');
+}
