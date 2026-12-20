@@ -37,7 +37,7 @@
  const galleryAllowed=()=>accessReady&&!locked;
  function syncInstagramGallery(){
   if(!galleryAllowed())return;
-  instagramImport??=import('./instagram-gallery.js?v=ig-gallery1').then(m=>instagramGallery=m).catch(()=>{instagramImport=null});
+  instagramImport??=import('./instagram-gallery.js?v=ig-viewer2').then(m=>instagramGallery=m).catch(()=>{instagramImport=null});
   return instagramImport.then(m=>m?.refresh(galleryAllowed)).catch(()=>{});
  }
  const pdfSubject=()=>accessReady&&!locked&&((page==='library')||(page==='archive'))&&selected
