@@ -28,10 +28,10 @@ window.DB = (()=>{
   if(auth&&session&&session.expires_at<Date.now()/1000+45)await refresh();
   const abort=new AbortController(),timer=setTimeout(()=>abort.abort(),options.body instanceof Blob?180000:18000);
   try{const r=await fetch(CONFIG.url+path,{...options,signal:abort.signal,headers:{apikey:CONFIG.key,'Content-Type':'application/json',...(!admin&&auth?{'x-client-info':'reader/'+browserKey()+'.'+readerProof}:{}),...(auth?{Authorization:'Bearer '+(session?.access_token||CONFIG.key)}:{}),...options.headers}});
-   const raw=await r.text();let data;try{data=raw?JSON.parse(raw):null}catch{data=null}
+   const raw=await r.text();let data;try{data=raw?JSON.parse(raw):null}catch{if(r.ok)throw new Error('Сервер вернул некорректный ответ. Повторите попытку.');data=null}
    if(r.status===401&&auth&&session&&retry){await refresh();return request(path,options,auth,false)}
    if(!r.ok){const e=new Error(data?.msg||data?.message||data?.error_description||data?.error||`Ошибка сервера (${r.status})`);e.status=r.status;e.code=data?.code;throw e}return data;
-  }finally{clearTimeout(timer)}
+  }catch(error){if(error?.name==='AbortError')throw new Error('Сервер не ответил вовремя. Проверьте соединение и повторите попытку.');throw error}finally{clearTimeout(timer)}
  }
  // Web Locks serializes signup/refresh. IndexedDB provides an atomic fallback.
  let lockDb;
@@ -62,7 +62,7 @@ window.DB = (()=>{
  function update(table,id,data,expected){return request('/rest/v1/'+table+'?id=eq.'+encodeURIComponent(id)+(expected?'&updated_at=eq.'+encodeURIComponent(expected):''),{method:'PATCH',headers:{Prefer:'return=representation'},body:JSON.stringify(data)})}
  function remove(table,id){return request('/rest/v1/'+table+'?id=eq.'+encodeURIComponent(id),{method:'DELETE',headers:{Prefer:'return=representation'}})}
  async function profile(){if(!session?.user?.id)throw new Error('session_expired');const rows=await select('profiles','select=*&id=eq.'+session.user.id);if(!rows[0])throw new Error('Профиль не найден. Проверьте настройку базы.');return rows[0]}
- window.addEventListener('storage',e=>{if(e.key===key){session=App.storage.get(key);if(!session)window.dispatchEvent(new Event('session-lost'))}});
+ window.addEventListener('storage',e=>{if(e.key===key||e.key===null){session=App.storage.get(key);if(!session)window.dispatchEvent(new Event('session-lost'))}});
  return {request,ensureVisitor,login,logout,select,rpc,insert,update,remove,profile,carryReaderProof,usePauseIdentity,startReaderLogin,rememberReader,forgetReader,get session(){return session}};
 })();
 

@@ -280,7 +280,7 @@ window.Chats = (() => {
         if (typeof history.state?.chatPeer === 'string') history.replaceState(next, '');
         else history.pushState(next, '');
       }
-      const state = {peer, posts:[], loaded:false, older:false, pending:false, syncing:false, checking:true};
+      const state = {peer, posts:[], revision:'0', loaded:false, older:false, pending:false, syncing:false, checking:true};
       room = state;
       const group=isGroup(peer);
       const name = group ? groupFor(peer)?.title || 'Группа' : peer ? '@' + peer : 'Глобальный чат';
@@ -374,7 +374,8 @@ window.Chats = (() => {
       menu.className = 'chat-reply-menu';
       menu.setAttribute('popover','auto');
       menu.innerHTML = `<button type="button">${replyIcon} Ответить</button>`;
-      log.after(menu);
+      const canPopover=typeof menu.showPopover==='function'&&typeof menu.hidePopover==='function';
+      if(canPopover)log.after(menu);
       let swipe, suppressClickUntil = 0;
       posts.addEventListener('click',event=>{
         if (event.detail && performance.now()<suppressClickUntil) { event.preventDefault(); event.stopImmediatePropagation(); }
@@ -384,6 +385,7 @@ window.Chats = (() => {
         const bubble = event.target.closest('[data-post-id]');
         if (!bubble || state.restriction || state.checking) return;
         event.preventDefault();
+        if(!canPopover){chooseReply(postFor(bubble));return;}
         const bounds = bubble.getBoundingClientRect();
         const x = event.clientX || bounds.left, y = event.clientY || bounds.bottom;
         menu.style.left = Math.max(8,Math.min(x,innerWidth-150))+'px';
@@ -515,11 +517,14 @@ window.Chats = (() => {
         applyRestriction(state,status);
         if (status.mode === 'ban') return;
         if (feed.status === 'rejected') throw feed.reason;
-        const replaced = state.loaded && status.revision !== (state.revision || '0');
+        const revision=String(status.revision ?? '0');
+        const replaced = state.loaded && revision !== (state.revision ?? '0');
         const rows = replaced ? await DB.rpc('chat_timeline_v2',{p_peer:state.peer,p_after:null}) : feed.value;
         if (!active || room !== state) return;
-        state.revision = status.revision;
+        state.revision = revision;
         receive(state,rows,replaced || !state.loaded);
+        if(state.syncError && $('.chat-feedback').textContent===state.syncError) $('.chat-feedback').textContent='';
+        state.syncError=null;
         await fetchAvatars(state);
       } catch (e) {
         if (!active || state !== room) return;
@@ -529,7 +534,8 @@ window.Chats = (() => {
           applyRestriction(state,{mode:'ban',scope:e.message==='chat_banned'?'all':'room'});
           return;
         }
-        $('.chat-feedback').textContent = explain(e);
+        state.syncError=explain(e);
+        $('.chat-feedback').textContent = state.syncError;
       } finally {
         state.syncing=false;
         if (state.syncAgain) {state.syncAgain=false;void sync(state,true);}
