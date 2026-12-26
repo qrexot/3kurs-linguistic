@@ -96,8 +96,9 @@ async function lock(j){
 async function start(file,room,prior){
  if(job)return;
  const j=job={send:!!file,file,secret:crypto.randomUUID(),code:room||code(),phase:file?'hash':'link',done:0,size:file?.size||0,name:file?.name||'',attempt:0,expected:prior?.id};
- notice='';pending=null;resetRate(j);render();
+ notice='';pending=null;resetRate(j);
  try{
+  render();
   await lock(j);check(j);
   if(file){
    const {id,hashes}=await fingerprint(file,n=>{check(j);metric(j,n)});check(j);
@@ -304,6 +305,7 @@ function paint(){
  const p=j.phase==='done'?100:progress(j.done,j.size);
  $('#tx-meter').value=p;$('#tx-pct').textContent=(p===100?100:Math.floor(p*10)/10).toLocaleString('ru-RU')+'%';
  $('#tx-bytes').textContent=bytes(j.done)+' из '+bytes(j.size);
+ if(!$('#tx-speed')||!$('#tx-time'))return;
  const speed=j.phase==='run'&&Date.now()-j.stamp<4000?j.speed:0;
  $('#tx-speed').textContent=speed?bytes(speed)+'/с':'—';
  $('#tx-time').textContent=speed?duration((j.size-j.done)/speed):'—';
