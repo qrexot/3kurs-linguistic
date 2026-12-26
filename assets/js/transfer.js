@@ -44,28 +44,31 @@ async function verify(r,update){
  }
  if(hex(await digest(hashes))!==r.id)throw Error('integrity');
 }
-async function save(r){
+async function save(r,auto=false,dir=destination){
  let out;
  try{
   const name=r.name.replace(/[\\/:*?"<>|\x00-\x1f]/g,'_');
-  if(destination)out=await (await outputHandle(destination,name)).createWritable();else if(window.showSaveFilePicker)out=await (await showSaveFilePicker({suggestedName:name})).createWritable();
+  if(dir)out=await (await outputHandle(dir,name)).createWritable();else if(!auto&&window.showSaveFilePicker)out=await (await showSaveFilePicker({suggestedName:name})).createWritable();
   const chunks=[];
   for(let i=0;i<r.n;i++){
    const piece=await part(r.key,i);if(!piece)throw Error('lost');
    if(out)await out.write(piece.blob);else chunks.push(piece.blob);
   }
-  if(out){await out.close();App.toast('Файл сохранён')}
+  if(out){await out.close();if(!auto)App.toast('Файл сохранён')}
   else{
    const href=URL.createObjectURL(new Blob(chunks,{type:'application/octet-stream'}));
    const a=document.createElement('a');a.href=href;a.download=name;document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(href),120000);
   }
+  return true;
  }catch(e){if(out)await out.abort().catch(()=>{});if(e.name!=='AbortError')App.toast('Не удалось сохранить файл. Проверьте место на устройстве.')}
 }
-const words={pack:'Не удалось собрать ZIP. Проверьте, доступны ли исходные файлы.',storage:'Браузер не разрешил локальное хранение.',lost:'Браузер удалил часть данных. Удалите запись и начните заново.',integrity:'Проверка файла не пройдена. Удалите запись и повторите передачу.',wrong:'Выбран другой файл. Нужен тот же исходный файл.',missing:'Код не найден или истёк. Запросите новый код у отправителя.',busy:'К этому коду уже подключено другое устройство.',room_limit:'Слишком много открытых подключений. Попробуйте через 15 минут.',space:'Недостаточно места в браузере. Освободите место и продолжите.',network:'Прямое соединение недоступно. Попробуйте другую сеть или общий Wi-Fi.',access_denied:'Сеанс завершён. Войдите снова.',invalid:'Получены некорректные данные. Передача остановлена.',stale:'Передача завершена на другом устройстве.',decline:'Получатель отклонил файл.',other:'Передача остановлена на другом устройстве. Сохранённые части остались в браузере.',tabs:'Передача уже открыта в другой вкладке.'};
+const words={full:'Лимит раздачи исчерпан.',expired:'Раздача закончилась или время ожидания истекло.',many:'Слишком много файлов для списка. Выберите ZIP.',pack:'Не удалось собрать ZIP. Проверьте, доступны ли исходные файлы.',storage:'Браузер не разрешил локальное хранение.',lost:'Браузер удалил часть данных. Удалите запись и начните заново.',integrity:'Проверка файла не пройдена. Удалите запись и повторите передачу.',wrong:'Выбран другой файл. Нужен тот же исходный файл.',missing:'Код не найден или истёк. Запросите новый код у отправителя.',busy:'К этому коду уже подключено другое устройство.',room_limit:'Слишком много открытых подключений. Попробуйте через 15 минут.',space:'Недостаточно места в браузере. Освободите место и продолжите.',network:'Прямое соединение недоступно. Попробуйте другую сеть или общий Wi-Fi.',access_denied:'Сеанс завершён. Войдите снова.',invalid:'Получены некорректные данные. Передача остановлена.',stale:'Передача завершена на другом устройстве.',decline:'Получатель отклонил файл.',other:'Передача остановлена на другом устройстве. Сохранённые части остались в браузере.',tabs:'Передача уже открыта в другой вкладке.'};
 const explain=e=>e.name==='QuotaExceededError'?words.space:words[e.message]||'Не удалось продолжить. Проверьте интернет и разрешения браузера.';
 function end(j,message,notify=true){
  if(job!==j)return;
  if(notify&&j.dc?.readyState==='open')try{j.dc.send(JSON.stringify({type:'stop'}))}catch{}
+ if(j.queued)lineRPC(j,'leave').catch(()=>{});
+ if(j.registered&&!j.capped)lineRPC(j,'stop').catch(()=>{});
  job=null;j.cancelWork?.();j.pc?.close();clearInterval(j.timer);j.release?.();
  if(j.rev&&j.send)signal(j,'close').catch(()=>{});
  notice=message;pending=null;refresh();
@@ -95,27 +98,33 @@ async function lock(j){
 }
 async function start(file,room,prior){
  if(job)return;
- const j=job={sharing:!!file&&sharing,served:0,amount:file?.files?.length||1,folder:!!file?.files?.some(f=>f.webkitRelativePath),send:!!file,file,secret:crypto.randomUUID(),code:room||code(),phase:file?.files?'pack':file?'hash':'link',done:0,size:file?.size||0,name:file?.name||'',attempt:0,expected:prior?.id};
+ const j=job={pin:sharing&&file?code():null,cap:sharing&&file?cap:0,idx:0,sharing:!!file&&sharing,served:0,amount:file?.files?.length||1,folder:!!file?.files?.some(f=>f.webkitRelativePath),send:!!file,file,secret:crypto.randomUUID(),code:room||code(),phase:file?.files?'pack':file?'hash':'link',done:0,size:file?.size||0,name:file?.name||'',attempt:0,expected:prior?.id};
  notice='';pending=null;resetRate(j);
  try{
   render();
   await lock(j);check(j);
   if(file){
-   if(file.files){
+   if(file.plain){
+    j.files=file.files;j.cache=[];j.amount=j.files.length;
+    if(j.amount>10000||catalogText(j).length>500000)throw Error('many');
+    file=j.file=j.files[0];j.name=file.name;j.size=file.size;setPhase(j,'hash')
+   }else if(file.files){
     file=await archive(j,file);check(j);j.file=file;j.size=file.size;j.done=0;resetRate(j);setPhase(j,'hash')
    }
    const {id,hashes}=await fingerprint(file,n=>{check(j);metric(j,n)});check(j);
    if(prior&&prior.id!==id)throw Error('wrong');
-   j.hashes=hashes;
+   j.hashes=hashes;if(j.files)j.cache[0]={id,hashes};
    const key=keyFor('send',id);
-   j.r={key,id,amount:j.amount,folder:j.folder,name:file.name,size:file.size,send:true,n:prior?.n||0};
+   j.r={key,id,amount:j.files?1:j.amount,folder:!j.files&&j.folder,name:file.name,size:file.size,send:true,n:prior?.n||0};
    await put(j.r);check(j);queue=[];sharing=false;priorBatch=null;j.done=Math.min(file.size,j.r.n*BLOCK);resetRate(j);
   }
   j.timer=setInterval(()=>{
    if(job!==j)return;
    if(j.phase==='run'&&Date.now()-j.stamp>60000)retry(j,j.pc);
    else paint();
+   trackLine(j);
   },1000);
+  if(!j.send)await lineUp(j);
   await connect(j);
  }catch(e){fail(j,e)}
 }
@@ -131,7 +140,7 @@ async function connect(j){
  check(j);
  const pc=j.pc=new RTCPeerConnection({iceServers:[{urls:'stun:stun.l.google.com:19302'}]});
  const live=()=>job===j&&pc===j.pc;
- j.chain=Promise.resolve();j.parts=[];j.head=null;j.pumping=false;j.remotePause=false;j.started=false;
+ j.incoming='';j.chain=Promise.resolve();j.parts=[];j.head=null;j.pumping=false;j.remotePause=false;j.started=false;
  if(!j.attempt)setPhase(j,'link');
  pc.onconnectionstatechange=()=>{if(pc.connectionState==='failed')retry(j,pc);
  if(pc.connectionState==='disconnected')setTimeout(()=>{if(pc.connectionState==='disconnected')retry(j,pc)},6500)};
@@ -145,7 +154,7 @@ async function connect(j){
    if(j.send){
     signal(j,'connected').catch(()=>{});
     if(j.reconnectKey)emit(j,'reconnect');
-    else{j.reconnectKey=crypto.randomUUID();emit(j,'meta',{id:j.r.id,size:j.size,name:j.name,paused:!!j.paused,token:j.reconnectKey})}
+    else{j.reconnectKey=crypto.randomUUID();sendMeta(j)}
    }
   };
   dc.onmessage=e=>{
@@ -165,6 +174,10 @@ async function connect(j){
    j.rev=crypto.randomUUID();attach(pc.createDataChannel('agu-transfer'));
    const sdp=await local(await pc.createOffer());if(!live())return;
    await signal(j,'offer',sdp);if(!live())return;
+   if(j.sharing){
+    const line=await lineRPC(j,'open');if(!live())return;
+    j.registered=true;j.waiting=line.waiting;
+   }
    j.deadline=until;if(!j.attempt)setPhase(j,'code');
    while(live()){
     await wait(j.attempt?1300:Date.now()+840000<until?2000:5000);
@@ -234,8 +247,16 @@ async function pump(j){
 async function finish(j){
  j.checked=0;setPhase(j,'verify');await verify(j.r,n=>{check(j);j.checked=n;paint()});check(j);
  j.r.complete=true;await put(j.r);check(j);
- if(j.dc.readyState==='open')emit(j,'done');
- setPhase(j,'done');
+ if(j.catalog){
+  setPhase(j,'saving');await saveReceived(j);check(j);
+ }
+ const more=j.catalog&&j.idx+1<j.catalog.length;
+ if(more){
+  j.idx++;j.started=false;j.accepted=null;j.expected=null;j.done=0;j.name='';j.size=0;
+  setPhase(j,'next')
+ }
+ if(j.dc.readyState==='open')emit(j,'done');else if(more)retry(j,j.pc);
+ if(!more)setPhase(j,'done');
 }
 async function message(j,data,pc){
  if(typeof data!=='string'){
@@ -254,6 +275,11 @@ async function message(j,data,pc){
  requireTrue(data.length<4096);
  const m=JSON.parse(data);
  if(j.phase==='done')return;
+ if(m.type==='skip'&&!j.send){end(j,'Отправитель перешёл к следующему участнику. Прогресс сохранён.',false);return}
+ if(m.type==='catalog'){
+  requireTrue(!j.send&&j.phase==='wait'&&typeof m.part==='string');
+  j.incoming=(j.incoming||'')+m.part;requireTrue(j.incoming.length<=500000);return;
+ }
  if(j.sharing&&['stop','decline'].includes(m.type))return repeat(j,false);
  if(m.type==='stop'){end(j,words.other,false);return}
  if(m.type==='decline'){end(j,words.decline,false);return}
@@ -263,11 +289,11 @@ async function message(j,data,pc){
  if(j.send){
   if(m.type==='proof'){
    requireTrue(!j.started&&j.phase==='wait'&&j.reconnectKey&&m.token===j.reconnectKey);
-   emit(j,'meta',{id:j.r.id,size:j.size,name:j.name,paused:!!j.paused,token:j.reconnectKey});return;
+   sendMeta(j);return;
   }
   if(m.type==='ready'){
    requireTrue(!j.started&&Number.isSafeInteger(m.n)&&m.n>=0&&m.n<=count(j.size));
-   j.r.n=j.next=m.n;j.done=Math.min(j.size,m.n*BLOCK);j.remotePause=!!m.paused;begin(j);return
+   j.confirmed=true;j.r.n=j.next=m.n;j.done=Math.min(j.size,m.n*BLOCK);j.remotePause=!!m.paused;begin(j);return
   }
   if(m.type==='ack'){
    requireTrue(j.started&&m.n===j.r.n+1&&m.n<=j.next);
@@ -275,7 +301,12 @@ async function message(j,data,pc){
   }
   if(m.type==='done'){
    requireTrue(j.started&&j.done===j.size);
-   j.r.complete=true;await put(j.r);if(j.sharing)return repeat(j,true);end(j,'Файл получен и проверен.',false);return
+   j.r.complete=true;await put(j.r);
+   if(j.files&&j.idx+1<j.files.length){
+    await loadFile(j,j.idx+1);if(j.pc!==pc)return;
+    setPhase(j,'wait');sendMeta(j);return
+   }
+   if(j.sharing)return repeat(j,true);end(j,j.files?'Получены все файлы · '+j.files.length:'Файл получен и проверен.',false);return
   }
  }else{
   if(m.type==='reconnect'){
@@ -284,14 +315,15 @@ async function message(j,data,pc){
   if(m.type==='meta'){
    if(j.reconnectKey)requireTrue(m.token===j.reconnectKey);
    j.reconnectKey=m.token;
-   requireTrue(j.phase==='wait'&&typeof m.name==='string'&&m.name.length<=512&&Number.isSafeInteger(m.size)&&m.size>=0&&m.size<=2**41&&typeof m.id==='string'&&/^[a-f0-9]{64}$/.test(m.id));
+   requireTrue(['wait','next'].includes(j.phase)&&typeof m.name==='string'&&m.name.length<=512&&Number.isSafeInteger(m.size)&&m.size>=0&&m.size<=2**41&&typeof m.id==='string'&&/^[a-f0-9]{64}$/.test(m.id));
+   readCatalog(j,m);
    if((j.expected&&m.id!==j.expected)||(j.accepted&&m.id!==j.accepted))throw Error('wrong');
    const key=keyFor('receive',m.id),old=await get(key);
    if(job!==j||pc!==j.pc)return;
    if(old)requireTrue(old.size===m.size);
    j.r=old||{key,id:m.id,size:m.size,name:m.name.replace(/[\u0000-\u001f\u202a-\u202e]/g,''),send:false,n:0};
-   j.name=j.r.name;j.size=m.size;j.done=Math.min(m.size,j.r.n*BLOCK);j.remotePause=!!m.paused;
-   setPhase(j,'accept');if(j.accepted===m.id)await accept(j);return;
+   j.r.name=m.name.replace(/[\u0000-\u001f\u202a-\u202e]/g,'');j.name=j.r.name;j.size=m.size;j.done=Math.min(m.size,j.r.n*BLOCK);j.remotePause=!!m.paused;
+   if(j.accepted===m.id||j.approved){j.phase='accept';await accept(j)}else setPhase(j,'accept');return;
   }
   if(m.type==='block'){
    requireTrue(j.started&&!j.head&&m.n===j.r.n&&m.n<count(j.size)&&/^[a-f0-9]{64}$/.test(m.hash));
@@ -301,12 +333,20 @@ async function message(j,data,pc){
  throw Error('invalid');
 }
 
-const titles={pack:'Собираем ZIP',hash:'Проверка файла',link:'Соединяем устройства',retry:'Восстанавливаем связь',code:'Ожидаем получателя',wait:'Ожидаем подтверждения',accept:'Входящий файл',prepare:'Подготовка',run:'Передача идёт',paused:'На паузе',verify:'Проверяем целостность',done:'Получено'};
+const titles={queued:'Ожидаем своей очереди',saving:'Сохраняем файл',next:'Подготовка следующего файла',pack:'Собираем ZIP',hash:'Проверка файла',link:'Соединяем устройства',retry:'Восстанавливаем связь',code:'Ожидаем получателя',wait:'Ожидаем подтверждения',accept:'Входящий файл',prepare:'Подготовка',run:'Передача идёт',paused:'На паузе',verify:'Проверяем целостность',done:'Получено'};
 const glyph=which=>'<svg aria-hidden="true" width="20" height="20" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="'+({folder:'M3 6a2 2 0 0 1 2-2h5l3 3h6a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2zM3 10h18',file:'M5 3h9l5 5v13H5zM14 3v6h5M9 13h6m-6 4h4',send:'M12 16V3m-5 5 5-5 5 5M4 15v5h16v-5',receive:'M12 3v13m-5-5 5 5 5-5M4 15v5h16v-5',pair:'M4 7h16l-4-4M20 17H4l4 4',pause:'M8 5v14M16 5v14',play:'M6 4v16l13-8z',copy:'M9 9h11v12H9zM4 15V4h11',trash:'M4 6h16M9 6V3h6v3M6 6l1 15h10l1-15M10 10v7m4-7v7'}[which])+'"/></svg>';
 const button=(id,label,primary=false)=>'<button type="button" class="btn '+(primary?'primary':'ghost')+'" data-do="'+id+'">'+label+'</button>';
 const progress=(n,size)=>size?Math.min(100,n/size*100):0;
 function paint(){
  const j=job;if(!j)return;
+ const waiting=$('#tx-waiting');if(waiting)waiting.textContent=j.waiting||0;
+ const live=$('#tx-live-state');if(live)live.textContent=j.live?'Занята':'Открыта';
+ const total=$('#tx-total');
+ if(total){
+  const n=j.baseBytes+(['hash','next'].includes(j.phase)?0:j.done);
+  total.textContent=bytes(n)+' / '+bytes(j.batchSize);
+  $('#tx-overall').value=progress(n,j.batchSize)
+ }
  const clock=$('#tx-expiry');
  if(clock){const s=Math.max(0,Math.ceil((j.deadline-Date.now())/1000));clock.textContent=Math.floor(s/60)+':'+String(s%60).padStart(2,'0')}
  const indexField=$('#tx-index');if(indexField)indexField.textContent=Math.min(j.amount,(j.index||0)+1)+' / '+j.amount;
@@ -325,6 +365,8 @@ function paint(){
  write('left',bytes(Math.max(0,j.size-n)));
 }
 function active(j){
+ if(j.phase==='queued')return '<div class="tx-ticket"><i>'+glyph('pair')+'</i><span>Ваше место в очереди</span><strong>№ '+j.place+'</strong><p>Подключим автоматически, когда отправитель освободится. Оставьте вкладку открытой.</p>'+button('stop','Выйти из очереди')+'</div>';
+ 
  const phase=j.phase,hash=['hash','pack'].includes(phase),done=phase==='done',verify=phase==='verify',paused=phase==='paused';
  const moving=['pack','run','paused','verify','hash','done'].includes(phase);
  const ext=(j.name.match(/\.([a-z0-9]{1,8})$/i)?.[1]||'').toUpperCase();
@@ -334,14 +376,14 @@ function active(j){
   return '<li class="'+(k<step?'past':k===step?'now':'')+'" '+(k===step?'aria-current="step"':'')+'>'+label+'</li>';
  }).join('');
  let detail='';
- if(phase==='code')detail='<div class="tx-pair"><div>'+(j.sharing?'Код раздачи · действует до остановки':'Код для получателя <b id="tx-expiry"></b>')+'</div><button class="tx-code" type="button" data-do="copy" aria-label="Скопировать код '+j.code+'">'+j.code.match(/.{4}/g).join(' ')+glyph('copy')+'</button><p>На втором устройстве выберите «Получить» и введите этот код. Нажмите на код, чтобы скопировать.</p></div>';
+ if(phase==='code')detail='<div class="tx-pair"><div>'+(j.sharing?'Код раздачи · действует до остановки':'Код для получателя <b id="tx-expiry"></b>')+'</div><button class="tx-code" type="button" data-do="copy" aria-label="Скопировать код '+(j.pin||j.code)+'">'+(j.pin||j.code).match(/.{4}/g).join(' ')+glyph('copy')+'</button><p>На втором устройстве выберите «Получить» и введите этот код. Нажмите на код, чтобы скопировать.</p></div>';
  if(moving){
   const label=phase==='pack'?'Подготовлено':hash||verify?'Проверено':j.send?'Передано':'Получено';
   const stats=hash||paused||phase==='run';
   detail='<div class="tx-readout"><strong id="tx-pct"></strong><div>'+label+'<b id="tx-bytes"></b></div></div><progress aria-label="'+label+'" id="tx-meter" max="100"></progress>'+
   (stats?'<div class="tx-stats"><div>'+(hash?'Проверка':'Скорость')+'<b id="tx-speed"></b></div><div>Осталось<b id="tx-left"></b></div><div>До конца<b id="tx-time"></b></div></div>':'');
  }
- const hints={pack:'Собираем файлы в архив на этом устройстве. Не закрывайте вкладку.',
+ const hints={next:'Полученный файл уже доступен в истории.',saving:'Записываем проверенные данные.',pack:'Собираем файлы в архив на этом устройстве. Не закрывайте вкладку.',
   hash:'Проверяем файл на этом устройстве. После проверки появится код для получателя.',
   link:'Устанавливаем прямое соединение. Оставьте обе вкладки открытыми.',
   wait:j.send?'Получатель должен подтвердить приём файла.':'Получаем сведения о файле.',
@@ -353,14 +395,113 @@ function active(j){
   verify:'Сверяем контрольные суммы полученных частей.',
   done:'Целостность подтверждена. Сохраните копию файла на устройство.'
  };
- const buttons=(phase==='accept'?button('accept',j.done?'Продолжить приём':'Принять',true):'')+
+ if(j.catalog){
+  hints.accept='Получить все файлы по очереди? '+(destination?'После проверки сохраним их в выбранную папку.':'Разрешите несколько скачиваний в браузере. Файлы также останутся в истории.');
+  hints.done=j.saveWarning?'Часть файлов нужно сохранить вручную из истории.':destination?'Файлы сохранены в выбранной папке.':'Проверьте загрузки браузера. Если скачивание заблокировано, сохраните файлы из истории.';
+ }
+ if(j.files&&phase==='hash'&&j.idx)hints.hash='Проверяем следующий файл на устройстве.';
+ const buttons=(phase==='accept'?button('accept',j.catalog?'Принять все':j.done?'Продолжить приём':'Принять',true):'')+
  (['run','paused'].includes(phase)&&(!j.remotePause||j.paused)?button('pause',glyph(j.paused?'play':'pause')+(j.paused?'Продолжить':'Пауза'),true):'')+
- (done?button('save',glyph('receive')+'Сохранить файл',true):'')+button('stop',j.sharing?'Остановить раздачу':phase==='accept'?'Отклонить':done?'Готово':j.started?'Завершить сеанс':'Отменить');
- return '<div class="tx-session" data-phase="'+phase+'"><ol class="tx-steps">'+steps+'</ol>'+(j.sharing?'<div class="tx-on">Раздача · получено копий '+j.served+'</div>':'')+
- (j.name?'<div class="tx-filecard"><i>'+glyph(j.send?'send':'receive')+'</i><div><h2 title="'+esc(j.name)+'" dir="auto">'+esc(j.name)+'</h2><small>'+(j.amount>1?'Файлов: '+j.amount+' · ':'')+(ext?ext+' · ':'')+bytes(j.size)+'</small></div></div>':'')+
- '<div class="tx-status" role="status">'+titles[phase]+(phase==='pack'?'<span id="tx-index"></span>':'')+'</div>'+detail+(!j.send&&(phase==='accept'||done)?target():'')+
+ (done&&!j.catalog?button('save',glyph('receive')+'Сохранить файл',true):'')+button('stop',j.sharing?'Остановить раздачу':phase==='accept'?'Отклонить':done?'Готово':j.started?'Завершить сеанс':'Отменить');
+ return '<div class="tx-session" data-phase="'+phase+'"><ol class="tx-steps">'+steps+'</ol>'+linePanel(j)+batchPanel(j)+
+ (j.name?'<div class="tx-filecard"><i>'+glyph(j.send?'send':'receive')+'</i><div><h2 title="'+esc(j.name)+'" dir="auto">'+esc(j.name)+'</h2><small>'+(j.amount>1&&!j.files&&!j.catalog?'Файлов: '+j.amount+' · ':'')+(ext?ext+' · ':'')+bytes(j.size)+'</small></div></div>':'')+
+ '<div class="tx-status" role="status">'+titles[phase]+(phase==='pack'?'<span id="tx-index"></span>':'')+'</div>'+detail+(!j.send&&(phase==='accept'||done&&!j.catalog)?target():'')+
  (hints[phase]?'<p class="tx-hint">'+hints[phase]+'</p>':'')+'<div class="tx-actions">'+buttons+'</div></div>';
 }
+let zipMode=false,cap=0;
+const lineRPC=(j,op)=>DB.rpc('transfer_queue',{p_action:op,p_pin:j.pin,p_key:j.secret,p_child:j.code,p_cap:j.cap||0});
+async function lineUp(j){
+ j.pin=j.code;
+ let op='enter';
+ for(;;){
+  const reply=await lineRPC(j,op);check(j);
+  if(reply.state==='absent'&&op==='enter'){j.pin=null;return}
+  if(reply.room){j.code=reply.room;j.queued=false;return}
+  if(!reply.position)throw Error(reply.state==='full'?'full':reply.state==='busy'?'busy':'expired');
+  j.queued=true;if(j.place!==reply.position){j.place=reply.position;setPhase(j,'queued')}op='wait';
+  await wait(j.place===1?3000:10000);check(j);
+ }
+}
+async function trackLine(j){
+ if(!j.sharing||!j.registered||j.rotating||j.ticking||Date.now()<(j.tickAt||0))return;
+ j.ticking=true;j.tickAt=Date.now()+7000;
+ const current=j.code;
+ try{
+  const reply=await lineRPC(j,'tick');
+  if(job!==j||current!==j.code||j.rotating)return;
+  if(reply.state==='absent')throw Error('expired');
+  j.waiting=reply.waiting;j.live=reply.live;j.errors=0;
+  if(reply.live&&!j.confirmed&&!j.started&&['code','wait','link'].includes(j.phase)&&reply.age>120&&!j.attempt)return repeat(j,false);
+  paint();
+ }catch(e){if(job===j&&((j.errors=(j.errors||0)+1)>=5||e.message==='expired'))fail(j,e)}
+ finally{j.ticking=false}
+}
+function catalogText(j){
+ return JSON.stringify(j.files.map(f=>[pathOf(f),f.size]))
+}
+function sendMeta(j){
+ if(j.files&&j.sentPC!==j.pc){
+  j.sentPC=j.pc;const text=catalogText(j);
+  for(let k=0;k<text.length;k+=1500)emit(j,'catalog',{part:text.slice(k,k+1500)});
+ }
+ emit(j,'meta',{id:j.r.id,size:j.size,name:j.name,paused:!!j.paused,token:j.reconnectKey,idx:j.idx||0});
+}
+async function loadFile(j,index){
+ check(j);
+ const file=j.files[index];j.idx=index;j.file=file;j.name=file.name;j.size=file.size;j.done=0;j.started=false;
+ resetRate(j);setPhase(j,'hash');
+ const cached=j.cache[index]||await fingerprint(file,n=>{check(j);metric(j,n)});check(j);
+ j.cache[index]=cached;j.hashes=cached.hashes;
+ j.r={key:keyFor('send',cached.id),id:cached.id,name:file.name,size:file.size,send:true,n:0};
+ await put(j.r);check(j);j.done=0;resetRate(j);
+}
+function readCatalog(j,m){
+ const text=j.incoming||j.catalogRaw||'';j.incoming='';
+ if(!text){requireTrue(!j.catalog&&!m.idx);return}
+ const files=j.catalog||JSON.parse(text),idx=m.idx;
+ requireTrue(Array.isArray(files)&&files.length>0&&files.length<=10000&&Number.isInteger(idx)&&idx>=0&&idx<files.length);
+ if(!j.catalog)requireTrue(files.every(x=>Array.isArray(x)&&typeof x[0]==='string'&&x[0].length<=2048&&Number.isSafeInteger(x[1])&&x[1]>=0&&x[1]<=2**41));
+ requireTrue(files[idx][0].split('/').pop()===m.name&&files[idx][1]===m.size);
+ if(j.catalog)requireTrue(text===j.catalogRaw&&idx===(j.idx||0));
+ else requireTrue(idx===0);
+ j.catalogRaw=text;j.catalog=files;j.idx=idx;j.amount=files.length;
+}
+async function saveReceived(j){
+ if(!j.catalog)return;
+ const index=j.idx,raw=j.catalog[index][0],r=j.r;
+ if(j.saved?.has(index))return;
+ j.saved??=new Set();
+ let dir=destination;
+ try{
+  if(dir){
+   for(const segment of raw.split('/').slice(0,-1)){
+    requireTrue(segment.length>0&&segment!=='.'&&segment!=='..'&&!/[\\:\x00-\x1f]/.test(segment));
+    dir=await dir.getDirectoryHandle(segment,{create:true})
+   }
+  }
+  const ok=await save(r,true,dir);
+  if(!ok)j.saveWarning=true;
+ }catch{j.saveWarning=true}
+ j.saved.add(index);
+}
+function batchPanel(j){
+ const list=j.catalog||(j.files?(j.displayFiles??=j.files.map(f=>[pathOf(f),f.size])):null);
+ if(!list)return '';
+ const index=j.idx||0;
+ if(!j.offsets){j.offsets=[0];for(const x of list)j.offsets.push(j.offsets.at(-1)+x[1])}
+ const sum=j.offsets.at(-1);
+ j.baseBytes=j.offsets[index];
+ const first=j.phase==='accept'||list.length<150?0:Math.max(0,index-3);
+ const shown=j.phase==='accept'?list:list.slice(first,first+150);
+ j.batchSize=sum;
+ return '<section class="tx-batch"><div><strong>Файл '+(index+1)+' из '+list.length+'</strong><span id="tx-total"></span></div><progress id="tx-overall" aria-label="Общий прогресс" max="100"></progress><details '+(j.phase==='accept'?'open':'')+'><summary>Состав передачи · '+bytes(sum)+'</summary><div class="tx-catalog">'+shown.map(([name,size],row)=>{const k=row+first;return '<div class="'+(k===index?'current':'')+'"><small>'+(k<index||j.phase==='done'?'✓':k+1)+'</small><b dir="auto">'+esc(name)+'</b><small>'+bytes(size)+'</small></div>'}).join('')+'</div></details></section>'
+}
+function linePanel(j){
+ if(!j.sharing||!j.registered)return '';
+ return '<div class="tx-linepanel"><div><small>Получили</small><strong>'+j.served+' / '+(j.cap||'∞')+'</strong></div><div><small>В очереди</small><strong id="tx-waiting">'+(j.waiting||0)+'</strong></div><div><small>Раздача</small><strong id="tx-live-state">Открыта</strong></div></div>'+
+ (j.phase!=='code'?'<div class="tx-manage">'+button('copy','Скопировать код')+(!j.rotating&&['wait','run','paused'].includes(j.phase)?button('skip','Пропустить'):'')+'</div>':'')
+}
+
 let queue=[],sharing=false,destination=null,priorBatch=null;
 const pathOf=f=>f.webkitRelativePath||f.name;
 const folderOf=files=>files[0]?.webkitRelativePath?.split('/')[0]||'';
@@ -376,7 +517,7 @@ function launch(){
  if(!queue.length||job)return;
  const files=queue.slice(),folder=folderOf(files),pack=files.length>1||!!folder;
  const name=(folder&&files.every(f=>pathOf(f).startsWith(folder+'/'))?folder:'AGU Files')+'.zip';
- const file=pack?{files,name,size:files.reduce((a,f)=>a+f.size,0)}:files[0];
+ const file=pack?{files,plain:!zipMode,name,size:files.reduce((a,f)=>a+f.size,0)}:files[0];
  const prior=priorBatch;
  start(file,null,prior);
 }
@@ -400,7 +541,13 @@ async function repeat(j,completed){
  setPhase(j,'link');
  try{
   await signal(j,'close');check(j);
-  if(completed)j.served++;
+  const result=await lineRPC(j,completed?'complete':'next');check(j);
+  if(result.state)throw Error('expired');
+  j.served=result.served;
+  if(j.cap&&j.served>=j.cap){j.capped=true;end(j,'Лимит достигнут. Получили: '+j.served,false);return}
+  j.code=code();j.live=false;j.confirmed=false;
+  if(j.files)await loadFile(j,0);
+ 
   Object.assign(j,{rev:null,dc:null,channelPC:null,reconnectKey:null,attempt:0,retrying:false,done:0,paused:false,remotePause:false,next:0,rotating:false,r:{...j.r,n:0,complete:false}});
   resetRate(j);await connect(j);
  }catch(e){fail(j,e)}
@@ -427,8 +574,10 @@ function queueView(){
  return '<div class="tx-summary"><strong>Выбрано · '+queue.length+'</strong><span>'+bytes(total)+'</span>'+button('clear','Очистить')+'</div>'+
  '<div class="tx-files">'+queue.map((f,i)=>'<div><i>'+glyph(f.webkitRelativePath?'folder':'file')+'</i><b dir="auto">'+esc(pathOf(f))+'</b><small>'+bytes(f.size)+'</small><button type="button" data-do="remove" data-num="'+i+'" aria-label="Убрать из списка">'+glyph('trash')+'</button></div>').join('')+'</div>'+
  '<div class="tx-add">'+button('pick','+ Файлы')+button('folder','+ Папка')+'</div>'+
- '<label class="tx-live"><input type="checkbox" id="tx-share" '+(sharing?'checked':'')+'><span><strong>Постоянная раздача</strong>Пока вкладка открыта, любой с кодом сможет получить выбранный набор. По одному получателю за раз. Новые файлы в папке не добавляются автоматически.</span></label>'+
- (queue.length>1||folderOf(queue)?'<p class="tx-caption">Один ZIP без сжатия. Подпапки и исходное качество сохранятся.</p>':'')+
+ ((queue.length>1||folderOf(queue))?'<div class="tx-format">'+['По очереди','ZIP-архив'].map((v,i)=>'<button type="button" data-do="'+(i?'zip':'plain')+'" aria-pressed="'+(!!i===zipMode)+'">'+v+'</button>').join('')+'</div>':'')+
+ '<label class="tx-live"><input type="checkbox" id="tx-share" '+(sharing?'checked':'')+'><span><strong>Постоянная раздача</strong>Пока вкладка открыта, любой с кодом сможет получить выбранный набор. Получатели подключаются по очереди. Состав набора фиксируется при запуске.</span></label>'+
+ (sharing?'<div class="tx-cap"><label for="tx-cap">Лимит получателей</label><input type="number" min="1" max="2147483647" step="1" inputmode="numeric" id="tx-cap" placeholder="Без лимита" value="'+(cap||'')+'"><small>Оставьте пустым для неограниченной раздачи. Считаются завершённые передачи всего набора.</small></div>':'')+
+ (queue.length>1||folderOf(queue)?'<p class="tx-caption">'+(zipMode?'Один ZIP без сжатия с вложенными папками.':'Каждый файл скачивается отдельно. Для сохранения подпапок выберите каталог на принимающем устройстве.')+'</p>':'')+
  button('launch',glyph('send')+(sharing?'Начать раздачу':'Отправить')+' · '+bytes(total),true)
 }
 function idle(){
@@ -451,6 +600,7 @@ function render(){
  (!job?'<section class="tx-history"><h2>На этом устройстве</h2>'+list()+'</section>':'')+'<input type="file" id="tx-file" multiple hidden><input type="file" id="tx-folder" webkitdirectory multiple hidden></div>';
  paint();
  const f=$('#tx-join');if(f)f.onsubmit=e=>{e.preventDefault();const input=$('#tx-input'),room=input.value.replace(/[\s-]/g,'').toUpperCase();if(!/^[A-Z2-9]{12}$/.test(room)){input.setCustomValidity('Введите 12 символов кода');input.reportValidity();input.oninput=()=>input.setCustomValidity('');return}start(null,room,pending)};
+ const limit=$('#tx-cap');if(limit)limit.oninput=()=>{cap=limit.valueAsNumber||0};
  const toggle=$('#tx-share');if(toggle)toggle.onchange=()=>{sharing=toggle.checked;render()};
  const drop=!job&&mode==='send'&&$('.tx-box');if(drop){
  drop.ondragover=e=>{e.preventDefault();drop.classList.add('over')};
@@ -475,8 +625,12 @@ async function action(e){
   if(a==='reset-dir'){destination=null;render();return}
   if(a==='save'){const label=b.innerHTML;b.disabled=true;b.textContent='Сохранение…';try{await save(r||j.r)}finally{b.disabled=false;b.innerHTML=label}return}
   if(j){
-   if(a==='copy'){await navigator.clipboard.writeText(j.code);App.toast('Код скопирован')}
-   if(a==='accept')await accept(j);
+   if(a==='copy'){await navigator.clipboard.writeText(j.pin||j.code);App.toast('Код скопирован')}
+   if(a==='accept'){j.approved=!!j.catalog;await accept(j)}
+   if(a==='skip'&&j.sharing&&j.pc&&!j.rotating&&confirm('Перейти к следующему получателю? Текущий сеанс завершится без расходования лимита.')){
+    if(j.dc?.readyState==='open')emit(j,'skip');
+    await repeat(j,false);return
+   }
    if(a==='pause')pause(j);
    if(a==='stop'){
     if(j.started&&j.phase!=='done'&&!confirm('Завершить сеанс? Сохранённые части останутся. Для продолжения понадобится новый код.'))return;
@@ -487,12 +641,13 @@ async function action(e){
   }
   if(a==='pick')pick();
   if(a==='folder')chooseFolder();
-  if(a==='launch')launch();
+  if(a==='plain'||a==='zip'){zipMode=a==='zip';render()}
+  if(a==='launch'){const input=$('#tx-cap');if(input&&!input.reportValidity())return;if(input)cap=input.valueAsNumber||0;launch()}
   if(a==='remove'||a==='clear'){if(a==='clear'){queue=[];priorBatch=null;notice=''}else queue.splice(Number(b.dataset.num),1);if(!queue.length)sharing=false;render()}
   if(a==='send'||a==='receive'){mode=a;pending=null;priorBatch=null;notice='';render()}
   if(a==='resume'){
    if(r.send){
-    if(r.amount>1||r.folder){mode='send';sharing=false;queue=[];priorBatch=r;notice='Соберите тот же набор в исходном порядке. Проверим совпадение перед отправкой.';render()}
+    if(r.amount>1||r.folder){zipMode=true;mode='send';sharing=false;queue=[];priorBatch=r;notice='Соберите тот же набор в исходном порядке. Проверим совпадение перед отправкой.';render()}
     else pick(r)
    }
    else{pending=r;mode='receive';notice='';render();$('#tx-input').focus()}
@@ -519,7 +674,7 @@ async function open(main){
   owner=user.id;db??=await openDB();await refresh();
  }catch(e){host.textContent=explain(e)}
 }
-function shutdown(){root=null;queue=[];destination=null;sharing=false;priorBatch=null;if(job)end(job,'');pending=null;history=[];notice=''}
+function shutdown(){root=null;cap=0;zipMode=false;queue=[];destination=null;sharing=false;priorBatch=null;if(job)end(job,'');pending=null;history=[];notice=''}
 window.addEventListener('pagehide',shutdown);
 window.addEventListener('pageshow',e=>{if(e.persisted&&document.body.dataset.page==='transfer')location.reload()});
 window.addEventListener('session-lost',shutdown);
