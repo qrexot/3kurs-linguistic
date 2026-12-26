@@ -156,7 +156,7 @@ window.Chats = (() => {
     document.addEventListener('visibilitychange', visible);
     window.addEventListener('online', visible);
     dispose = () => {
-      active = false;
+      room?.tools?.stop();active = false;
       window.PrivateCalls?.unbind();
       clearInterval(timer);
       document.removeEventListener('visibilitychange', visible);
@@ -274,6 +274,114 @@ window.Chats = (() => {
       }
     }
 
+    const starSvg='<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linejoin="round" stroke-width="1.7" aria-hidden="true"><path d="M6 4a1 1 0 011-1h10a1 1 0 011 1v17l-6-4-6 4z"/></svg>';
+    const lookupSvg='<svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-width="1.8" aria-hidden="true"><circle cx="10.5" cy="10.5" r="7"/><path d="m16 16 5 5"/></svg>';
+    const fold=v=>String(v||'').toLowerCase().replaceAll('ё','е');
+    const urls=body=>{
+      const result=new Set();
+      for(const found of String(body||'').match(/(?:https?:\/\/|www\.)[^\s<>"'«»]+/gi)||[]){
+        let raw=found.replace(/[.,!?;:…\]}]+$/u,'');
+        while(raw.endsWith(')')&&raw.split(')').length>raw.split('(').length)raw=raw.slice(0,-1);
+        try{const u=new URL(/^www\./i.test(raw)?'https://'+raw:raw);
+          if(/^https?:$/.test(u.protocol)&&!u.username&&!u.password)result.add(u.href)
+        }catch{}
+      }
+      return [...result]
+    };
+    function toolsFor(s){
+      const key='agu.chat.saved.v1:'+JSON.stringify([me,s.peer||'']);
+      const read=()=>{try{return new Set(JSON.parse(localStorage.getItem(key)||'[]').map(String))}catch{return new Set()}};
+      let ids=read(),mode='all',limit=40,token=0,target=null;
+      const dialog=$('.cx-dialog'),input=dialog.querySelector('input'),results=dialog.querySelector('.cx-results'),status=dialog.querySelector('.cx-count'),more=dialog.querySelector('.cx-more');
+      const current=()=>active&&room===s&&s.loaded&&s.restriction?.mode!=='ban';
+      const tabs=dialog.querySelectorAll('[data-cx-tab]');
+      function toggle(id){
+        if(!current())return;
+        const next=read();if(next.has(id))next.delete(id);else next.add(id);
+        try{localStorage.setItem(key,JSON.stringify([...next]));ids=next}
+        catch{App.toast('Браузер не разрешил сохранить закладку');return}
+        const el=[...root.querySelectorAll('.cx-star')].find(b=>b.dataset.save===id);
+        if(el){el.setAttribute('aria-pressed',String(ids.has(id)));el.title=ids.has(id)?'Убрать закладку':'В закладки';el.setAttribute('aria-label',el.title)}
+        App.toast(ids.has(id)?'Добавлено в закладки':'Закладка удалена');
+        if(dialog.open)paint()
+      }
+      const missing=()=>{const loaded=new Set(s.posts.map(p=>String(p.id)));return [...ids].some(id=>!loaded.has(id))};
+      function paint(){
+        if(!dialog.open||!current())return;
+        tabs.forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.cxTab===mode)));
+        const q=fold(input.value.trim()),terms=q.split(/\s+/),items=[];
+        for(let i=s.posts.length-1;i>=0;i--){
+          const p=s.posts[i],id=String(p.id);
+          if(p.call_event||mode==='saved'&&!ids.has(id))continue;
+          const author=fold('@'+p.sender),text=fold(p.body);
+          if(!terms.every(t=>t.startsWith('@')?author.includes(t):text.includes(t)||author.includes(t)))continue;
+          if(mode==='links'){for(const url of urls(p.body))items.push({p,id,url})}
+          else items.push({p,id})
+        }
+        const rows=items.slice(0,limit).map(({p,id,url})=>{
+          const body=String(p.body||''),at=fold(body).indexOf(q),start=Math.max(0,at-45);
+          const excerpt=at>=0&&q?esc(body.slice(start,at))+'<mark>'+esc(body.slice(at,at+q.length))+'</mark>'+esc(body.slice(at+q.length,at+q.length+125)):esc(body.slice(0,170));
+          const label=esc('@'+p.sender)+' · '+esc(calendar.format(new Date(p.sent_at)))+' · '+esc(clock.format(new Date(p.sent_at)));
+          return '<div class="cx-row">'+(url?'<a href="'+esc(url)+'" target="_blank" rel="noopener noreferrer nofollow"><b>'+esc(new URL(url).hostname)+' ↗</b><span>'+esc(url)+'</span></a>':'')+'<button type="button" data-cx-go="'+esc(id)+'"><small>'+label+'</small>'+(url?'К сообщению →':(start?'…':'')+excerpt+(body.length>(at>=0&&q?at+q.length+125:170)?'…':''))+'</button>'+(mode==='saved'?'<button type="button" data-cx-remove="'+esc(id)+'" aria-label="Убрать закладку">'+starSvg+'</button>':'')+'</div>'
+        });
+        results.innerHTML=rows.join('')||'<p>'+(mode==='saved'&&!ids.size?'Нажмите значок закладки под сообщением.':s.older?'В загруженной части переписки совпадений нет.':'Ничего не найдено.')+'</p>';
+        status.textContent='Найдено '+items.length+' · '+(s.older?'история загружена частично':'вся история')+(mode==='saved'?' · закладки в этом браузере':'');
+        more.hidden=items.length<=limit&&(!s.older||mode==='saved'&&!missing());
+        more.dataset.pages=String(items.length<=limit);
+        more.textContent=items.length>limit?'Показать ещё':'Загрузить более ранние сообщения';
+      }
+      function open(tab='all'){
+        if(!current()){App.toast('Дождитесь загрузки переписки');return}
+        ids=read();mode=tab;input.value='';limit=40;target=null;
+        if(!dialog.open)dialog.showModal();
+        paint();results.scrollTop=0;input.focus()
+      }
+      function go(id){
+        if(!current())return;
+        const node=[...root.querySelectorAll('.chat-post[data-post-id]')].find(n=>n.dataset.postId===id);
+        if(!node)return false;
+        if(dialog.open)dialog.close();
+        const log=$('.chat-log');log.scrollTop+=node.getBoundingClientRect().top-log.getBoundingClientRect().top-Math.max(12,(log.clientHeight-node.offsetHeight)/2);
+        node.animate?.([{boxShadow:'inset 0 0 0 2px #f0a680'},{boxShadow:'inset 0 0 0 2px transparent'}],{duration:1700});
+        return true
+      }
+      async function load(id){
+        if(!current()||more.disabled)return;
+        const run=++token,rev=s.revision;
+        more.disabled=true;target=id;
+        try{
+          let stalled=false;
+          for(let i=0;i<(id?12:4)&&current()&&s.older&&run===token&&rev===s.revision;i++){
+            status.textContent='Загружаем историю…';more.textContent='Загрузка…';
+            const first=s.posts[0]?.id;
+            await older(s);
+            if(!current()||run!==token||rev!==s.revision)return;
+            if(id&&go(id))return;
+            if(first===s.posts[0]?.id&&s.older){stalled=true;break}
+            if(!id&&mode==='saved'&&!missing())break
+          }
+          if(!current()||run!==token)return;
+          paint();
+          if(stalled){status.textContent='Не удалось загрузить историю.';more.hidden=false;more.textContent='Повторить';return}
+          if(id){status.textContent=s.older?'Оригинал ещё не найден. Можно продолжить поиск.':'Сообщение удалено или недоступно.';more.hidden=!s.older;more.textContent='Продолжить поиск оригинала'}
+        }finally{if(run===token)more.disabled=false}
+      }
+      function reset(){token++;target=null;more.disabled=false;limit=40;paint();results.scrollTop=0}
+      input.oninput=reset;
+      more.onclick=()=>{if(target||more.dataset.pages==='true')load(target);else{limit+=40;paint()}};
+      dialog.onclick=e=>{
+        const b=e.target.closest('button');if(!b)return;
+        if(b.hasAttribute('data-cx-close'))dialog.close();
+        if(b.dataset.cxTab){mode=b.dataset.cxTab;reset();if(mode==='saved'&&s.older&&missing())load(null)}
+        if(b.dataset.cxGo)go(b.dataset.cxGo);
+        if(b.dataset.cxRemove)toggle(b.dataset.cxRemove)
+      };
+      dialog.onclose=()=>{if(dialog.open)return;token++;more.disabled=false;results.replaceChildren();input.value=''};
+      $('.cx-open').onclick=()=>open();
+      return {has:id=>ids.has(String(id)),toggle,jump(id){if(!go(id)){open();load(id)}},
+        refresh(){if(dialog.open&&!more.disabled)paint()},
+        stop(){token++;more.disabled=false;if(dialog.open)dialog.close();results.replaceChildren()}};
+    }
     function select(peer, initial, remember = true) {
       if (phone.matches && remember) {
         const next = {...history.state, chatPeer:peer || ''};
@@ -281,14 +389,16 @@ window.Chats = (() => {
         else history.pushState(next, '');
       }
       const state = {peer, posts:[], revision:'0', loaded:false, older:false, pending:false, syncing:false, checking:true};
-      room = state;
+      room?.tools?.stop();room = state;
       const group=isGroup(peer);
       const name = group ? groupFor(peer)?.title || 'Группа' : peer ? '@' + peer : 'Глобальный чат';
       root.dataset.pane = 'thread';
       $('.chat-thread').innerHTML = `<header class="chat-threadhead"><button class="chat-back" type="button" aria-label="К списку переписок">${icon('back')}</button>
-        ${avatar(peer)}<div><h2>${esc(name)}</h2>${peer ? `<small>${group ? 'Групповой чат' : 'Личная переписка'}</small>` : ''}</div>${group?`<button class="group-info" type="button" aria-label="Участники и настройки группы">${icon('users')}<span>Участники</span></button>`:''}</header>
+        ${avatar(peer)}<div><h2>${esc(name)}</h2>${peer ? `<small>${group ? 'Групповой чат' : 'Личная переписка'}</small>` : ''}</div>${group?`<button class="group-info" type="button" aria-label="Участники и настройки группы">${icon('users')}<span>Участники</span></button>`:'' }<button class="cx-open" type="button" aria-label="Поиск, закладки и ссылки" title="Поиск, закладки и ссылки">${lookupSvg}</button></header>
+        <dialog class="cx-dialog" aria-label="Поиск по переписке"><div class="cx-head"><strong>В переписке</strong><button type="button" data-cx-close aria-label="Закрыть">${icon('close')}</button></div><div class="cx-query">${lookupSvg}<input type="search" aria-label="Текст или автор" placeholder="Текст или @ник" autocomplete="off" maxlength="160"></div><div class="cx-tabs"><button type="button" data-cx-tab="all">Сообщения</button><button type="button" data-cx-tab="saved">Закладки</button><button type="button" data-cx-tab="links">Ссылки</button></div><div class="cx-count" role="status"></div><div class="cx-results"></div><button class="cx-more" type="button" hidden></button></dialog>
         <div class="chat-log" tabindex="0" aria-label="История сообщений"><button type="button" class="chat-older chat-link" hidden>Предыдущие сообщения</button><div class="chat-posts"></div></div>
         <form class="chat-compose"><p class="chat-feedback" role="status"></p><div class="chat-restriction" role="status" hidden></div><div class="chat-reply-draft" hidden><div class="chat-quote"></div><button type="button" aria-label="Убрать цитату" title="Убрать цитату">${icon('close')}</button></div><div class="chat-inputrow" hidden><textarea disabled rows="1" maxlength="2000" aria-label="Сообщение" placeholder="${group ? 'Сообщение в группу' : peer ? 'Сообщение для @' + esc(peer) : 'Сообщение в глобальный чат'}"></textarea><button type="submit" aria-label="Отправить сообщение" title="Отправить сообщение">${icon('arrow')}</button></div></form>`;
+      state.tools=toolsFor(state);
       window.PrivateCalls?.bind(peer,state,root);
       if(group)$('.group-info').onclick=()=>{const g=groupFor(peer);if(g)controls.people(g);};
       const form = $('.chat-compose'), field = $('textarea');
@@ -352,16 +462,15 @@ window.Chats = (() => {
       $('.chat-older').onclick = () => older(state);
       wireReplies(state,chooseReply);
       $('.chat-posts').onclick = e => {
+        const save=e.target.closest('[data-save]');
+        if(save){state.tools.toggle(save.dataset.save);return}
         const author = e.target.closest('[data-author]');
         if (author) { select(author.dataset.author); return; }
         const reply = e.target.closest('[data-reply-action]');
         if (reply) { chooseReply(state.posts.find(p=>String(p.id)===reply.closest('[data-post-id]').dataset.postId)); return; }
         const jump = e.target.closest('[data-quote-id]');
         if (!jump) return;
-        const original = $('.chat-post[data-post-id="'+jump.dataset.quoteId+'"]');
-        if (!original) { $('.chat-feedback').textContent = 'Цитата из более ранней истории. Откройте предыдущие сообщения, чтобы перейти к оригиналу.'; return; }
-        original.scrollIntoView({block:'nearest',behavior:matchMedia('(prefers-reduced-motion: reduce)').matches?'instant':'smooth'});
-        original.animate([{boxShadow:'inset 0 0 0 2px #f0b297'},{boxShadow:'none'}],{duration:1000});
+        state.tools.jump(jump.dataset.quoteId);
       };
       list();
       if (initial) receive(state,initial,true);
@@ -431,11 +540,11 @@ window.Chats = (() => {
         const mine = p.sender === me;
         if(p.call_event)return divider+callCard(p,mine);
         const author = (!state.peer || isGroup(state.peer)) && !mine ? `<button type="button" data-author="${esc(p.sender)}">@${esc(p.sender)}</button>` : '';
-        return `${divider}<article class="chat-post ${mine ? 'mine' : ''}" data-post-id="${esc(p.id)}"><span class="chat-swipe-reply" aria-hidden="true">${replyIcon}</span><div class="post-sender">${avatar(p.sender)}${author || `<small>${mine?'Вы':'@'+esc(p.sender)}</small>`}</div>${p.reply_id ? `<button type="button" class="chat-quote" data-quote-id="${esc(p.reply_id)}">${quote(p.reply_sender,p.reply_body,me)}</button>` : ''}<p>${esc(p.body)}</p><div class="chat-post-foot"><button type="button" data-reply-action aria-label="Ответить на сообщение" title="Ответить">${replyIcon}</button><time datetime="${esc(p.sent_at)}">${clock.format(time)}</time></div></article>`;
+        return `${divider}<article class="chat-post ${mine ? 'mine' : ''}" data-post-id="${esc(p.id)}"><span class="chat-swipe-reply" aria-hidden="true">${replyIcon}</span><div class="post-sender">${avatar(p.sender)}${author || `<small>${mine?'Вы':'@'+esc(p.sender)}</small>`}</div>${p.reply_id ? `<button type="button" class="chat-quote" data-quote-id="${esc(p.reply_id)}">${quote(p.reply_sender,p.reply_body,me)}</button>` : ''}<p>${esc(p.body)}</p><div class="chat-post-foot"><button class="cx-star" type="button" data-save="${esc(p.id)}" aria-pressed="${state.tools.has(p.id)}" title="${state.tools.has(p.id)?'Убрать закладку':'В закладки'}" aria-label="${state.tools.has(p.id)?'Убрать закладку':'В закладки'}">${starSvg}</button><button type="button" data-reply-action aria-label="Ответить на сообщение" title="Ответить">${replyIcon}</button><time datetime="${esc(p.sent_at)}">${clock.format(time)}</time></div></article>`;
       }).join('');
       $('.chat-posts').innerHTML = html || `<div class="chat-empty"><div class="chat-art" aria-hidden="true"><span class="chat-art-back"></span><span class="chat-art-front"><i></i><i></i><i></i></span></div><h3>${state.peer ? 'Начните переписку' : 'Начните обсуждение'}</h3><p>${isGroup(state.peer) ? 'Отправьте первое сообщение участникам группы.' : state.peer ? 'Отправьте первое сообщение @' + esc(state.peer) + '.' : 'Задайте вопрос или поделитесь новостью с курсом.'}</p></div>`;
       root.querySelectorAll('.call-event').forEach(n=>{if(expanded.has(n.dataset.event))n.open=true});
-      $('.chat-older').hidden = !state.older;
+      $('.chat-older').hidden = !state.older;state.tools.refresh();
       window.PrivateCalls?.paint();
     }
 
@@ -453,6 +562,7 @@ window.Chats = (() => {
 
     async function older(state) {
       const log = $('.chat-log'), button = $('.chat-older'), revision = state.revision;
+      if(button.disabled||!state.older||!state.posts.length)return;
       button.disabled = true;
       try {
         const rows = await DB.rpc('chat_timeline_v2',{p_peer:state.peer,p_before:state.posts[0].id});
@@ -486,7 +596,7 @@ window.Chats = (() => {
       }
       window.PrivateCalls?.paint();
       if (status.mode === 'ban') {
-        state.loaded = false;
+        state.tools.stop();state.loaded = false;
         state.posts = [];
         $('.chat-posts').replaceChildren();
         $('.chat-older').hidden = true;
@@ -521,7 +631,7 @@ window.Chats = (() => {
         const replaced = state.loaded && revision !== (state.revision ?? '0');
         const rows = replaced ? await DB.rpc('chat_timeline_v2',{p_peer:state.peer,p_after:null}) : feed.value;
         if (!active || room !== state) return;
-        state.revision = revision;
+        if(replaced)state.tools.stop();state.revision = revision;
         receive(state,rows,replaced || !state.loaded);
         if(state.syncError && $('.chat-feedback').textContent===state.syncError) $('.chat-feedback').textContent='';
         state.syncError=null;
