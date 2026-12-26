@@ -1,7 +1,7 @@
 'use strict';
 window.Together=(()=>{
  const {esc}=App, sleep=ms=>new Promise(r=>setTimeout(r,ms));
- let room=null,root=null,ytReady=null;
+ let room=null,root=null,ytReady=null,vkLoader=null;
  const $=s=>root?.querySelector(s);
  const paths={back:'M15 5l-7 7 7 7',next:'M9 5l7 7-7 7',refresh:'M20 6v6h-6M20 12a8 8 0 1 0-2 6',history:'M3 5v6h6M3 11a9 9 0 1 1 3 8M12 7v5l3 2',full:'M4 9V4h5m6 0h5v5m0 6v5h-5m-6 0H4v-5',screen:'M3 4h18v13H3zM8 21h8m-4-4v4M8 12l4-4 4 4m-4-4v6',copy:'M8 8h12v13H8zM4 16V3h12',open:'M13 4h7v7M20 4L9 15M9 5H4v15h15v-5',pair:'M3 4h14v12H3zM9 20h12V8',go:'M4 12h16m-6-6 6 6-6 6',close:'M6 6l12 12M6 18 18 6',play:'M7 4v16l13-8z',pause:'M8 4v16m8-16v16',link:'M10 13a5 5 0 0 0 7 0l3-3a5 5 0 0 0-7-7l-2 2M14 11a5 5 0 0 0-7 0l-3 3a5 5 0 0 0 7 7l2-2'};
  const icon=k=>'<svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.7" aria-hidden="true"><path d="'+paths[k]+'"/></svg>';
@@ -11,8 +11,18 @@ window.Together=(()=>{
  const valid=r=>r===room;
  function address(raw){
   if(typeof raw!=='string'||!raw.trim()||raw.length>2048)throw Error();
-  const s=raw.trim(),u=new URL(/^https?:\/\//i.test(s)?s:'https://'+s);
+  const pasted=raw.trim().match(/^<iframe\b[^>]*?\bsrc\s*=\s*["']([^"']+)["']/i);
+  const s=pasted?pasted[1].replaceAll('&amp;','&').replace(/^\/\//,'https://'):raw.trim(),u=new URL(/^https?:\/\//i.test(s)?s:'https://'+s);
   if(u.protocol!=='https:'||u.username||u.password||u.port||!u.hostname.includes('.')||u.hostname===location.hostname||/^(?:\d+\.){3}\d+$|\.(local|internal|localhost)\.?$/i.test(u.hostname))throw Error();
+  if(/^(?:(?:www|m)\.)?(?:vkvideo\.ru|vk\.ru|vk\.com)$/.test(u.hostname)){
+   const q=u.searchParams,match=(q.get('z')||u.pathname).match(/^\/?(?:video|clip)(-?\d+)_(\d+)(?:$|[/?])/);
+   const ext=u.pathname==='/video_ext.php',owner=ext?q.get('oid'):match?.[1],video=ext?q.get('id'):match?.[2];
+   if(/^-?\d{1,16}$/.test(owner)&&/^\d{1,16}$/.test(video)){
+    const params=new URLSearchParams({oid:owner,id:video,hd:'3',js_api:'1'});
+    if(/^[\w-]{5,160}$/.test(q.get('hash')||''))params.set('hash',q.get('hash'));
+    return {kind:'vk',host:'VK Видео',url:u.href,embed:'https://vk.com/video_ext.php?'+params}
+   }
+  }
   let id;
   if(u.hostname==='youtu.be')id=u.pathname.slice(1);
   if(/^(?:(?:www|m|music)\.)?youtube(?:-nocookie)?\.com$/.test(u.hostname))id=u.searchParams.get('v')||u.pathname.match(/^\/(?:shorts|embed|live)\/([^/]+)/)?.[1];
@@ -39,6 +49,7 @@ window.Together=(()=>{
    r.entries=[];r.allowed.clear();r.current=null;
   }
   if(document.fullscreenElement&&root?.contains(document.fullscreenElement))document.exitFullscreen().catch(()=>{});
+  if(root&&r?.mount){if(r.mount.isConnected)r.mount.append(root);else root.remove()}
   lobby(reason)
  }
  function leave(){close();if(root)root.replaceChildren();root=null}
@@ -114,24 +125,32 @@ window.Together=(()=>{
   }catch{if(valid(r))close('Не удалось подключиться. Проверьте соединение и поддержку WebRTC.')}
  }
  function workspace(r){
-  root.innerHTML=`<section class="wg wg-room"><div class="wg-top"><b>Вместе</b><span class="wg-online">2 участника</span><div class="wg-tools">${btn('screen','Показать вкладку','Показать вкладку')}${btn('history','История сеанса')}${btn('full','На весь экран')}${btn('end','Завершить сеанс','Выйти')}</div></div>
-  <form class="wg-bar" data-f="url" autocomplete="off">${btn('back','Назад')}${btn('next','Вперёд')}${btn('refresh','Перезагрузить у обоих')}<div><input aria-label="Общий адрес" autocomplete="off" autocapitalize="none" spellcheck="false" inputmode="url" placeholder="Адрес сайта или ссылка на видео"><button aria-label="Открыть у обоих">${icon('go')}</button></div>${btn('open','Открыть отдельно')}</form>
+  r.mount=root.parentNode;document.body.append(root);
+  root.innerHTML=`<section class="wg wg-room"><div class="wg-top"><b>${icon("pair")} Вместе</b><span class="wg-online">В сети · 2</span><div class="wg-tools">${btn('screen','Показать вкладку','Показать вкладку')}${btn('history','История сеанса')}${btn('full','На весь экран')}${btn('end','Завершить сеанс','Выйти')}</div></div>
+  <form class="wg-bar" data-f="url" autocomplete="off">${btn('back','Назад')}${btn('next','Вперёд')}${btn('refresh','Перезагрузить у обоих')}<div><input aria-label="Общий адрес" autocomplete="off" autocapitalize="none" spellcheck="false" inputmode="url" placeholder="Ссылка на VK Видео, YouTube, MP4 или сайт"><button aria-label="Открыть у обоих">${icon('go')}</button></div>${btn('open','Открыть отдельно')}</form>
   <p class="wg-note" role="status" hidden></p><div class="wg-space"><div class="wg-stage"></div><aside class="wg-history" hidden></aside></div>
-  <div class="wg-foot"><span>История только до конца сеанса</span>${btn('clear','Очистить историю','Очистить историю')}</div></section>`;
-  update(r);home(r)
+  <div class="wg-foot"><span class="wg-mode"></span>${btn("help","Варианты открытия","Не открывается?")}</div></section>`;
+  update(r);home(r);if(matchMedia("(pointer:fine)").matches)$(".wg-bar input").focus()
  }
  function home(r){
   dispose(r);
-  $('.wg-stage').innerHTML='<div class="wg-empty"><i>'+icon('pair')+'</i><h2>Вы в одной комнате</h2><p>Вставьте ссылку на YouTube, видео MP4 или сайт в строку выше. Адрес откроется у обоих.</p><p>Внутри сторонних сайтов клики остаются локальными. Если сайт не открывается, используйте показ вкладки.</p></div>'
+  $('.wg-stage').innerHTML='<div class="wg-empty"><i>'+icon('play')+'</i><h2>Что посмотрим?</h2><p>Вставьте ссылку в адресную строку. Второй участник увидит приглашение открыть видео.</p><div class="wg-tags"><span>VK Видео</span><span>YouTube</span><span>MP4 / WebM</span></div>'+btn('focus','Ввести адрес','Ввести адрес')+'</div>'
+ }
+ function options(r){
+  const p=r.current;if(!p||r.stream||r.viewing)return;
+  dispose(r);report('');
+  $('.wg-stage').innerHTML='<div class="wg-empty"><i>'+icon('open')+'</i><h2>'+esc(p.host)+'</h2><p>'+(p.kind==='vk'?'Если ролик недоступен, вставьте в строку код встраивания из меню «Поделиться» VK. ':'')+'Откройте страницу в новой вкладке. Вернитесь сюда и нажмите «Показать вкладку», чтобы смотреть вместе.</p><div class="wg-choice">'+btn('open','Открыть отдельно','Открыть отдельно')+btn('screen','Показать вкладку','Показать вкладку')+'</div>'+btn('inline','Открыть внутри комнаты',p.kind==='web'?'Попробовать встроить сайт':'Вернуться к плееру')+'</div>'
  }
  function update(r){
   const item=r.entries[r.pos],panel=$('.wg-history');
   $('.wg-bar input').value=item?.url||'';
   $('[data-w=back]').disabled=r.pos<=0;
   $('[data-w=next]').disabled=r.pos>=r.entries.length-1;
-  for(const k of ['refresh','open','clear'])$('[data-w='+k+']').disabled=!item;
+  for(const k of ['refresh','open'])$('[data-w='+k+']').disabled=!item;
+  $('.wg-mode').textContent=item?item.host+'   ·   '+(item.kind==='web'?'Общая ссылка':'Видеоплеер'):'История хранится только до выхода';
+  $('[data-w=help]').hidden=!item;
   panel.innerHTML='<div><b>История сеанса</b>'+btn('hide','Закрыть историю',icon('close'))+'</div>'+
-   (r.entries.map((p,i)=>'<button type="button" data-w="jump" data-index="'+i+'" aria-pressed="'+(i===r.pos)+'"><b>'+esc(p.host)+'</b><small>'+esc(p.url)+'</small></button>').reverse().join('')||'<p>Пока пусто</p>');
+   (r.entries.map((p,i)=>'<button type="button" data-w="jump" data-index="'+i+'" aria-pressed="'+(i===r.pos)+'"><b>'+esc(p.host)+'</b><small>'+esc(p.url)+'</small></button>').reverse().join('')||'<p>Пока пусто</p>')+(item?btn('clear','Очистить у обоих','Очистить историю у обоих'):'');
  }
  function requestNav(r,cmd,arg){
   const m={op:'nav',cmd,arg};if(r.host)commit(r,m);else send(r,m)
@@ -152,10 +171,11 @@ window.Together=(()=>{
   r.seq=m.seq;r.current=r.entries[r.pos];update(r);
   if(!r.stream&&!r.viewing)show(r);return true
  }
- function show(r){
+ function show(r,inline=false){
   dispose(r);report('');
   const share=$('[data-w=screen]');share.disabled=false;share.innerHTML=icon('screen')+'Показать вкладку';
   const p=r.current,stage=$('.wg-stage');if(!p)return home(r);
+  if(p.kind==='web'&&!inline)return options(r);
   if(!r.allowed.has(p.host)){
    stage.innerHTML='<div class="wg-empty"><i>'+icon('link')+'</i><h2>'+esc(p.host)+'</h2><p dir="auto">'+esc(p.url)+'</p><p>Участник предложил открыть этот источник. Разрешить его до конца сеанса?</p>'+btn('allow','Открыть в комнате','Открыть в комнате')+'</div>';return
   }
@@ -163,7 +183,7 @@ window.Together=(()=>{
    const frame=document.createElement('iframe');
    frame.setAttribute('sandbox','allow-scripts allow-forms allow-same-origin allow-presentation');
    frame.referrerPolicy='no-referrer';frame.allowFullscreen=true;frame.title=p.host;frame.src=p.url;
-   stage.append(frame);report('Переходы внутри сайта видны только вам. Для общего перехода вставьте ссылку в адресную строку. Если страница пустая, откройте её отдельно и покажите вкладку.');return
+   stage.append(frame);$('.wg-mode').textContent='Клики внутри страницы видны только вам';return
   }
   player(r,p)
  }
@@ -202,6 +222,26 @@ window.Together=(()=>{
   };
   const blocked=()=>{if(r.player===p)report('Браузер приостановил автозапуск. Нажмите воспроизведение в плеере.')};
   const fail=()=>{if(r.player===p)report('Видео нельзя воспроизвести здесь. Откройте его отдельно и включите показ вкладки.')};
+  if(item.kind==='vk'){
+   const f=document.createElement('iframe');
+   f.title='VK Видео';f.allow='autoplay; encrypted-media; fullscreen; picture-in-picture';f.allowFullscreen=true;
+   f.src=item.embed;stage.append(f);
+   const hint=()=>{if(r.player===p&&!p.ready)report('Если VK не запустился, нажмите «Не открывается?» внизу комнаты.')};
+   const timer=setTimeout(hint,10000);p.destroy=()=>clearTimeout(timer);
+   try{
+    if(!window.VK?.VideoPlayer)await (vkLoader??=new Promise((ok,no)=>{
+     const script=document.createElement('script');script.src='https://vk.com/js/api/videoplayer.js';script.onload=ok;script.onerror=no;document.head.append(script)
+    }));
+    if(r.player!==p)return;
+    const api=window.VK.VideoPlayer(f);let active=false,last=0;
+    Object.assign(p,{time:()=>Number(api.getCurrentTime())||0,playing:()=>active,seek:t=>api.seek(t),play:()=>api.play(),pause:()=>api.pause(),destroy:()=>{clearTimeout(timer);api.destroy?.()}});
+    const init=()=>{if(r.player===p&&!p.ready){report('');ready()}};
+    api.on('inited',init);
+    for(const name of ['started','resumed','paused','ended'])api.on(name,()=>{active=name==='started'||name==='resumed';init();localChange(r,p)});
+    api.on('timeupdate',()=>{const t=p.time();if(Math.abs(t-last)>1.6)localChange(r,p);last=t});
+   }catch{vkLoader=null;hint()}
+   return
+  }
   if(item.kind==='video'){
    const v=document.createElement('video');v.controls=true;v.playsInline=true;v.preload='metadata';
    Object.assign(p,{time:()=>v.currentTime,playing:()=>!v.paused&&!v.ended,seek:t=>v.currentTime=t,play:()=>v.play().catch(blocked),pause:()=>v.pause()});
@@ -284,13 +324,16 @@ window.Together=(()=>{
    try{await navigator.clipboard.writeText(r.code);App.toast('Код скопирован')}catch{App.toast('Передайте код с экрана')}return
   }
   if(!r.ready)return;
+  if(k==='focus')return $('.wg-bar input').focus();
+  if(k==='help')return options(r);
+  if(k==='inline'&&r.current){r.allowed.add(r.current.host);return show(r,true)}
   if(k==='full'){
    try{if(document.fullscreenElement)await document.exitFullscreen();else if($('.wg-room').requestFullscreen)await $('.wg-room').requestFullscreen();else $('.wg-room').classList.toggle('wg-expanded')}
    catch{$('.wg-room')?.classList.toggle('wg-expanded')}
   }
   if(k==='screen')return screen(r);
   if(k==='open'&&r.current)window.open(r.current.url,'_blank','noopener,noreferrer');
-  if(k==='allow'&&r.current){r.allowed.add(r.current.host);show(r)}
+  if(k==='allow'&&r.current){r.allowed.add(r.current.host);show(r,true)}
   if(k==='history'||k==='hide')$('.wg-history').hidden=!$('.wg-history').hidden;
   if(k==='clear')requestNav(r,'clear');
   if(k==='refresh')requestNav(r,'refresh');

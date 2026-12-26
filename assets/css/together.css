@@ -83,3 +83,39 @@
  .wg-room:fullscreen .wg-bar,.wg-room:fullscreen .wg-note,.wg-expanded .wg-bar,.wg-expanded .wg-note{display:none}
  .wg-room:fullscreen .wg-top,.wg-expanded .wg-top{padding-block:0}
 }
+body:has(>.wg-root>.wg-room){overflow:hidden}
+body>.wg-root>.wg-room{position:fixed;inset:0;z-index:10000;width:100%;height:100vh;height:100dvh;border:0;border-radius:0;background:#1b1b1b;padding:env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left);display:grid;grid-template-columns:minmax(0,1fr) auto;grid-template-rows:auto auto minmax(0,1fr) auto;grid-template-areas:"address tools" "note note" "stage stage" "foot foot"}
+.wg-room .wg-top{grid-area:tools;border:0;padding:9px 14px 9px 6px}
+.wg-room .wg-bar{grid-area:address;padding:9px 6px 9px 14px}
+.wg-room .wg-bar>div{background:#121212;border-color:#373534}
+.wg-room .wg-bar>div:focus-within{border-color:#cf8465}
+.wg-room .wg-bar input:focus{outline:none}
+.wg-room .wg-note{grid-area:note}
+.wg-room .wg-space{grid-area:stage;border-block:1px solid #333;background:radial-gradient(ellipse at 50% 38%,#24211f,#141414 68%)}
+.wg-room .wg-stage{height:100%}
+.wg-room .wg-top>b{display:none}
+.wg-room .wg-tools [data-w=screen]{background:#ffffff08;border-color:#ffffff12}
+.wg-room .wg-foot{grid-area:foot;padding:0 16px;min-height:33px}
+.wg-room .wg-foot button{min-height:32px;color:#eda98a;padding:0 6px}
+.wg-room .wg-foot .wg-mode{display:block;white-space:nowrap;text-overflow:ellipsis;overflow:hidden;flex:1}
+.wg-room .wg-empty{max-width:530px;gap:18px}
+.wg-room .wg-empty i{width:64px;height:64px;border-radius:20px;border:1px solid #e997682e}
+.wg-room .wg-empty h2{font-size:clamp(23px,3vw,34px);overflow-wrap:anywhere}
+.wg-room .wg-empty p{line-height:1.65;max-width:420px}
+.wg-room :is(.wg-tags,.wg-choice){display:flex;align-items:center;justify-content:center;gap:8px;flex-wrap:wrap}
+.wg-tags span{border-radius:8px;background:#ffffff08;padding:5px 10px;color:#c3bfbc;font-size:12px}
+.wg-room .wg-empty button{padding:0 18px;border-color:#ffffff20}
+.wg-room .wg-empty :is([data-w=open],[data-w=focus]){background:#e1916e;color:#1a100d;font-weight:650}
+.wg-room .wg-empty :is([data-w=open],[data-w=focus]):hover{background:#efa380}
+.wg-room .wg-empty [data-w=inline]{color:#edaa8b;border:0}
+.wg-room .wg-history [data-w=clear]{display:flex;justify-content:center;color:#eca587;margin-top:14px;border-color:#ffffff1a}
+@media(max-width:900px){
+ body>.wg-root>.wg-room{grid-template-columns:minmax(0,1fr);grid-template-rows:auto auto auto minmax(0,1fr) auto;grid-template-areas:"tools" "address" "note" "stage" "foot"}
+ .wg-room .wg-top{padding:4px 10px}
+ .wg-room .wg-bar{padding:0 8px 7px;flex-wrap:nowrap}
+ .wg-room .wg-bar>div{order:0;flex:1}
+ .wg-room .wg-tools [data-w=screen]{font-size:12px;gap:6px}
+ .wg-room .wg-empty{align-self:safe center}
+}
+@media(max-width:520px){.wg-room .wg-bar [data-w=refresh]{display:none}.wg-room .wg-bar input{padding:0 6px}.wg-room .wg-tools [data-w=screen]{font-size:0;gap:0}.wg-room .wg-tools [data-w=screen]:not(:has(svg)){font-size:12px}.wg-room .wg-top{gap:2px}.wg-room .wg-foot{padding-inline:8px}}
+@media(max-height:480px){.wg-room .wg-foot{display:none}.wg-room .wg-top button,.wg-room .wg-bar button,.wg-room .wg-bar input{min-height:34px}.wg-room .wg-empty{gap:8px;padding:12px}.wg-room .wg-empty i{display:none}}
