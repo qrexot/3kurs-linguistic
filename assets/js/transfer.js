@@ -223,6 +223,10 @@ function begin(j){
  if(j.send)pump(j);
 }
 function pause(j){
+ if(!['run','paused'].includes(j.phase)){
+  if(j.dashboard?.running){j.paused=true;App.toast('Пауза перед следующим файлом')}
+  return
+ }
  if(!j.started||j.dc.readyState!=='open')return;
  j.paused=!j.paused;emit(j,'pause',{value:j.paused});begin(j);
 }
@@ -337,10 +341,48 @@ const titles={queued:'Ожидаем своей очереди',saving:'Сохр
 const glyph=which=>'<svg aria-hidden="true" width="20" height="20" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="'+({folder:'M3 6a2 2 0 0 1 2-2h5l3 3h6a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2zM3 10h18',file:'M5 3h9l5 5v13H5zM14 3v6h5M9 13h6m-6 4h4',send:'M12 16V3m-5 5 5-5 5 5M4 15v5h16v-5',receive:'M12 3v13m-5-5 5 5 5-5M4 15v5h16v-5',pair:'M4 7h16l-4-4M20 17H4l4 4',pause:'M8 5v14M16 5v14',play:'M6 4v16l13-8z',copy:'M9 9h11v12H9zM4 15V4h11',trash:'M4 6h16M9 6V3h6v3M6 6l1 15h10l1-15M10 10v7m4-7v7'}[which])+'"/></svg>';
 const button=(id,label,primary=false)=>'<button type="button" class="btn '+(primary?'primary':'ghost')+'" data-do="'+id+'">'+label+'</button>';
 const progress=(n,size)=>size?Math.min(100,n/size*100):0;
+function batchPaint(j){
+ const now=Date.now(),i=j.idx||0,list=j.catalog||j.displayFiles;
+ const total=j.batchSize,n=j.offsets[i]+(j.phase==='hash'?0:j.done);
+ const d=j.dashboard;
+ if(!d||!list)return;
+ if(now-d.time>=600){
+  const rate=(n-d.n)*1000/(now-d.time);
+  d.speed=rate>0?(d.speed ? .65*d.speed+.35*rate : rate):0;d.time=now;d.n=n
+ }
+ if(now-d.last<120&&d.i===i)return;
+ d.last=now;
+ const write=(sel,t)=>{const el=$(sel);if(el&&el.textContent!==t)el.textContent=t};
+ if(d.i!==i){
+  d.i=i;
+  const [path,size]=list[i],name=path.split('/').pop();
+  write('.tx-batch strong','Файл '+(i+1)+' из '+list.length);
+  write('.tx-filecard h2',name);$('.tx-filecard h2').title=path;
+  write('.tx-filecard small',bytes(size));
+  const details=$('.tx-batch details');
+  const refreshRows=()=>{
+   if(!details.open)return;
+   const box=$('.tx-catalog'),scroll=box.scrollTop;
+   const template=document.createElement('template');
+   template.innerHTML=batchPanel(j);
+   box.replaceChildren(...template.content.querySelector('.tx-catalog').children);box.scrollTop=scroll
+  };
+  details.ontoggle=refreshRows;refreshRows()
+ }
+ const pct=j.phase==='done'?100:total?progress(n,total):100*i/list.length;
+ $('#tx-meter').value=pct;
+ write('#tx-pct',(Math.floor(pct*10)/10).toLocaleString('ru-RU')+'%');
+ write('#tx-total',bytes(total));
+ write('#tx-bytes',bytes(n)+' из '+bytes(total));
+ write('#tx-speed',d.speed?bytes(d.speed)+'/с':'—');
+ write('#tx-left',bytes(total-n));
+ write('#tx-time',d.speed&&n<total?'≈ '+duration((total-n)/d.speed):'—')
+}
 function paint(){
  const j=job;if(!j)return;
  const waiting=$('#tx-waiting');if(waiting)waiting.textContent=j.waiting||0;
  const live=$('#tx-live-state');if(live)live.textContent=j.live?'Занята':'Открыта';
+ if(j.dashboard)return batchPaint(j);
  const total=$('#tx-total');
  if(total){
   const n=j.baseBytes+(['hash','next'].includes(j.phase)?0:j.done);
@@ -595,9 +637,21 @@ function list(){
 }
 function render(){
  if(!root?.isConnected)return;
- if(job)job.drawAt=0;
+ const batch=job&&(job.files||job.catalog)&&job.amount>1;
+ if(batch&&!job.rotating&&job.dashboard?.running&&['run','hash','next','wait','prepare','verify','saving'].includes(job.phase)&&$('.tx-session')){
+  paint();return
+ }
+ if(job){job.drawAt=0;job.dashboard=null}
+ const stable=batch&&['run','paused','done'].includes(job.phase);
+
  root.innerHTML='<div class="tx"><header><h1>Передача файлов</h1><p>Напрямую между устройствами, без загрузки файла на сервер.</p></header><div class="tx-grid'+(job?' tx-busy':'')+'"><section class="tx-box">'+(notice?'<p class="tx-notice" role="status">'+esc(notice)+'</p>':'')+(job?active(job):idle())+'</section><aside class="tx-info">'+glyph('pair')+'<h2>Как это работает</h2><p>Откройте «Передачу» на обоих устройствах. Добавьте файлы или папку, нажмите «Отправить» и введите код на втором устройстве.</p><p>Держите обе вкладки открытыми. Если связь прервётся, попробуем подключиться снова.</p><details><summary>Как продолжить завтра</summary><p>На тех же устройствах в тех же браузерах нажмите «Продолжить». Отправителю нужно снова выбрать тот же файл или набор в исходном порядке и сообщить новый код. Передадутся только недостающие части.</p><p>Не очищайте данные сайта. Приватный режим и нехватка места могут привести к потере прогресса. После приёма сохраните файл на устройство.</p></details><details><summary>Соединение и приватность</summary><p>WebRTC шифрует передачу. Другой участник может узнать ваш IP-адрес. Для связи сервер временно обрабатывает параметры соединения. Если сеть блокирует прямое подключение, попробуйте общий Wi-Fi.</p></details></aside></div>'+
  (!job?'<section class="tx-history"><h2>На этом устройстве</h2>'+list()+'</section>':'')+'<input type="file" id="tx-file" multiple hidden><input type="file" id="tx-folder" webkitdirectory multiple hidden></div>';
+ if(stable){
+  job.dashboard={running:job.phase==='run',last:0,time:Date.now(),n:job.offsets[job.idx]+job.done,speed:0};
+  $('.tx-session').classList.add('tx-continuous');
+  $('#tx-meter').setAttribute('aria-label','Общий прогресс');
+  if(job.phase==='run')$('.tx-hint').textContent='Файлы передаются по очереди. Держите обе вкладки открытыми до завершения передачи.'
+ }
  paint();
  const f=$('#tx-join');if(f)f.onsubmit=e=>{e.preventDefault();const input=$('#tx-input'),room=input.value.replace(/[\s-]/g,'').toUpperCase();if(!/^[A-Z2-9]{12}$/.test(room)){input.setCustomValidity('Введите 12 символов кода');input.reportValidity();input.oninput=()=>input.setCustomValidity('');return}start(null,room,pending)};
  const limit=$('#tx-cap');if(limit)limit.oninput=()=>{cap=limit.valueAsNumber||0};
@@ -633,7 +687,7 @@ async function action(e){
    }
    if(a==='pause')pause(j);
    if(a==='stop'){
-    if(j.started&&j.phase!=='done'&&!confirm('Завершить сеанс? Сохранённые части останутся. Для продолжения понадобится новый код.'))return;
+    if((j.started||j.dashboard)&&j.phase!=='done'&&!confirm('Завершить сеанс? Сохранённые части останутся. Для продолжения понадобится новый код.'))return;
     if(j.phase==='accept'&&j.dc.readyState==='open')emit(j,'decline');
     end(j,j.started&&j.phase!=='done'?'Сеанс завершён. Прогресс сохранён.':'',j.phase!=='accept'&&j.phase!=='done');
    }

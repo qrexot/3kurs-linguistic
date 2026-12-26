@@ -220,3 +220,10 @@
 }
 .tx .tx-manage{display:flex;flex-wrap:wrap;gap:10px;margin-bottom:16px}
 .tx .tx-manage .btn{flex:1 1 140px;justify-content:center;min-height:44px}
+
+.tx .tx-continuous #tx-overall{display:none}
+.tx .tx-continuous .tx-batch details{margin-top:10px}
+.tx .tx-continuous .tx-filecard h2{white-space:nowrap;display:block;text-overflow:ellipsis}
+.tx .tx-continuous .tx-readout,.tx .tx-continuous .tx-stats,.tx .tx-continuous .tx-batch{font-variant-numeric:tabular-nums}
+.tx .tx-continuous #tx-meter::-webkit-progress-value{transition:width .11s linear}
+@media(prefers-reduced-motion:reduce){.tx .tx-continuous #tx-meter::-webkit-progress-value{transition:none}}
