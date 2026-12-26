@@ -21,7 +21,8 @@ window.DB = (()=>{
  }
  function carryReaderProof(){try{sessionStorage.setItem(handoffKey,readerProof);if(sessionStorage.getItem(handoffKey)!==readerProof)throw new Error()}catch{throw new Error('Разрешите хранение данных в браузере и повторите вход.')}}
  let readerDevice=null;
- function browserKey(){if(admin)return null;if(readerDevice)return readerDevice;const name='lecture-reader-device-v1';let value=localStorage.getItem(name);if(!/^[a-f0-9]{64}$/.test(value||'')){value=Array.from(crypto.getRandomValues(new Uint8Array(32)),n=>n.toString(16).padStart(2,'0')).join('');localStorage.setItem(name,value);if(localStorage.getItem(name)!==value)throw new Error('Разрешите сохранение данных сайта.')}readerDevice=value;return value}
+ function browserKey(){if(admin)return null;if(readerDevice)return readerDevice;const name='lecture-reader-device-v1';let value=localStorage.getItem(name);
+ if(!value){const old=document.cookie.match(/(?:^|;\s*)__Host-agu-visitor=([a-f0-9]{64})(?:;|$)/);if(old){value=old[1];localStorage.setItem(name,value)}}if(!/^[a-f0-9]{64}$/.test(value||'')){value=Array.from(crypto.getRandomValues(new Uint8Array(32)),n=>n.toString(16).padStart(2,'0')).join('');localStorage.setItem(name,value);if(localStorage.getItem(name)!==value)throw new Error('Разрешите сохранение данных сайта.')}readerDevice=value;return value}
 
  function save(s){session=s?.access_token?{...s,expires_at:s.expires_at||Math.floor(Date.now()/1000)+(s.expires_in||3600)}:null;if(session)App.storage.set(key,session);else App.storage.del(key)}
  async function request(path,options={},auth=true,retry=true){
