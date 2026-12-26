@@ -628,6 +628,36 @@ function idle(){
  '<div class="tx-pickers"><button type="button" data-do="pick"><i>'+glyph('file')+'</i><strong>Файлы</strong><span>Один или несколько</span></button><button type="button" data-do="folder"><i>'+glyph('folder')+'</i><strong>Папка</strong><span>Вместе с подпапками</span></button></div><div class="tx-zone">'+glyph('send')+'Перетащите файлы сюда</div><p class="tx-caption">Выберите материалы, чтобы отправить их один раз или включить постоянную раздачу.</p>'):
  '<form id="tx-join"><label for="tx-input">Код отправителя</label><input id="tx-input" placeholder="XXXX XXXX XXXX" autocapitalize="characters" autocomplete="off" maxlength="18" required spellcheck="false"><button class="btn primary" type="submit">Подключиться</button></form><p>'+(pending?'Продолжаем приём файла «'+esc(pending.name)+'».':'Введите 12 символов с экрана отправителя.')+'</p>'+target());
 }
+function guide(){
+ const receive=mode==='receive';
+ const steps=receive?[
+ ['Получите код','Попросите отправителя прислать код передачи.'],
+ ['Укажите папку','Введите код и выберите место сохранения, если браузер это позволяет.'],
+ ['Подтвердите приём','Оставьте вкладку открытой до завершения проверки файлов.']
+ ]:[
+ ['Добавьте файлы','Выберите файлы или целую папку. Можно отправить всё по очереди или в ZIP.'],
+ ['Передайте код','Нажмите «Отправить» и сообщите код получателю.'],
+ ['Дождитесь приёма','Оба устройства должны оставаться в сети с открытой вкладкой.']
+ ];
+ return '<aside class="tx-info"><h2>Как это работает</h2><ol>'+steps.map(([title,body],i)=>'<li><span>'+(i+1)+'</span><div><b>'+title+'</b><p>'+body+'</p></div></li>').join('')+'</ol>'+
+ '<details><summary>Как продолжить позже</summary><p>На обоих устройствах откройте этот раздел в тех же браузерах. Найдите передачу в списке и нажмите «Продолжить». Отправитель повторно выбирает исходный файл и сообщает новый код. Для архива важен порядок файлов.</p><p>Не очищайте данные сайта. В приватном режиме прогресс может исчезнуть.</p></details>'+
+ '<details><summary>Если нет соединения</summary><p>Проверьте интернет на обоих устройствах. При обрыве попробуем подключиться снова. Если сеть блокирует прямую связь, подключитесь к общей сети Wi-Fi.</p></details>'+
+ '<details><summary>Где хранятся файлы</summary><p>Файлы передаются по WebRTC напрямую. Сервер временно обрабатывает параметры соединения. Участники могут видеть IP друг друга. Сохраните полученные файлы на устройство.</p></details></aside>'
+}
+let hiddenCount=0;
+const resetKey=()=> 'agu.tx.hidden.v1:'+owner;
+function applyHistory(rows){
+ let cutoff=0;
+ try{cutoff=Number(localStorage.getItem(resetKey()))||0}catch{}
+ const mine=rows.filter(r=>r.key.startsWith(owner+':'));
+ history=mine.filter(r=>!cutoff||r.time>cutoff).sort((a,b)=>b.time-a.time);
+ hiddenCount=mine.length-history.length
+}
+function historyPanel(){
+ return '<section class="tx-history"><div class="tx-listhead"><h2>На этом устройстве <span>'+history.length+'</span></h2><div>'+
+ (hiddenCount?button('restore-list','Вернуть скрытые · '+hiddenCount):'')+(history.length?button('reset-list','Сбросить список'):'')+
+ '</div></div>'+list()+'</section>'
+}
 function list(){
  return history.length?history.map((r,i)=>{
  const n=Math.min(r.n*BLOCK,r.size);
@@ -644,8 +674,8 @@ function render(){
  if(job){job.drawAt=0;job.dashboard=null}
  const stable=batch&&['run','paused','done'].includes(job.phase);
 
- root.innerHTML='<div class="tx"><header><h1>Передача файлов</h1><p>Напрямую между устройствами, без загрузки файла на сервер.</p></header><div class="tx-grid'+(job?' tx-busy':'')+'"><section class="tx-box">'+(notice?'<p class="tx-notice" role="status">'+esc(notice)+'</p>':'')+(job?active(job):idle())+'</section><aside class="tx-info">'+glyph('pair')+'<h2>Как это работает</h2><p>Откройте «Передачу» на обоих устройствах. Добавьте файлы или папку, нажмите «Отправить» и введите код на втором устройстве.</p><p>Держите обе вкладки открытыми. Если связь прервётся, попробуем подключиться снова.</p><details><summary>Как продолжить завтра</summary><p>На тех же устройствах в тех же браузерах нажмите «Продолжить». Отправителю нужно снова выбрать тот же файл или набор в исходном порядке и сообщить новый код. Передадутся только недостающие части.</p><p>Не очищайте данные сайта. Приватный режим и нехватка места могут привести к потере прогресса. После приёма сохраните файл на устройство.</p></details><details><summary>Соединение и приватность</summary><p>WebRTC шифрует передачу. Другой участник может узнать ваш IP-адрес. Для связи сервер временно обрабатывает параметры соединения. Если сеть блокирует прямое подключение, попробуйте общий Wi-Fi.</p></details></aside></div>'+
- (!job?'<section class="tx-history"><h2>На этом устройстве</h2>'+list()+'</section>':'')+'<input type="file" id="tx-file" multiple hidden><input type="file" id="tx-folder" webkitdirectory multiple hidden></div>';
+ root.innerHTML='<div class="tx"><header><h1>Передача файлов</h1><p>Напрямую между устройствами, без загрузки файла на сервер.</p></header><div class="tx-grid'+(job?' tx-busy':'')+'"><section class="tx-box">'+(notice?'<p class="tx-notice" role="status">'+esc(notice)+'</p>':'')+(job?active(job):idle())+'</section>'+(job?'':guide())+'</div>'+
+ (!job?historyPanel():'')+'<input type="file" id="tx-file" multiple hidden><input type="file" id="tx-folder" webkitdirectory multiple hidden></div>';
  if(stable){
   job.dashboard={running:job.phase==='run',last:0,time:Date.now(),n:job.offsets[job.idx]+job.done,speed:0};
   $('.tx-session').classList.add('tx-continuous');
@@ -706,6 +736,13 @@ async function action(e){
    }
    else{pending=r;mode='receive';notice='';render();$('#tx-input').focus()}
   }
+  if(a==='reset-list'||a==='restore-list'){
+   if(a==='reset-list'){
+    if(!history.length||!confirm('Скрыть все записи этого аккаунта в текущем браузере? Файлы и прогресс останутся. Список можно вернуть.'))return;
+    localStorage.setItem(resetKey(),String(Math.max(Date.now(),history[0].time||0)));
+   }else localStorage.removeItem(resetKey());
+   pending=null;priorBatch=null;notice='';await refresh();return
+  }
   if(a==='delete'&&confirm('Удалить запись и сохранённые в браузере части файла? Скачанная копия останется.')){
    const del=()=>remove(r.key);
    if(navigator.locks)await navigator.locks.request('agu-transfer:'+owner,{ifAvailable:true},l=>{if(!l)throw Error('tabs');return del()});else await del();
@@ -715,7 +752,7 @@ async function action(e){
 }
 async function refresh(){
  if(!root||!db)return;
- try{history=(await tx(false,i=>i.getAll())).filter(r=>r.key.startsWith(owner+':')).sort((a,b)=>b.time-a.time);render()}
+ const host=root;try{const rows=await tx(false,i=>i.getAll());if(root!==host||job)return;applyHistory(rows);render()}
  catch{if(root)root.textContent=words.storage}
 }
 async function open(main){
@@ -728,7 +765,7 @@ async function open(main){
   owner=user.id;db??=await openDB();await refresh();
  }catch(e){host.textContent=explain(e)}
 }
-function shutdown(){root=null;cap=0;zipMode=false;queue=[];destination=null;sharing=false;priorBatch=null;if(job)end(job,'');pending=null;history=[];notice=''}
+function shutdown(){hiddenCount=0;root=null;cap=0;zipMode=false;queue=[];destination=null;sharing=false;priorBatch=null;if(job)end(job,'');pending=null;history=[];notice=''}
 window.addEventListener('pagehide',shutdown);
 window.addEventListener('pageshow',e=>{if(e.persisted&&document.body.dataset.page==='transfer')location.reload()});
 window.addEventListener('session-lost',shutdown);

@@ -124,6 +124,49 @@ window.Chats = (() => {
     }
     let avatarRevision=0;
     const drafts = new Map();
+    const cacheKey=()=> 'agu.chat.drafts.v1:'+me;
+    let loadedDrafts=false;
+    function restoreDrafts(){
+      if(loadedDrafts)return;
+      loadedDrafts=true;
+      try{
+        for(const [peer,d] of JSON.parse(sessionStorage.getItem(cacheKey())||'[]')){
+          if((peer===null||typeof peer==='string')&&typeof d.text==='string'&&d.text.length<=2000&&Date.now()-d.saved<86400000)
+            drafts.set(peer,{...d,nonce:crypto.randomUUID()})
+        }
+      }catch{}
+    }
+    function persistDrafts(){
+      try{
+        if(drafts.size)sessionStorage.setItem(cacheKey(),JSON.stringify([...drafts]));
+        else sessionStorage.removeItem(cacheKey())
+      }catch{}
+    }
+    function forward(s,post){
+      if(!post||post.call_event||!post.body||!s.loaded||s.restriction?.mode==='ban')return;
+      const box=$('.cx-forward'),rows=box.querySelector('.cx-dests'),query=box.querySelector('input');
+      const peers=[[null,'Глобальный чат'],...groups.filter(g=>!g.restricted).map(g=>[g.key,g.title]),...threads.map(t=>[t.peer,'@'+t.peer])].filter(([p])=>p!==s.peer);
+      const body=post.body;
+      box.querySelector('blockquote').textContent=body;
+      query.value='';
+      const drawPeers=()=>{
+        const q=fold(query.value.trim().replace(/^@/,''));
+        rows.innerHTML=peers.map(([p,n],i)=>fold(n).includes(q)?'<button type="button" data-dest="'+i+'">'+esc(n)+(drafts.has(p)?' · черновик':'')+'</button>':'').join('')||'<p>Нет подходящих переписок</p>'
+      };
+      rows.onclick=e=>{
+        const b=e.target.closest('[data-dest]');if(!b||room!==s||!s.loaded)return;
+        const [peer]=peers[Number(b.dataset.dest)],old=drafts.get(peer);
+        const merged=(old?.text?old.text+'\n\n':'')+body;
+        if(merged.length>2000){App.toast('Не хватает места. Сохраните или отправьте черновик в этом чате.');return}
+        if(old&&!confirm('Добавить текст в конец существующего черновика?'))return;
+        drafts.set(peer,{text:merged,reply:old?.reply||null,saved:Date.now(),nonce:crypto.randomUUID()});
+        persistDrafts();box.close();select(peer,null);
+        App.toast('Проверьте текст и нажмите «Отправить»')
+      };
+      query.oninput=drawPeers;drawPeers();box.querySelector('[data-close-forward]').onclick=()=>box.close();
+      box.onclose=()=>{rows.onclick=null;rows.replaceChildren();box.querySelector('blockquote').textContent='';query.value=''};
+      box.showModal();query.focus()
+    }
     const phone = matchMedia(phoneQuery);
     const viewport = window.visualViewport;
     const host = main.closest('#app');
@@ -198,6 +241,7 @@ window.Chats = (() => {
     }
 
     function workspace(initial) {
+      restoreDrafts();
       root.dataset.screen = 'inbox';
       root.innerHTML = `<div class="chat-work"><aside class="chat-side" aria-label="Список чатов">
         <div class="chat-sidehead"><h1>Чаты</h1><form class="chat-search">${icon('search')}
@@ -248,7 +292,7 @@ window.Chats = (() => {
       return ({owner:'Ваша группа',admin:'Вы администратор',member:'Групповой чат'})[role];
     }
     function removeGroup(key) {
-      drafts.delete(key);groups=groups.filter(g=>g.key!==key);
+      drafts.delete(key);persistDrafts();groups=groups.filter(g=>g.key!==key);
       root.querySelector('.chat-sheet')?.remove();
       if(room.peer===key){
         select(null,null,false);
@@ -263,7 +307,7 @@ window.Chats = (() => {
       const item = (peer, preview, sentAt) => {
         const title = isGroup(peer) ? groupFor(peer)?.title || 'Группа' : peer ? '@' + peer : 'Глобальный чат';
         return `<button type="button" data-room="${esc(peer || '')}" class="chat-row" aria-current="${room.peer === peer}">
-          ${avatar(peer)}<span class="chat-row-text"><b>${esc(title)}</b>${preview ? `<small>${esc(preview.split('\nВызов: ')[0])}</small>` : ''}</span>${sentAt ? `<time datetime="${esc(sentAt)}">${new Date(sentAt).toDateString() === new Date().toDateString() ? clock.format(new Date(sentAt)) : App.date(sentAt)}</time>` : ''}</button>`;
+          ${avatar(peer)}<span class="chat-row-text"><b>${esc(title)}${drafts.has(peer)?'<em class="cx-draft">Черновик</em>':''}</b>${preview ? `<small>${esc(preview.split('\nВызов: ')[0])}</small>` : ''}</span>${sentAt ? `<time datetime="${esc(sentAt)}">${new Date(sentAt).toDateString() === new Date().toDateString() ? clock.format(new Date(sentAt)) : App.date(sentAt)}</time>` : ''}</button>`;
       };
       let rows = threads;
       if (room.peer && !isGroup(room.peer) && !rows.some(t => t.peer === room.peer)) rows = [{peer:room.peer,preview:'Новая переписка'}, ...rows];
@@ -396,8 +440,20 @@ window.Chats = (() => {
       $('.chat-thread').innerHTML = `<header class="chat-threadhead"><button class="chat-back" type="button" aria-label="К списку переписок">${icon('back')}</button>
         ${avatar(peer)}<div><h2>${esc(name)}</h2>${peer ? `<small>${group ? 'Групповой чат' : 'Личная переписка'}</small>` : ''}</div>${group?`<button class="group-info" type="button" aria-label="Участники и настройки группы">${icon('users')}<span>Участники</span></button>`:'' }<button class="cx-open" type="button" aria-label="Поиск, закладки и ссылки" title="Поиск, закладки и ссылки">${lookupSvg}</button></header>
         <dialog class="cx-dialog" aria-label="Поиск по переписке"><div class="cx-head"><strong>В переписке</strong><button type="button" data-cx-close aria-label="Закрыть">${icon('close')}</button></div><div class="cx-query">${lookupSvg}<input type="search" aria-label="Текст или автор" placeholder="Текст или @ник" autocomplete="off" maxlength="160"></div><div class="cx-tabs"><button type="button" data-cx-tab="all">Сообщения</button><button type="button" data-cx-tab="saved">Закладки</button><button type="button" data-cx-tab="links">Ссылки</button></div><div class="cx-count" role="status"></div><div class="cx-results"></div><button class="cx-more" type="button" hidden></button></dialog>
+        <dialog class="cx-dialog cx-forward" aria-label="Переслать текст"><div class="cx-head"><strong>Переслать текст</strong><button type="button" data-close-forward aria-label="Закрыть">${icon('close')}</button></div><blockquote></blockquote><small>Выберите чат. Перед отправкой текст можно изменить.</small><div class="cx-query">${lookupSvg}<input type="search" autocomplete="off" placeholder="Найти переписку" aria-label="Найти переписку"></div><div class="cx-dests"></div></dialog>
         <div class="chat-log" tabindex="0" aria-label="История сообщений"><button type="button" class="chat-older chat-link" hidden>Предыдущие сообщения</button><div class="chat-posts"></div></div>
-        <form class="chat-compose"><p class="chat-feedback" role="status"></p><div class="chat-restriction" role="status" hidden></div><div class="chat-reply-draft" hidden><div class="chat-quote"></div><button type="button" aria-label="Убрать цитату" title="Убрать цитату">${icon('close')}</button></div><div class="chat-inputrow" hidden><textarea disabled rows="1" maxlength="2000" aria-label="Сообщение" placeholder="${group ? 'Сообщение в группу' : peer ? 'Сообщение для @' + esc(peer) : 'Сообщение в глобальный чат'}"></textarea><button type="submit" aria-label="Отправить сообщение" title="Отправить сообщение">${icon('arrow')}</button></div></form>`;
+        <form class="chat-compose"><button type="button" hidden class="cx-bottom" aria-label="К последним сообщениям"><span></span>↓</button><p class="chat-feedback" role="status"></p><div class="chat-restriction" role="status" hidden></div><div class="chat-reply-draft" hidden><div class="chat-quote"></div><button type="button" aria-label="Убрать цитату" title="Убрать цитату">${icon('close')}</button></div><div class="chat-inputrow" hidden><textarea disabled rows="1" maxlength="2000" aria-label="Сообщение" placeholder="${group ? 'Сообщение в группу' : peer ? 'Сообщение для @' + esc(peer) : 'Сообщение в глобальный чат'}"></textarea><button type="submit" aria-label="Отправить сообщение" title="Отправить сообщение">${icon('arrow')}</button></div></form>`;
+      const log=$('.chat-log'),down=$('.cx-bottom');
+      state.unseen=0;
+      state.position=()=>{
+        const near=log.scrollHeight-log.scrollTop-log.clientHeight<75;
+        if(near)state.unseen=0;
+        down.hidden=near||!state.loaded;
+        down.querySelector('span').textContent=state.unseen?String(state.unseen):'';
+        down.setAttribute('aria-label',state.unseen?'Новых сообщений — '+state.unseen:'К последним сообщениям')
+      };
+      log.addEventListener('scroll',state.position,{passive:true});
+      down.onclick=()=>{log.scrollTop=log.scrollHeight;state.position()};
       state.tools=toolsFor(state);
       window.PrivateCalls?.bind(peer,state,root);
       if(group)$('.group-info').onclick=()=>{const g=groupFor(peer);if(g)controls.people(g);};
@@ -415,8 +471,10 @@ window.Chats = (() => {
       };
       state.renderReply = renderReply;
       function saveDraft(reply) {
-        if (field.value || reply) drafts.set(peer,{text:field.value,reply,nonce:crypto.randomUUID()});
+        const had=drafts.has(peer);
+        if (field.value || reply) drafts.set(peer,{text:field.value,reply,saved:Date.now(),nonce:crypto.randomUUID()});
         else drafts.delete(peer);
+        persistDrafts();if(had!==drafts.has(peer))list();
       }
       preview.querySelector('button').onclick = () => { saveDraft(null); renderReply(); field.focus(); };
       const chooseReply = post => {
@@ -444,7 +502,7 @@ window.Chats = (() => {
         try {
           await DB.rpc('chat_send_with_reply', {p_peer:peer,p_body:draft.text,p_nonce:draft.nonce,p_reply_to:draft.reply?.id ?? null});
           if (drafts.get(peer) === draft) {
-            drafts.delete(peer);
+            drafts.delete(peer);persistDrafts();if(active)list();
             if (active && room.peer === peer) { $('textarea').value = ''; room.renderReply(); if (room !== state) $('.chat-compose [type=submit]').disabled = true; }
           }
           if (active && room === state) { state.scrollEnd = true; await sync(state,true); }
@@ -462,6 +520,8 @@ window.Chats = (() => {
       $('.chat-older').onclick = () => older(state);
       wireReplies(state,chooseReply);
       $('.chat-posts').onclick = e => {
+        const share=e.target.closest('[data-forward]');
+        if(share){forward(state,state.posts.find(p=>String(p.id)===share.dataset.forward));return}
         const save=e.target.closest('[data-save]');
         if(save){state.tools.toggle(save.dataset.save);return}
         const author = e.target.closest('[data-author]');
@@ -540,7 +600,7 @@ window.Chats = (() => {
         const mine = p.sender === me;
         if(p.call_event)return divider+callCard(p,mine);
         const author = (!state.peer || isGroup(state.peer)) && !mine ? `<button type="button" data-author="${esc(p.sender)}">@${esc(p.sender)}</button>` : '';
-        return `${divider}<article class="chat-post ${mine ? 'mine' : ''}" data-post-id="${esc(p.id)}"><span class="chat-swipe-reply" aria-hidden="true">${replyIcon}</span><div class="post-sender">${avatar(p.sender)}${author || `<small>${mine?'Вы':'@'+esc(p.sender)}</small>`}</div>${p.reply_id ? `<button type="button" class="chat-quote" data-quote-id="${esc(p.reply_id)}">${quote(p.reply_sender,p.reply_body,me)}</button>` : ''}<p>${esc(p.body)}</p><div class="chat-post-foot"><button class="cx-star" type="button" data-save="${esc(p.id)}" aria-pressed="${state.tools.has(p.id)}" title="${state.tools.has(p.id)?'Убрать закладку':'В закладки'}" aria-label="${state.tools.has(p.id)?'Убрать закладку':'В закладки'}">${starSvg}</button><button type="button" data-reply-action aria-label="Ответить на сообщение" title="Ответить">${replyIcon}</button><time datetime="${esc(p.sent_at)}">${clock.format(time)}</time></div></article>`;
+        return `${divider}<article class="chat-post ${mine ? 'mine' : ''}" data-post-id="${esc(p.id)}"><span class="chat-swipe-reply" aria-hidden="true">${replyIcon}</span><div class="post-sender">${avatar(p.sender)}${author || `<small>${mine?'Вы':'@'+esc(p.sender)}</small>`}</div>${p.reply_id ? `<button type="button" class="chat-quote" data-quote-id="${esc(p.reply_id)}">${quote(p.reply_sender,p.reply_body,me)}</button>` : ''}<p>${esc(p.body)}</p><div class="chat-post-foot"><button type="button" class="cx-star" data-forward="${esc(p.id)}" title="Переслать текст" aria-label="Переслать текст"><svg width="16" height="16" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round" fill="none" aria-hidden="true"><path d="M14 4l8 7-8 7v-4c-5 0-9 1-12 6 0-8 4-12 12-12z"/></svg></button><button class="cx-star" type="button" data-save="${esc(p.id)}" aria-pressed="${state.tools.has(p.id)}" title="${state.tools.has(p.id)?'Убрать закладку':'В закладки'}" aria-label="${state.tools.has(p.id)?'Убрать закладку':'В закладки'}">${starSvg}</button><button type="button" data-reply-action aria-label="Ответить на сообщение" title="Ответить">${replyIcon}</button><time datetime="${esc(p.sent_at)}">${clock.format(time)}</time></div></article>`;
       }).join('');
       $('.chat-posts').innerHTML = html || `<div class="chat-empty"><div class="chat-art" aria-hidden="true"><span class="chat-art-back"></span><span class="chat-art-front"><i></i><i></i><i></i></span></div><h3>${state.peer ? 'Начните переписку' : 'Начните обсуждение'}</h3><p>${isGroup(state.peer) ? 'Отправьте первое сообщение участникам группы.' : state.peer ? 'Отправьте первое сообщение @' + esc(state.peer) + '.' : 'Задайте вопрос или поделитесь новостью с курсом.'}</p></div>`;
       root.querySelectorAll('.call-event').forEach(n=>{if(expanded.has(n.dataset.event))n.open=true});
@@ -557,6 +617,8 @@ window.Chats = (() => {
       state.loaded = true;
       if (first || rows.length) draw(state);
       if (stick) log.scrollTop = log.scrollHeight;
+      else state.unseen+=rows.filter(p=>p.sender!==me).length;
+      state.position();
       state.scrollEnd = false;
     }
 
@@ -596,6 +658,7 @@ window.Chats = (() => {
       }
       window.PrivateCalls?.paint();
       if (status.mode === 'ban') {
+        $('.cx-forward')?.close();$('.cx-bottom').hidden=true;
         state.tools.stop();state.loaded = false;
         state.posts = [];
         $('.chat-posts').replaceChildren();
@@ -631,7 +694,7 @@ window.Chats = (() => {
         const replaced = state.loaded && revision !== (state.revision ?? '0');
         const rows = replaced ? await DB.rpc('chat_timeline_v2',{p_peer:state.peer,p_after:null}) : feed.value;
         if (!active || room !== state) return;
-        if(replaced)state.tools.stop();state.revision = revision;
+        if(replaced){state.tools.stop();$('.cx-forward')?.close()}state.revision = revision;
         receive(state,rows,replaced || !state.loaded);
         if(state.syncError && $('.chat-feedback').textContent===state.syncError) $('.chat-feedback').textContent='';
         state.syncError=null;

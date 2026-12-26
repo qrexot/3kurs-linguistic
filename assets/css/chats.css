@@ -476,3 +476,14 @@ body[data-page="chats"]:not(.awaiting-access) .content:has(.chats[data-screen=in
 .cx-dialog .cx-more{min-height:40px;color:#f0ab88;background:#dd865a12;font-weight:600}
 .cx-dialog button:disabled{opacity:.6}
 @media(max-width:600px){.cx-dialog[open]{padding:15px;gap:10px;height:90dvh}.chat-threadhead .cx-open{flex-basis:32px}.cx-tabs button{font-size:12px}.cx-head strong{font-size:21px}.chat-threadhead:has(.cx-open){gap:5px}}
+
+.chat-thread .chat-compose{position:relative}
+.chat-thread .chat-compose .cx-bottom{position:absolute;bottom:calc(100% + 12px);right:18px;z-index:3;display:flex;align-items:center;justify-content:center;gap:6px;min-width:42px;height:42px;padding:0 12px;border:1px solid #645045;border-radius:24px;background:#322823;color:#ffbc99;box-shadow:0 4px 16px #0004;font:500 20px system-ui;cursor:pointer}
+.chat-thread .chat-compose .cx-bottom[hidden],.cx-bottom span:empty{display:none}
+.cx-bottom span{font-size:13px;font-weight:650}
+.cx-draft{display:inline-block;font:500 11px var(--font-ui,system-ui);color:#f3a886;margin-left:8px}
+.cx-forward blockquote{margin:0;white-space:pre-wrap;overflow-wrap:anywhere;overflow:auto;max-height:22vh;border-left:3px solid #dd865a;background:#ffffff06;border-radius:4px 12px 12px 4px;padding:12px 14px}
+.cx-forward>small{color:#c1b8b3;font-size:13px}
+.cx-dests{overflow:auto;overscroll-behavior:contain;flex:1;min-height:0}
+.cx-dests button{width:100%;text-align:left;justify-content:space-between;gap:12px;overflow-wrap:anywhere;padding:14px 12px;border-bottom:1px solid #ffffff10}
+.cx-dests button:after{content:"→";color:#e2a081}
