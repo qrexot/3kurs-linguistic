@@ -15,6 +15,31 @@ window.Together=(()=>{
  function embedLink(u){
   const h=u.hostname.replace(/^www\./,''),path=u.pathname;
   const routes=[
+   ['tiktok.com',/^\/(?:@[\w.-]+\/video|player\/v1)\/(\d{10,24})\/?$/,'https://www.tiktok.com/player/v1/$1'],
+   ['ted.com',/^\/talks\/([\w-]+)\/?$/,'https://embed.ted.com/talks/$1'],
+   ['embed.ted.com',/^\/talks\/([\w-]+)\/?$/,'https://embed.ted.com/talks/$1'],
+   ['bilibili.com',/^\/video\/(BV[\w]+)\/?$/,'https://player.bilibili.com/player.html?bvid=$1&autoplay=0'],
+   ['bilibili.com',/^\/video\/av(\d+)\/?$/,'https://player.bilibili.com/player.html?aid=$1&autoplay=0'],
+   ['kinescope.io',/^\/(?:embed\/)?([\w-]{10,64})\/?$/,'https://kinescope.io/embed/$1'],
+   ['vidyard.com',/^\/watch\/([\w-]+)\/?$/,'https://play.vidyard.com/$1.html'],
+   ['share.vidyard.com',/^\/watch\/([\w-]+)\/?$/,'https://play.vidyard.com/$1.html'],
+   ['play.vidyard.com',/^\/([\w-]+)\.html$/,'https://play.vidyard.com/$1.html'],
+   ['player.mux.com',/^\/([\w-]{10,})\/?$/,'https://player.mux.com/$1'],
+   ['rumble.com',/^\/embed\/([\w-]+)\/?$/,'https://rumble.com/embed/$1/'],
+   ['bitchute.com',/^\/(?:video|embed)\/([\w-]+)\/?$/,'https://www.bitchute.com/embed/$1/'],
+   ['videopress.com',/^\/(?:v|embed)\/([\w-]+)\/?$/,'https://videopress.com/embed/$1'],
+   ['imgur.com',/^\/([a-zA-Z0-9]+)\.gifv$/,'https://i.imgur.com/$1.mp4'],
+   ['giphy.com',/^\/gifs\/(?:[\w-]+-)?([a-zA-Z0-9]+)\/?$/,'https://giphy.com/embed/$1'],
+   ['screencast-o-matic.com',/^\/watch\/([\w-]+)\/?$/,'https://screenpal.com/player/$1'],
+   ['screenpal.com',/^\/(?:watch|player)\/([\w-]+)\/?$/,'https://screenpal.com/player/$1'],
+   ['odnoklassniki.ru',/^\/(?:video|videoembed)\/(\d+)$/,'https://ok.ru/videoembed/$1'],
+   ['m.ok.ru',/^\/video\/(\d+)$/,'https://ok.ru/videoembed/$1'],
+   ['m.dailymotion.com',/^\/video\/(\w+)(?:_.*)?$/,'https://www.dailymotion.com/embed/video/$1'],
+   ['drive.google.com',/^\/file\/u\/\d+\/d\/([\w-]+)\/view$/,'https://drive.google.com/file/d/$1/preview'],
+   ['veed.io',/^\/(?:view|embed)\/([\w-]+)\/?$/,'https://www.veed.io/embed/$1'],
+   ['wistia.com',/^\/medias\/(\w+)$/,'https://fast.wistia.net/embed/iframe/$1'],
+   ['odysee.com',/^\/\$\/embed\/([\w.-]+)\/([a-f0-9]+)\/?$/,'https://odysee.com/$$/embed/$1/$2'],
+
    ['rutube.ru',/^\/(?:video|play\/embed|shorts)\/([a-f\d]{32})\/?$/i,'https://rutube.ru/play/embed/$1/'],
    ['streamable.com',/^\/(?:e\/)?([\w-]+)\/?$/,'https://streamable.com/e/$1'],
    ['loom.com',/^\/(?:share|embed)\/([a-f0-9]{32})\/?$/i,'https://www.loom.com/embed/$1'],
@@ -33,6 +58,19 @@ window.Together=(()=>{
    ['drive.google.com',/^\/file\/d\/([\w-]+)(?:\/view|\/preview)?$/,'https://drive.google.com/file/d/$1/preview'],
    ['archive.org',/^\/details\/([\w.-]+)$/,'https://archive.org/embed/$1']
   ];
+  if(['player.mediadelivery.net','iframe.mediadelivery.net','video.bunnycdn.com'].includes(h)&&/^\/(?:embed|play)\/\d+\/[a-f\d-]{36}\/?$/i.test(path))
+   return 'https://player.mediadelivery.net'+path.replace('/play/','/embed/')+u.search;
+  if(/^customer-[\w-]+\.cloudflarestream\.com$/.test(h)&&/^\/[\da-f]{32}(?:\/(?:watch|iframe))?\/?$/i.test(path))
+   return u.origin+'/'+path.split('/')[1]+'/iframe';
+  if(h==='iframe.videodelivery.net'&&/^\/[a-f\d]{32}$/i.test(path))return u.href;
+  if(h==='drive.google.com'&&/^\/(?:open|uc)$/.test(path)&&/^[\w-]{10,}$/.test(u.searchParams.get('id')||''))return 'https://drive.google.com/file/d/'+u.searchParams.get('id')+'/preview';
+  if(['facebook.com','m.facebook.com'].includes(h)){
+   const id=path.match(/^\/(?:[\w.]+\/videos|reel)\/(\d+)/)?.[1]||u.searchParams.get('v');
+   if(/^\d+$/.test(id||''))return 'https://www.facebook.com/plugins/video.php?show_text=false&href='+encodeURIComponent('https://www.facebook.com/watch/?v='+id)
+  }
+  if(h==='odysee.com'){
+   const m=path.match(/^\/(?:@[^/]+\/)?([\w.-]+):([a-f0-9]{40})$/i);if(m)return 'https://odysee.com/$/embed/'+m[1]+'/'+m[2]
+  }
   if(['vimeo.com','player.vimeo.com'].includes(h)){
    const m=path.match(/^\/(?:video\/|channels\/[\w-]+\/)?(\d+)(?:\/([\da-f]+))?\/?$/i);
    if(m){const hash=m[2]||u.searchParams.get('h')||'';return 'https://player.vimeo.com/video/'+m[1]+(/^[a-z0-9]+$/i.test(hash)?'?h='+hash:'')}
@@ -66,10 +104,14 @@ window.Together=(()=>{
   if(id&&/^[\w-]{11}$/.test(id))return {url:'https://www.youtube.com/watch?v='+id,kind:'youtube',id,host:'YouTube'};
   const list=u.searchParams.get('list');
   if(/^(?:(?:www|m|music)\.)?youtube(?:-nocookie)?\.com$/.test(u.hostname)&&/^[\w-]{10,100}$/.test(list||''))return {kind:'youtube',list,url:'https://www.youtube.com/playlist?list='+list,host:'YouTube'};
+  if(/^(?:www\.)?dropbox\.com$/.test(u.hostname)&&/^\/(?:s|scl\/fi)\//.test(u.pathname)&&/\.(?:mp4|mov|webm|m4v)$/i.test(u.pathname)){
+   u.searchParams.delete('dl');u.searchParams.set('raw','1')
+  }
   const embed=embedLink(u);
   if(embed){
    const h=new URL(embed).hostname;
-   const kind=h==='player.vimeo.com'?'vimeo':h==='rutube.ru'?'rutube':'embed';
+   if(h==='i.imgur.com')return {kind:'video',url:embed,host:h};
+   const kind=h==='www.tiktok.com'?'tiktok':h==='player.vimeo.com'?'vimeo':h==='rutube.ru'?'rutube':'embed';
    return {kind,url:u.href,host:u.hostname,embed}
   }
   if(!/\.(?:mp4|webm|m4v|ogv|mov|m3u8|ogg)$/i.test(u.pathname)&&!/^video\//i.test(u.searchParams.get('mime')||'')&&!/^(mp4|webm)$/i.test(u.searchParams.get('format')||'')&&!/^\/[^/]+\/.+/.test(u.pathname))throw Error();
@@ -121,7 +163,8 @@ window.Together=(()=>{
   report(message)
  }
  function dispose(r){
-  const old=r.player;r.player=null;try{old?.destroy?.()}catch{}
+  const speed=$('.wg-rate');if(speed){speed.hidden=true;speed.onchange=null}
+  const old=r.player;r.player=null;clearTimeout(old?.rateTimer);try{old?.destroy?.()}catch{}
   const stage=$('.wg-stage');if(stage){stage.querySelectorAll('video').forEach(v=>{v.pause();v.srcObject=null;v.removeAttribute('src');v.load()});stage.replaceChildren()}
  }
  function close(reason=''){
@@ -218,14 +261,14 @@ window.Together=(()=>{
   root.innerHTML=`<section class="wg wg-room"><div class="wg-top"><b>${icon('pair')} Вместе</b><span class="wg-online">В сети · 2</span><div class="wg-tools">${btn('screen','Показать вкладку','Показать вкладку')}${btn('history','История сеанса')}${btn('full','На весь экран')}${btn('end','Завершить сеанс','Выйти')}</div></div>
   <form class="wg-bar" data-f="url" autocomplete="off">${btn('back','Предыдущее видео')}${btn('next','Следующее видео')}<div>${icon('link')}<input aria-label="Ссылка на видео" autocomplete="off" autocapitalize="none" spellcheck="false" inputmode="url" placeholder="Ссылка на видео"><button aria-label="Смотреть вместе">${icon('play')}<span>Смотреть</span></button></div>${btn('open','Открыть отдельно')}</form>
   <p class="wg-note" role="status" hidden></p><div class="wg-space"><div class="wg-stage"></div><aside class="wg-history" hidden></aside></div>
-  <div class="wg-foot"><span class="wg-mode"></span>${btn('refresh','Повторить загрузку','Обновить')}${btn("help","Варианты открытия","Не открывается?")}</div></section>`;
+  <div class="wg-foot"><span class="wg-mode"></span><select class="wg-rate" hidden aria-label="Общая скорость воспроизведения" title="Общая скорость"></select>${btn('refresh','Повторить загрузку','Обновить')}${btn("help","Варианты открытия","Не открывается?")}</div></section>`;
   update(r);home(r)
  }
  function home(r){
   dispose(r);
   $('.wg-stage').innerHTML=`<div class="wg-start"><div class="wg-reel">${icon('play')}</div><small>СОВМЕСТНЫЙ ПРОСМОТР</small><h2>Что посмотрим?</h2><p>Отправьте ссылку, и видео откроется у вас обоих.</p>
   <form data-f="movie" class="wg-movie">${icon('link')}<input required maxlength="2048" autocomplete="off" inputmode="url" autocapitalize="none" spellcheck="false" aria-label="Ссылка на видео" placeholder="Вставьте ссылку на видео"><button>${icon('play')} Смотреть</button></form>
-  <details><summary>Поддерживаемые ссылки</summary><p>Общее управление — YouTube, VK Видео, Rutube, Vimeo и прямые видеофайлы MP4, WebM и другие форматы браузера.</p><p>Отдельное управление — ОК, Twitch, Dailymotion, Streamable, Loom, Wistia, Kick, Coub, Medal, Google Drive и Internet Archive.</p></details></div>`;
+  <details><summary>Поддерживаемые ссылки</summary><p>Общая скорость и перемотка — YouTube, Vimeo и прямые файлы MP4 и WebM, если плеер поддерживает выбранную скорость. На VK Видео, Rutube и TikTok скорость может потребоваться выставить вручную.</p><p>Отдельное управление — ОК, Twitch, Dailymotion, Streamable, Loom, Wistia, Kick, Coub, Medal, Google Drive, TED, Kinescope, Bilibili, Facebook, Vidyard, Bunny Stream, Cloudflare Stream, Mux, VideoPress, Odysee, VEED, ScreenPal и другие.</p></details></div>`;
   if(matchMedia('(pointer:fine)').matches)$('.wg-movie input')?.focus()
  }
  function options(r){
@@ -263,7 +306,7 @@ window.Together=(()=>{
   }else if(m.cmd==='clear'){r.entries=[];r.pos=-1}
   else if(m.cmd==='jump'&&Number.isInteger(m.arg)&&r.entries[m.arg])r.pos=m.arg;
   else if(m.cmd!=='refresh')return false;
-  r.seq=m.seq;r.current=r.entries[r.pos];update(r);
+  r.pending=null;r.seq=m.seq;r.current=r.entries[r.pos];update(r);
   if(!r.stream&&!r.viewing)show(r);return true
  }
  function show(r,inline=false){
@@ -283,55 +326,146 @@ window.Together=(()=>{
    setTimeout(()=>{if(!window.YT?.Player){ytReady=null;reject()}},15000)
   })
  }
- function sync(r){
-  const p=r.player;if(!p?.ready||!Number.isFinite(p.time()))return;
-  send(r,{op:'media',seq:r.seq,index:p.index?.(),at:p.time(),play:p.playing(),beat:true})
+ const goodRate=n=>Number.isFinite(n)&&n>=.1&&n<=16;
+ const rates=[.25,.5,.75,1,1.25,1.5,1.75,2];
+ function rateOf(p){
+  const rate=p.rate?.()??p.measured;return goodRate(rate)?rate:1
  }
+ function rateView(r,p){
+  const field=$('.wg-rate');if(!field||p!==r.player||!p.ready||!p.setRate)return;
+  const rate=rateOf(p);
+  const choices=[...new Set([...(p.rates?.()||rates),rate])].filter(goodRate).sort((a,b)=>a-b);
+  field.innerHTML=choices.map(n=>'<option value="'+n+'">'+n+'×</option>').join('');
+  field.value=String(rate);field.hidden=choices.length<2;
+  field.onchange=()=>changeRate(r,p,Number(field.value),true)
+ }
+ function rateEvent(r,p){
+  if(r.player!==p||!p.ready)return;
+  const rate=rateOf(p);
+  rateView(r,p);
+  if(p.expectedRate!=null){
+   if(rate!==p.expectedRate)return;
+   const mine=p.ownRate;p.expectedRate=null;clearTimeout(p.rateTimer);
+   if(!mine)return
+  }
+  transmit(r,p,false)
+ }
+ function changeRate(r,p,n,mine=false){
+  if(!p.setRate||!goodRate(n)||p!==r.player)return;
+  if(rateOf(p)===n&&p.expectedRate==null)return;
+  clearTimeout(p.rateTimer);p.expectedRate=n;p.ownRate=mine;
+  p.rateTimer=setTimeout(()=>{
+   if(p!==r.player||p.expectedRate==null)return;
+   if(rateOf(p)===n)return rateEvent(r,p);
+   p.expectedRate=null;p.rejected=n;rateView(r,p);
+   report('Плеер не принял '+n+'×. Выберите скорость вручную у обоих.');
+   send(r,{op:'rateDenied',seq:r.seq,rate:n})
+  },1800);
+  try{p.setRate(n)}catch{}
+ }
+ function transmit(r,p,beat){
+  if(!p?.ready||p!==r.player||!Number.isFinite(p.time())||p.expectedRate!=null)return;
+  const msg={op:'media',seq:r.seq,index:p.index?.(),at:p.time(),play:p.playing(),rate:rateOf(p),beat,
+   serial:r.serial=(r.serial||0)+1,ack:r.lastSerial||0};
+  if(!r.host&&!beat){p.awaiting=msg.serial;p.until=performance.now()+1800}
+  send(r,msg)
+ }
+ function sync(r){transmit(r,r.player,true)}
  function localChange(r,p){
-  if(r.player!==p||!p.ready||performance.now()<p.quiet)return;
-  send(r,{op:'media',seq:r.seq,index:p.index?.(),at:p.time(),play:p.playing()})
+  if(r.player!==p||!p.ready)return;
+  if(performance.now()<p.quiet&&p.target===p.playing())return;
+  transmit(r,p,false)
  }
  function align(r,m){
   if(m.seq!==r.seq||!Number.isFinite(m.at)||m.at<0||typeof m.play!=='boolean')return;
-  const p=r.player;if(!p?.ready){r.pending=m;return}
-  if(p.index&&Number.isInteger(m.index)&&m.index>=0&&m.index<10000&&p.index()!==m.index){p.quiet=performance.now()+900;p.select(m.index);return}
-  const at=m.at+(m.play?Math.min(.6,r.rtt/2000):0);
-  if(Math.abs(p.time()-at)<.45&&p.playing()===m.play)return;
-  p.quiet=performance.now()+550;
-  if(Math.abs(p.time()-at)>(m.beat?.48:.12))p.seek(at);
-  if(p.playing()!==m.play){if(m.play)p.play();else p.pause()}
+  const p=r.player,now=performance.now();
+  if(Number.isSafeInteger(m.serial)){
+   if(m.serial<=(r.lastSerial||0)&&!m.replay)return;
+   r.lastSerial=m.serial
+  }
+  if(!p?.ready){r.pending={...m,received:now};return}
+  if(m.beat&&p.ownRate&&p.expectedRate!=null)return;
+  if(m.beat&&p.awaiting&&now<p.until&&(m.ack||0)<p.awaiting)return;
+  const rate=goodRate(m.rate)?m.rate:1;
+  if(!p.setRate)p.remoteRate=rate;
+  if(p.index&&Number.isInteger(m.index)&&m.index>=0&&m.index<10000&&p.index()!==m.index){p.quiet=now+900;p.target=m.play;p.select(m.index);return}
+  if(p.rejected!==rate)p.rejected=null;
+  if(p.setRate&&rate!==p.rejected&&p.expectedRate!==rate&&(rateOf(p)!==rate||p.expectedRate!=null))changeRate(r,p,rate);
+  const delay=Math.min(.75,(r.rtt||0)/2000)+(m.replay?Math.min(4,(now-m.received)/1000):0);
+  const at=m.at+(m.play?delay*rate:0),drift=Math.abs(p.time()-at);
+  const tolerance=m.beat&&m.play?(p.coarse ? .62 : .24):.085;
+  if(drift<=tolerance&&p.playing()===m.play)return;
+  if(m.beat&&m.play&&p.playing()&&!p.setRate&&p.measured&&p.remoteRate&&p.measured!==p.remoteRate&&drift<3)return;
+  if(drift>tolerance&&(!m.beat||!p.lastSeek||now-p.lastSeek>=(p.setRate?1300:2600))&&!p.busy?.()){
+   p.quiet=now+550;p.target=m.play;
+   if(!p.setRate)p.sample=null;
+   p.lastSeek=now;p.seek(at)
+  }
+  if(p.playing()!==m.play&&(!m.beat||!p.lastPlay||now-p.lastPlay>2500)){
+   p.quiet=now+550;p.target=m.play;p.lastPlay=now;if(m.play)p.play();else p.pause()
+  }
+ }
+ function checkManualRate(r,p,t){
+  const now=performance.now();
+  if(!p.playing()){p.sample=null;p.prevSample=null;return}
+  if(now<p.quiet){p.sample={t,now};return}
+  if(!p.sample){p.sample={t,now};return}
+  const dt=(now-p.sample.now)/1000;if(dt<.77)return;
+  const ratio=(t-p.sample.t)/dt;p.sample={t,now};
+  const n=rates.find(v=>Math.abs(v-ratio)<.09);
+  if(n&&n===p.prevSample&&n!==p.measured){
+   p.measured=n;
+   send(r,{op:'manualRate',seq:r.seq,rate:n});
+   if(n===p.remoteRate&&$('.wg-note')?.textContent.includes('скорост'))report('');
+   if(n!==1&&p.remoteRate!==n)report('Этот плеер не передаёт скорость автоматически. Попросите второго зрителя выбрать '+n+'×.')
+  }
+  p.prevSample=n
  }
  async function player(r,item){
   const stage=$('.wg-stage'),p=r.player={quiet:0,ready:false};
   const ready=()=>{
    if(r.player!==p)return;
-   p.ready=true;
-   if(r.pending?.seq===r.seq)align(r,r.pending);
+   p.ready=true;rateView(r,p);
+   if(r.pending?.seq===r.seq)align(r,{...r.pending,replay:true});
    else if(r.host&&p.play&&!p.playing())try{p.play()}catch{}
    r.pending=null;send(r,{op:'request',seq:r.seq})
   };
   const blocked=()=>{if(r.player===p)report('Браузер приостановил автозапуск. Нажмите воспроизведение в плеере.')};
   const fail=()=>{if(r.player===p)report('Видео нельзя воспроизвести здесь. Откройте его отдельно и включите показ вкладки.')};
-  if(item.kind==='embed'||item.kind==='vimeo'||item.kind==='rutube'){
+  if(item.kind==='tiktok'||item.kind==='embed'||item.kind==='vimeo'||item.kind==='rutube'){
    const f=document.createElement('iframe');f.title=item.host;f.allowFullscreen=true;
    f.allow='autoplay; encrypted-media; fullscreen; picture-in-picture';f.src=item.embed;
-   if(item.kind==='embed'){stage.append(f);return}
-   const ru=item.kind==='rutube',origin=new URL(item.embed).origin;
-   let at=0,active=false;
-   const post=(method,value)=>f.contentWindow?.postMessage(JSON.stringify(ru?{type:'player:'+method,data:value||{}}:{method,value}),origin);
+   if(item.kind==='embed'){
+    const t=setTimeout(()=>{if(r.player===p)report('Плеер долго загружается. Проверьте ссылку или откройте её отдельно.')},14000);
+    f.onload=()=>clearTimeout(t);f.onerror=fail;p.destroy=()=>clearTimeout(t);stage.append(f);return
+   }
+   const tt=item.kind==='tiktok',ru=item.kind==='rutube',origin=new URL(item.embed).origin;
+   let at=0,active=false,speed=1,stamp=performance.now();p.coarse=true;
+   const post=(method,value)=>tt?f.contentWindow?.postMessage({'x-tiktok-player':true,type:method==='setCurrentTime'?'seekTo':method,value},origin):f.contentWindow?.postMessage(JSON.stringify(ru?{type:'player:'+method,data:value||{}}:{method,value}),origin);
    const init=()=>{if(!p.ready){
-    if(!ru)for(const k of ['play','pause','ended','timeupdate','seeked'])post('addEventListener',k);
-    ready();$('.wg-mode').textContent=item.host+'   ·   Общее управление'
+    if(!ru&&!tt)for(const k of ['play','pause','ended','timeupdate','seeked','playbackratechange'])post('addEventListener',k);
+    ready();$('.wg-mode').textContent=item.host+(p.setRate?' · Общее управление':' · скорость вручную')
    }};
    const onMessage=e=>{
     if(e.origin!==origin||e.source!==f.contentWindow||r.player!==p)return;
     let m=e.data;if(typeof m==='string')try{m=JSON.parse(m)}catch{return}
     if(!m)return;
+    if(tt){
+     if(!m['x-tiktok-player'])return;
+     if(m.type==='onPlayerReady')return init();
+     if(m.type==='onStateChange'&&[0,1,2].includes(m.value)){active=m.value===1;init();localChange(r,p)}
+     if(m.type==='onCurrentTime'&&Number.isFinite(m.value?.currentTime)){
+      const t=m.value.currentTime,now=performance.now(),delta=Math.abs(t-at-(now-stamp)*rateOf(p)/1000);
+      stamp=now;at=t;checkManualRate(r,p,t);if(delta>1.4)localChange(r,p)
+     }
+     return
+    }
     if(ru?m.type==='player:ready':m.event==='ready'||m.method==='ping')return init();
     const d=m.data||{},state=ru?d.state:m.event;
+    if(!ru&&m.event==='playbackratechange'&&goodRate(d.playbackRate)){speed=d.playbackRate;rateEvent(r,p);return}
     if(ru?m.type==='player:currentTime':m.event==='timeupdate'||m.event==='seeked'){
      const n=Number(ru?d.time??d.currentTime:d.seconds);
-     if(Number.isFinite(n)){const delta=Math.abs(n-at);at=n;if(delta>1.5||m.event==='seeked')localChange(r,p)}
+     if(Number.isFinite(n)){const now=performance.now(),delta=Math.abs(n-at-(now-stamp)*rateOf(p)/1000);at=n;stamp=now;if(ru)checkManualRate(r,p,n);if(delta>1.5||m.event==='seeked')localChange(r,p)}
     }
     if(ru&&m.type!=='player:changeState')return;
     if(['play','playing','pause','paused','ended','stopped'].includes(state)){
@@ -339,8 +473,9 @@ window.Together=(()=>{
     }
    };
    const timer=setTimeout(()=>{if(!p.ready&&r.player===p)$('.wg-mode').textContent=item.host+'   ·   Управление у каждого своё'},8500);
+   if(!ru&&!tt)Object.assign(p,{rate:()=>speed,setRate:n=>post('setPlaybackRate',n),rates:()=>rates.filter(n=>n>=.5)});
    Object.assign(p,{time:()=>at,playing:()=>active,play:()=>post('play'),pause:()=>post('pause'),seek:t=>post('setCurrentTime',ru?{time:t}:t),destroy:()=>{clearTimeout(timer);window.removeEventListener('message',onMessage)}});
-   window.addEventListener('message',onMessage);if(!ru)f.onload=()=>post('ping');stage.append(f);return
+   window.addEventListener('message',onMessage);if(!ru&&!tt)f.onload=()=>post('ping');stage.append(f);return
   }
   if(item.kind==='vk'){
    const f=document.createElement('iframe');
@@ -353,18 +488,24 @@ window.Together=(()=>{
      const script=document.createElement('script');script.src='https://vk.com/js/api/videoplayer.js';script.onload=ok;script.onerror=no;document.head.append(script)
     }));
     if(r.player!==p)return;
-    const api=window.VK.VideoPlayer(f);let active=false,last=0;
+    const api=window.VK.VideoPlayer(f);let active=false,last=0,stamp=performance.now();
+    p.coarse=true;
+    if(typeof api.getPlaybackRate==='function'&&typeof api.setPlaybackRate==='function'){
+     p.rate=()=>api.getPlaybackRate();p.setRate=n=>api.setPlaybackRate(n);
+     api.on('timeupdate',()=>{const n=rateOf(p);if(p.oldRate!==n){p.oldRate=n;rateEvent(r,p)}})
+    }else $('.wg-mode').textContent='VK Видео · скорость вручную';
     Object.assign(p,{time:()=>Number(api.getCurrentTime())||0,playing:()=>active,seek:t=>api.seek(t),play:()=>api.play(),pause:()=>api.pause(),destroy:()=>{clearTimeout(timer);api.destroy?.()}});
     const init=()=>{if(r.player===p&&!p.ready){report('');ready()}};
     api.on('inited',init);
     for(const name of ['started','resumed','paused','ended'])api.on(name,()=>{active=name==='started'||name==='resumed';init();localChange(r,p)});
-    api.on('timeupdate',()=>{const t=p.time();if(Math.abs(t-last)>1.6)localChange(r,p);last=t});
+    api.on('timeupdate',()=>{const t=p.time(),now=performance.now();if(!p.setRate)checkManualRate(r,p,t);if(Math.abs(t-last-(now-stamp)*rateOf(p)/1000)>1.4)localChange(r,p);last=t;stamp=now});
    }catch{vkLoader=null;hint()}
    return
   }
   if(item.kind==='video'){
    const v=document.createElement('video');v.controls=true;v.playsInline=true;v.preload='metadata';
-   Object.assign(p,{time:()=>v.currentTime,playing:()=>!v.paused&&!v.ended,seek:t=>v.currentTime=t,play:()=>v.play().catch(()=>{if(r.player!==p)return;v.muted=true;v.play().then(()=>{if(r.player===p)report('Видео запущено без звука. Включите звук в плеере.')}).catch(blocked)}),pause:()=>v.pause()});
+   Object.assign(p,{rate:()=>v.playbackRate,setRate:n=>v.playbackRate=n,busy:()=>v.seeking||v.readyState<1,time:()=>v.currentTime,playing:()=>!v.paused&&!v.ended,seek:t=>v.currentTime=t,play:()=>v.play().catch(()=>{if(r.player!==p)return;v.muted=true;v.play().then(()=>{if(r.player===p)report('Видео запущено без звука. Включите звук в плеере.')}).catch(blocked)}),pause:()=>v.pause()});
+   v.onratechange=()=>rateEvent(r,p);v.onplaying=()=>localChange(r,p);
    v.onvolumechange=()=>{if(!v.muted&&p===r.player)report('')};v.onloadedmetadata=ready;v.onerror=fail;
    v.onplay=v.onpause=v.onseeked=()=>localChange(r,p);stage.append(v);v.src=item.url;return
   }
@@ -373,7 +514,7 @@ window.Together=(()=>{
    await youtube();if(!valid(r)||r.player!==p)return;
    const box=document.createElement('div');stage.replaceChildren(box);
    const y=new YT.Player(box,{...(item.id?{videoId:item.id}:{}),width:'100%',height:'100%',playerVars:{...(item.list?{listType:'playlist',list:item.list}:{}),playsinline:1,origin:location.origin,rel:0},events:{
-    onReady:ready,onError:fail,onAutoplayBlocked:blocked,onStateChange:e=>{
+    onPlaybackRateChange:()=>rateEvent(r,p),onReady:ready,onError:fail,onAutoplayBlocked:blocked,onStateChange:e=>{
      if([0,1,2].includes(e.data))localChange(r,p)
     }
    }});
@@ -381,21 +522,29 @@ window.Together=(()=>{
    const watch=setInterval(()=>{
     if(!p.ready||p!==r.player)return;
     const pos=p.time(),now=performance.now();
-    if(!r.host&&Math.abs(pos-last-(p.playing()?(now-stamp)/1000:0))>1.1)localChange(r,p);
+    if(Math.abs(pos-last-(p.playing()?(now-stamp)*rateOf(p)/1000:0))>.85)localChange(r,p);
     last=pos;stamp=now
    },350);
-   Object.assign(p,{index:()=>item.list?y.getPlaylistIndex():undefined,select:i=>y.playVideoAt(i),time:()=>y.getCurrentTime(),playing:()=>[1,3].includes(y.getPlayerState()),seek:t=>y.seekTo(t,true),play:()=>y.playVideo(),pause:()=>y.pauseVideo(),destroy:()=>{clearInterval(watch);y.destroy()}})
+   Object.assign(p,{rate:()=>y.getPlaybackRate(),setRate:n=>y.setPlaybackRate(n),rates:()=>y.getAvailablePlaybackRates(),busy:()=>y.getPlayerState()===3,index:()=>item.list?y.getPlaylistIndex():undefined,select:i=>y.playVideoAt(i),time:()=>y.getCurrentTime(),playing:()=>[1,3].includes(y.getPlayerState()),seek:t=>y.seekTo(t,true),play:()=>y.playVideo(),pause:()=>y.pauseVideo(),destroy:()=>{clearInterval(watch);y.destroy()}})
   }catch{fail()}
  }
  function receive(r,m){
   if(!m||typeof m.op!=='string')return;
   if(m.op==='bye')return close('Второй участник вышел. История очищена.');
   if(m.op==='ping')send(r,{op:'pong',stamp:m.stamp});
-  if(m.op==='pong'&&Number.isFinite(m.stamp))r.rtt=Math.max(0,performance.now()-m.stamp);
+  if(m.op==='pong'&&Number.isFinite(m.stamp)){const d=performance.now()-m.stamp;if(d>=0&&d<3000)r.rtt=r.rtt?(.7*r.rtt+.3*d):d}
   if(m.op==='nav'&&r.host&&['go','refresh','jump','clear'].includes(m.cmd))commit(r,{cmd:m.cmd,arg:m.arg});
   if(m.op==='change'&&!r.host)apply(r,m);
   if(m.op==='request'&&m.seq===r.seq&&r.host)sync(r);
-  if(m.op==='media'&&(!m.beat||!r.host))align(r,m);
+  if(m.op==='media'&&(!m.beat||!r.host))align(r,{...m,replay:false});
+  if(m.seq===r.seq&&goodRate(m.rate)){
+   if(m.op==='rateDenied')report('У второго зрителя недоступна скорость '+m.rate+'×. Выберите другую скорость.');
+   if(m.op==='manualRate'&&r.player&&!r.player.setRate){
+    r.player.remoteRate=m.rate;
+    if((r.player.measured||1)===m.rate&&$('.wg-note')?.textContent.includes('скорост'))report('');
+    if((r.player.measured||1)!==m.rate)report('У второго зрителя скорость около '+m.rate+'×. Установите такую же в плеере.')
+   }
+  }
   if(m.op==='screen'&&r.dc?.readyState==='open'){
    if(r.stream){if(!m.on)return;if(r.host){send(r,{op:'screen',on:true});return}stopScreen(r,false)}
    r.viewing=!!m.on;if(r.viewing)showStream(r);else show(r)
@@ -467,9 +616,9 @@ window.Together=(()=>{
   signal(r,'close').catch(()=>{});workspace(r);
   r.tick=setInterval(()=>{
    send(r,{op:'ping',stamp:performance.now()});
-   if(r.host&&r.player?.ready&&r.player.playing())sync(r);
+   if(r.host&&r.player?.ready&&(r.player.playing()||Date.now()-(r.idleSync||0)>4000)){sync(r);r.idleSync=Date.now()}
    if(r.dc?.readyState!=='open'&&r.linked&&Date.now()-r.last>75000)close('Сеанс завершён. История очищена.')
-  },2500)
+  },1000)
  }
  function relay(r,id){
   if(!valid(r)||!/^[-a-f0-9]{36}$/.test(id)||r.ws)return;
