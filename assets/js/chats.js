@@ -244,9 +244,9 @@ window.Chats = (() => {
       restoreDrafts();
       root.dataset.screen = 'inbox';
       root.innerHTML = `<div class="chat-work"><aside class="chat-side" aria-label="Список чатов">
-        <div class="chat-sidehead"><h1>Чаты</h1><form class="chat-search">${icon('search')}
-        <label class="sr-only" for="chat-peer">Юзернейм собеседника</label><input id="chat-peer" enterkeyhint="go" required maxlength="21" placeholder="Найти по юзернейму" autocomplete="off" autocapitalize="none" spellcheck="false"><button type="submit" title="Открыть личную переписку" aria-label="Открыть личную переписку">${icon('arrow')}</button></form>
-        <p class="chat-error chat-search-error" role="alert"></p></div>
+        <div class="chat-sidehead"><h1>Чаты</h1><form class="chat-search" novalidate>${icon('search')}
+        <label class="sr-only" for="chat-peer">Юзернейм собеседника</label><input id="chat-peer" aria-describedby="cx-peer-error" enterkeyhint="go" required maxlength="21" placeholder="Найти по юзернейму" autocomplete="off" autocapitalize="none" spellcheck="false"><button type="submit" title="Открыть личную переписку" aria-label="Открыть личную переписку">${icon('arrow')}</button></form>
+        <p id="cx-peer-error" class="chat-error chat-search-error" role="alert"></p></div>
         <div class="chat-rooms"></div>
         <button type="button" class="chat-identity" title="Выбрать аватар" aria-label="Выбрать аватар профиля">${avatar(me)}<span><small>Мой профиль</small><strong>@${esc(me)}</strong></span></button>
         </aside><section class="chat-thread" aria-label="Переписка"></section></div>`;
@@ -256,17 +256,29 @@ window.Chats = (() => {
         onChange:(key,exited)=>{if(!active)return;if(exited)removeGroup(key);else if(room)sync(room,true);}
       });
       $('.chat-identity').onclick=controls.pickAvatar;
+      const peerField=$('#chat-peer'),peerNote=$('.chat-search-error');
+      let searchVersion=0;
+      function peerError(message=''){
+        peerNote.textContent=message;
+        peerField.setAttribute('aria-invalid',String(Boolean(message)));
+      }
+      peerField.addEventListener('input',()=>{searchVersion++;peerError()});
       $('.chat-search').onsubmit = async event => {
         event.preventDefault();
         const input = $('#chat-peer'), peer = input.value.trim().replace(/^@/,'').toLowerCase();
-        if (!/^[a-z][a-z0-9_]{2,19}$/.test(peer)) { $('.chat-search-error').textContent=errors.invalid_handle; return; }
+        const version=++searchVersion;
+        const hint=!peer?'Введите ник собеседника.':
+          !/^[a-z]/.test(peer)?'Начните ник с латинской буквы.':
+          /[^a-z0-9_]/.test(peer)?'Допустимы только A–Z, цифры и знак «_».':
+          peer.length<3||peer.length>20?'Ник должен содержать от 3 до 20 символов.':'';
+        if(hint){peerError(hint);input.focus();return}
         const searchButton = event.currentTarget.querySelector('button');
         searchButton.disabled = true;
-        $('.chat-search-error').textContent = '';
+        peerError();
         try {
           const rows = await DB.rpc('chat_timeline_v2', {p_peer:peer});
-          if (active) { input.value = ''; input.blur(); select(peer, rows); }
-        } catch (e) { if (active) $('.chat-search-error').textContent = explain(e); }
+          if (active && version===searchVersion) { input.value = ''; input.blur(); select(peer, rows); }
+        } catch (e) { if (active && version===searchVersion) peerError(e.message==='unknown_peer'?'Пользователь не найден.':explain(e)); }
         finally { searchButton.disabled = false; }
       };
       $('.chat-rooms').onclick = event => {

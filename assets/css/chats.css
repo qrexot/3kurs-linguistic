@@ -601,3 +601,17 @@ body[data-page="chats"]:not(.awaiting-access) .content:has(.chats[data-screen=in
 .chats .chat-post-foot .pc-receipt.read{color:#f6b491}
 .chats .chat-post-foot .pc-receipt.read:before{clip-path:none;width:18px;height:14px;background:currentColor;mask:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 20 14'%3E%3Cpath d='m1 7 4 4 8-9M8 9l2 2 9-9' fill='none' stroke='black' stroke-width='1.7' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E") center/contain no-repeat}
 @media(prefers-reduced-motion:reduce){.chats .chat-post .cx-actions,.chats .chat-inputrow,.chats .chat-search{transition:none}}
+
+.chats .chat-search:has([aria-invalid="true"]){border-color:#b37157;box-shadow:0 0 0 2px #df805812}
+.chats .chat-search-error:not(:empty),.chats .chat-compose .chat-feedback:not(:empty){
+ display:flex;align-items:flex-start;gap:8px;box-sizing:border-box;padding:9px 11px;
+ background:#df825710;border:1px solid #e0906926;color:#f0b59b;
+ border-radius:10px;font-size:12.5px;line-height:18px;font-weight:400;letter-spacing:normal;text-align:left
+}
+.chats .chat-search-error:not(:empty){margin:8px 0 0}
+.chats .chat-compose .chat-feedback:not(:empty){margin-block:0 9px}
+.chats :is(.chat-search-error,.chat-feedback):not(:empty):before{
+ content:"!";display:grid;place-items:center;box-sizing:border-box;flex:0 0 15px;height:15px;border-radius:50%;
+ border:1px solid currentColor;margin-top:1px;font:600 10px/1 system-ui
+}
+@media(max-width:720px){.chats .chat-search-error:not(:empty){margin:2px 0 10px}}
