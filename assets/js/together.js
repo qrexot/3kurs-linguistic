@@ -9,42 +9,42 @@ window.Together=(()=>{
  const signal=(r,action,sdp=null)=>DB.rpc('transfer_link',{p_action:action,p_room:r.code,p_key:r.key,p_rev:r.rev||null,p_sdp:sdp});
  const send=(r,m)=>{if(room!==r)return;if(r.dc?.readyState==='open')r.dc.send(JSON.stringify(m));else if(r.linked)r.broadcast(m)};
  const valid=r=>r===room;
- const engines={
-  google:['Google','https://www.google.com/search?q=','https://www.google.com/'],
-  yandex:['Яндекс','https://yandex.ru/search/?text=','https://yandex.ru/'],
-  youtube:['YouTube','https://www.youtube.com/results?search_query=','https://www.youtube.com/'],
-  wiki:['Википедия','https://ru.wikipedia.org/wiki/Special:Search?search=','https://ru.wikipedia.org/']
- };
- const feeds=[['BBC Learning English','UUHaHD477h-FeBbVh9Sh7syA'],['TED-Ed','UUsooa4yRKGN_zEE8iknghZA'],['NASA','UULA_DiR1FfKNvjuUpBHmylQ']];
  function visit(r,raw){
   const page=address(raw);r.allowed.add(page.host);requestNav(r,'go',page.url)
- }
- function search(r,q,key){
-  const e=engines[key];if(!e)return;
-  visit(r,q?e[1]+encodeURIComponent(q.slice(0,300)):e[2])
- }
- function provider(u){
-  const h=u.hostname.replace(/^(www|m|music)\./,'');
-  if(['youtube.com','youtube-nocookie.com'].includes(h))return 'youtube';
-  if(['google.com','google.ru'].includes(h))return 'google';
-  if(['ya.ru','yandex.ru','yandex.com'].includes(h))return 'yandex';
-  if(/^(ru|en|de)\.wikipedia\.org$/.test(h))return 'wiki';
  }
  function embedLink(u){
   const h=u.hostname.replace(/^www\./,''),path=u.pathname;
   const routes=[
    ['rutube.ru',/^\/(?:video|play\/embed|shorts)\/([a-f\d]{32})\/?$/i,'https://rutube.ru/play/embed/$1/'],
-   ['vimeo.com',/^\/(\d+)\/?$/,'https://player.vimeo.com/video/$1'],
+   ['streamable.com',/^\/(?:e\/)?([\w-]+)\/?$/,'https://streamable.com/e/$1'],
+   ['loom.com',/^\/(?:share|embed)\/([a-f0-9]{32})\/?$/i,'https://www.loom.com/embed/$1'],
+   ['coub.com',/^\/(?:view|embed)\/([\w-]+)\/?$/,'https://coub.com/embed/$1'],
+   ['twitch.tv',/^\/videos\/(\d+)\/?$/,'https://player.twitch.tv/?video=v$1&parent='+location.hostname+'&autoplay=false'],
+   ['clips.twitch.tv',/^\/([\w-]+)$/,'https://clips.twitch.tv/embed?clip=$1&parent='+location.hostname+'&autoplay=false'],
+   ['twitch.tv',/^\/[\w-]+\/clip\/([\w-]+)$/,'https://clips.twitch.tv/embed?clip=$1&parent='+location.hostname+'&autoplay=false'],
+   ['player.vimeo.com',/^\/video\/(\d+)\/?$/,'https://player.vimeo.com/video/$1'],
+   ['dailymotion.com',/^\/embed\/video\/(\w+)$/,'https://www.dailymotion.com/embed/video/$1'],
+   ['kick.com',/^\/([\w-]+)\/?$/,'https://player.kick.com/$1'],
+   ['medal.tv',/^\/games\/[\w-]+\/clips\/([\w-]+)\/?$/,'https://medal.tv/clip/$1/embed'],
    ['dailymotion.com',/^\/video\/(\w+)(?:_.*)?$/,'https://www.dailymotion.com/embed/video/$1'],
    ['dai.ly',/^\/(\w+)$/,'https://www.dailymotion.com/embed/video/$1'],
    ['ok.ru',/^\/(?:video|videoembed)\/(\d+)$/,'https://ok.ru/videoembed/$1'],
    ['twitch.tv',/^\/([a-zA-Z0-9_]+)\/?$/,'https://player.twitch.tv/?channel=$1&parent='+location.hostname+'&autoplay=false'],
    ['drive.google.com',/^\/file\/d\/([\w-]+)(?:\/view|\/preview)?$/,'https://drive.google.com/file/d/$1/preview'],
-   ['docs.google.com',/^\/(document|spreadsheets|presentation)\/d\/([\w-]+)(?:\/edit|\/view|\/preview)?$/,'https://docs.google.com/$1/d/$2/preview'],
    ['archive.org',/^\/details\/([\w.-]+)$/,'https://archive.org/embed/$1']
   ];
+  if(['vimeo.com','player.vimeo.com'].includes(h)){
+   const m=path.match(/^\/(?:video\/|channels\/[\w-]+\/)?(\d+)(?:\/([\da-f]+))?\/?$/i);
+   if(m){const hash=m[2]||u.searchParams.get('h')||'';return 'https://player.vimeo.com/video/'+m[1]+(/^[a-z0-9]+$/i.test(hash)?'?h='+hash:'')}
+  }
+  if(/^(?:[\w-]+\.)?wistia\.(?:com|net)$/.test(h)){
+   const m=path.match(/^\/(?:medias|embed\/iframe)\/(\w+)\/?$/);if(m)return 'https://fast.wistia.net/embed/iframe/'+m[1]
+  }
+  if(h==='rutube.ru'){
+   const m=path.match(/^\/video\/private\/([a-f\d]{32})\/?$/i);
+   if(m&&u.searchParams.has('p'))return 'https://rutube.ru/play/embed/'+m[1]+'/?p='+encodeURIComponent(u.searchParams.get('p'))
+  }
   for(const [domain,re,url] of routes)if(h===domain&&re.test(path))return path.replace(re,url);
-  if(h==='soundcloud.com'&&/^\/[\w-]+\/[\w-]+/.test(path))return 'https://w.soundcloud.com/player/?url='+encodeURIComponent(u.href);
  }
  function address(raw){
   if(typeof raw!=='string'||!raw.trim()||raw.length>2048)throw Error();
@@ -64,21 +64,25 @@ window.Together=(()=>{
   if(u.hostname==='youtu.be')id=u.pathname.slice(1);
   if(/^(?:(?:www|m|music)\.)?youtube(?:-nocookie)?\.com$/.test(u.hostname))id=u.searchParams.get('v')||u.pathname.match(/^\/(?:shorts|embed|live)\/([^/]+)/)?.[1];
   if(id&&/^[\w-]{11}$/.test(id))return {url:'https://www.youtube.com/watch?v='+id,kind:'youtube',id,host:'YouTube'};
-  const key=provider(u),list=u.searchParams.get('list');
-  if(key==='youtube'&&/^[\w-]{10,100}$/.test(list||''))return {kind:'youtube',list,url:'https://www.youtube.com/playlist?list='+list,host:'YouTube'};
-  if(key==='wiki')return {kind:'wiki',url:u.href,host:u.hostname};
-  if(key)return {kind:'search',url:u.href,key,host:u.hostname};
-  const embed=embedLink(u);if(embed)return {kind:'embed',url:u.href,host:u.hostname,embed};
-  return {url:u.href,host:u.hostname,kind:/\.(mp4|webm|m4v|ogv)$/i.test(u.pathname)?'video':'web'};
+  const list=u.searchParams.get('list');
+  if(/^(?:(?:www|m|music)\.)?youtube(?:-nocookie)?\.com$/.test(u.hostname)&&/^[\w-]{10,100}$/.test(list||''))return {kind:'youtube',list,url:'https://www.youtube.com/playlist?list='+list,host:'YouTube'};
+  const embed=embedLink(u);
+  if(embed){
+   const h=new URL(embed).hostname;
+   const kind=h==='player.vimeo.com'?'vimeo':h==='rutube.ru'?'rutube':'embed';
+   return {kind,url:u.href,host:u.hostname,embed}
+  }
+  if(!/\.(?:mp4|webm|m4v|ogv|mov|m3u8|ogg)$/i.test(u.pathname)&&!/^video\//i.test(u.searchParams.get('mime')||'')&&!/^(mp4|webm)$/i.test(u.searchParams.get('format')||'')&&!/^\/[^/]+\/.+/.test(u.pathname))throw Error();
+  return {url:u.href,host:u.hostname,kind:'video'};
  }
  function report(t){const el=$('.wg-note');if(el){el.textContent=t;el.hidden=!t}}
  function lobby(message=''){
   if(!root)return;
-  root.innerHTML='<section class="wg"><header><h1>Вместе</h1><p>Одна комната на двоих. Открывайте ссылки и смотрите видео синхронно.</p></header><div class="wg-cards"><article><i>'+icon('pair')+'</i><h2>Создать комнату</h2><p>Передайте код другому участнику. Вы оба сможете менять адрес и управлять плеером.</p><button type="button" class="wg-primary" data-w="create">Создать комнату '+icon('go')+'</button></article><article><i>'+icon('link')+'</i><h2>Присоединиться</h2><form data-f="join"><input required autocomplete="off" aria-label="Код комнаты" autocapitalize="characters" maxlength="18" placeholder="Код комнаты"><button class="wg-primary">Войти '+icon('go')+'</button></form></article></div><p class="wg-note" role="status" hidden></p><footer>'+icon('history')+'<span>История комнаты исчезнет при выходе, обновлении или разрыве связи. Подключайтесь только к знакомым людям. При прямом соединении участники могут видеть IP друг друга.</span></footer></section>';
+  root.innerHTML='<section class="wg"><header><h1>Вместе</h1><p>Смотрите видео вдвоём. У каждого есть пульт управления.</p></header><div class="wg-cards"><article><i>'+icon('pair')+'</i><h2>Создать комнату</h2><p>Пригласите второго зрителя по коду. Выбрать видео сможет каждый.</p><button type="button" class="wg-primary" data-w="create">Создать комнату '+icon('go')+'</button></article><article><i>'+icon('link')+'</i><h2>Присоединиться</h2><form data-f="join"><input required autocomplete="off" aria-label="Код комнаты" autocapitalize="characters" maxlength="18" placeholder="Код комнаты"><button class="wg-primary">Войти '+icon('go')+'</button></form></article></div><p class="wg-note" role="status" hidden></p><footer>'+icon('history')+'<span>Ссылки на поддерживаемые видеоплатформы открываются у обоих. История очищается при выходе. Подключайтесь только к знакомым людям. При прямом соединении участники могут видеть IP друг друга.</span></footer></section>';
   report(message)
  }
  function dispose(r){
-  r.scrollTo=null;const old=r.player;r.player=null;try{old?.destroy?.()}catch{}
+  const old=r.player;r.player=null;try{old?.destroy?.()}catch{}
   const stage=$('.wg-stage');if(stage){stage.querySelectorAll('video').forEach(v=>{v.pause();v.srcObject=null;v.removeAttribute('src');v.load()});stage.replaceChildren()}
  }
  function close(reason=''){
@@ -108,10 +112,9 @@ window.Together=(()=>{
    }else if(room?.ready){
     try{
      const value=input.value.trim();
-     if(e.target.dataset.f==='search')search(room,value,e.target.querySelector('select').value);
-     else if(value&&!/^(?:https?:\/\/|<iframe|[^\s/]+\.[^\s/]+)/i.test(value))search(room,value,room.engine||'google');
-     else visit(room,value)
-    }catch{report('Введите полный HTTPS-адрес сайта или видео.')}
+     if(room.stream||room.viewing)return report('Сначала завершите показ вкладки.');
+     visit(room,value)
+    }catch{report('Нужна ссылка на конкретный ролик, плейлист или видеофайл.')}
    }
   };
   lobby()
@@ -173,63 +176,23 @@ window.Together=(()=>{
  }
  function workspace(r){
   r.mount=root.parentNode;document.body.append(root);
-  root.innerHTML=`<section class="wg wg-room"><div class="wg-top"><b>${icon("pair")} Вместе</b><span class="wg-online">В сети · 2</span><div class="wg-tools">${btn('screen','Показать вкладку','Показать вкладку')}${btn('history','История сеанса')}${btn('full','На весь экран')}${btn('end','Завершить сеанс','Выйти')}</div></div>
-  <form class="wg-bar" data-f="url" autocomplete="off">${btn('home','Стартовая страница',icon('pair'))}${btn('back','Назад')}${btn('next','Вперёд')}${btn('refresh','Перезагрузить у обоих')}<div><input aria-label="Общий адрес" autocomplete="off" autocapitalize="none" spellcheck="false" inputmode="url" placeholder="Поиск или адрес сайта"><button aria-label="Открыть у обоих">${icon('go')}</button></div>${btn('open','Открыть отдельно')}</form>
+  root.innerHTML=`<section class="wg wg-room"><div class="wg-top"><b>${icon('pair')} Вместе</b><span class="wg-online">В сети · 2</span><div class="wg-tools">${btn('screen','Показать вкладку','Показать вкладку')}${btn('history','История сеанса')}${btn('full','На весь экран')}${btn('end','Завершить сеанс','Выйти')}</div></div>
+  <form class="wg-bar" data-f="url" autocomplete="off">${btn('back','Предыдущее видео')}${btn('next','Следующее видео')}<div>${icon('link')}<input aria-label="Ссылка на видео" autocomplete="off" autocapitalize="none" spellcheck="false" inputmode="url" placeholder="Ссылка на видео"><button aria-label="Смотреть вместе">${icon('play')}<span>Смотреть</span></button></div>${btn('open','Открыть отдельно')}</form>
   <p class="wg-note" role="status" hidden></p><div class="wg-space"><div class="wg-stage"></div><aside class="wg-history" hidden></aside></div>
-  <div class="wg-foot"><span class="wg-mode"></span>${btn("read","Общая прокрутка","Общая прокрутка")}${btn("help","Варианты открытия","Не открывается?")}</div></section>`;
-  update(r);home(r);if(matchMedia("(pointer:fine)").matches)$(".wg-bar input").focus()
+  <div class="wg-foot"><span class="wg-mode"></span>${btn('refresh','Повторить загрузку','Обновить')}${btn("help","Варианты открытия","Не открывается?")}</div></section>`;
+  update(r);home(r)
  }
- function home(r){dispose(r);desk(r,null)}
- function desk(r,item){
-  const key=item?.key||r.engine||'google',stage=$('.wg-stage'),u=item&&new URL(item.url);
-  r.engine=key;
-  const query=u?.searchParams.get(({youtube:'search_query',google:'q',yandex:'text'})[key])||'';
-  stage.innerHTML=`<div class="wg-desk"><small>ВМЕСТЕ &nbsp; / &nbsp; ${item?'ПОИСК':'СТАРТ'}</small><h2>${item?engines[key][0]:'Что откроем?'}</h2>
-   <form data-f="search" class="wg-search"><select aria-label="Где искать">${Object.entries(engines).map(([k,e])=>'<option value="'+k+'" '+(k===key?'selected':'')+'>'+e[0]+'</option>').join('')}</select><input maxlength="300" aria-label="Запрос" placeholder="Введите запрос" autocomplete="off"><button aria-label="Искать у обоих">${icon('go')}</button></form>
-   ${item?'<div class="wg-launch"><div>'+btn('open','Открыть отдельно',query?'Открыть результаты':('Открыть '+engines[key][0]))+btn('screen','Показать вкладку','Показать вкладку')+'</div><p>Запрос общий. Выдача открывается отдельно. Для совместного просмотра покажите вкладку или вставьте ссылку из неё в верхнюю строку.</p></div>':''}
-   <div class="wg-sites">${Object.entries(engines).map(([k,e])=>'<button type="button" data-w="site" data-key="'+k+'"><strong>'+e[0][0]+'</strong>'+e[0]+'</button>').join('')}</div>
-   <h3>YouTube · смотреть в комнате</h3><div class="wg-feeds">${feeds.map(([name],i)=>'<button type="button" data-w="feed" data-i="'+i+'">'+icon('play')+name+'</button>').join('')}</div>
-   <p>Открывайте ролики, Shorts, трансляции и плейлисты по ссылке. Для статей с общей прокруткой выберите Википедию.</p></div>`;
-  stage.querySelector('input').value=query;stage.scrollTop=0;
-  stage.querySelector('select').onchange=e=>{r.engine=e.target.value}
- }
- function sharedScroll(r,box){
-  const seq=r.seq;let timer,ignore=-1;
-  r.scrollTo=ratio=>{box.scrollTop=Math.round(ratio*Math.max(0,box.scrollHeight-box.clientHeight));ignore=box.scrollTop};
-  box.onscroll=()=>{
-   if(Math.abs(box.scrollTop-ignore)<1||timer)return;ignore=-2;
-   timer=setTimeout(()=>{timer=null;if(!valid(r)||seq!==r.seq||Math.abs(box.scrollTop-ignore)<1||!box.isConnected)return;
-    const max=box.scrollHeight-box.clientHeight;if(max>0)send(r,{op:'scroll',seq,y:Math.max(0,Math.min(1,box.scrollTop/max))})
-   },55)
-  };
-  if(r.scrollPending?.seq===seq)r.scrollTo(r.scrollPending.y)
- }
- async function wiki(r,item){
-  const stage=$('.wg-stage'),u=new URL(item.url),q=u.searchParams.get('search');let title='';try{title=decodeURIComponent(u.pathname.slice(6)).replaceAll('_',' ')}catch{}
-  const box=document.createElement('article');box.className='wg-reader';stage.append(box);
-  box.innerHTML='<div><small>ВИКИПЕДИЯ · ОБЩАЯ ПРОКРУТКА</small><h2></h2><section>Загрузка…</section></div>';
-  const section=box.querySelector('section'),heading=box.querySelector('h2');
-  const params=new URLSearchParams({action:'query',format:'json',origin:'*',formatversion:'2',...(q?{list:'search',srsearch:q,srlimit:'20'}:title?{prop:'extracts',explaintext:'1',redirects:'1',titles:title}:{list:'mostviewed',pvimlimit:'15'})});
-  try{
-   const d=await (await fetch(u.origin+'/w/api.php?'+params,{credentials:'omit',signal:AbortSignal.timeout(12000)})).json();
-   if(!box.isConnected)return;
-   if(q||!title){
-    heading.textContent=q||'Популярные статьи';
-    const rows=d.query.search||d.query.mostviewed||[];
-    section.innerHTML=rows.map(row=>'<button data-w="article" data-title="'+esc(encodeURIComponent(row.title))+'">'+esc(row.title)+icon('go')+'</button>').join('')||'Ничего не найдено. Измените запрос.'
-   }else{
-    const page=d.query.pages[0];if(!page.extract)throw Error();
-    heading.textContent=page.title;section.textContent=page.extract;
-    section.append(document.createElement('hr'));const credit=document.createElement('a');credit.href=u.href;credit.target='_blank';credit.rel='noopener noreferrer';credit.textContent='Авторы Википедии · оригинал и история правок ↗';section.append(credit);
-    section.insertAdjacentHTML('beforeend',' · <a href="https://creativecommons.org/licenses/by-sa/4.0/" target="_blank" rel="noopener noreferrer">CC BY-SA 4.0</a>')
-   }
-   sharedScroll(r,box)
-  }catch{section.innerHTML='Не удалось загрузить статью. '+btn('open','Открыть отдельно','Открыть Википедию')}
+ function home(r){
+  dispose(r);
+  $('.wg-stage').innerHTML=`<div class="wg-start"><div class="wg-reel">${icon('play')}</div><small>СОВМЕСТНЫЙ ПРОСМОТР</small><h2>Что посмотрим?</h2><p>Отправьте ссылку, и видео откроется у вас обоих.</p>
+  <form data-f="movie" class="wg-movie">${icon('link')}<input required maxlength="2048" autocomplete="off" inputmode="url" autocapitalize="none" spellcheck="false" aria-label="Ссылка на видео" placeholder="Вставьте ссылку на видео"><button>${icon('play')} Смотреть</button></form>
+  <details><summary>Поддерживаемые ссылки</summary><p>Общее управление — YouTube, VK Видео, Rutube, Vimeo и прямые видеофайлы MP4, WebM и другие форматы браузера.</p><p>Отдельное управление — ОК, Twitch, Dailymotion, Streamable, Loom, Wistia, Kick, Coub, Medal, Google Drive и Internet Archive.</p></details></div>`;
+  if(matchMedia('(pointer:fine)').matches)$('.wg-movie input')?.focus()
  }
  function options(r){
   const p=r.current;if(!p||r.stream||r.viewing)return;
   dispose(r);report('');
-  $('.wg-stage').innerHTML='<div class="wg-empty"><i>'+icon('open')+'</i><h2>'+esc(p.host)+'</h2><p>'+(p.kind==='vk'?'Если ролик недоступен, вставьте в строку код встраивания из меню «Поделиться» VK. ':'')+'Откройте страницу в новой вкладке. Вернитесь сюда и нажмите «Показать вкладку», чтобы смотреть вместе.</p><div class="wg-choice">'+btn('open','Открыть отдельно','Открыть отдельно')+btn('screen','Показать вкладку','Показать вкладку')+'</div>'+btn('inline','Открыть внутри комнаты',p.kind==='web'?'Попробовать встроить сайт':'Вернуться к плееру')+'</div>'
+  $('.wg-stage').innerHTML='<div class="wg-empty"><i>'+icon('open')+'</i><h2>'+esc(p.host)+'</h2><p>Проверьте доступ к ролику. Если автор запретил встраивание, откройте видео отдельно и покажите вкладку.</p><div class="wg-choice">'+btn('open','Открыть отдельно','Открыть отдельно')+btn('screen','Показать вкладку','Показать вкладку')+'</div>'+btn('refresh','Попробовать снова','Попробовать снова')+'</div>'
  }
  function update(r){
   const item=r.entries[r.pos],panel=$('.wg-history');
@@ -237,8 +200,9 @@ window.Together=(()=>{
   $('[data-w=back]').disabled=r.pos<=0;
   $('[data-w=next]').disabled=r.pos>=r.entries.length-1;
   for(const k of ['refresh','open'])$('[data-w='+k+']').disabled=!item;
-  $('.wg-mode').textContent=item?item.host+'   ·   '+(({wiki:'Общая прокрутка',search:'Общий поиск',web:'Общая ссылка',embed:'Локальное управление'})[item.kind]||'Видеоплеер'):'История хранится только до выхода';
-  $('[data-w=read]').hidden=item?.kind!=='web';
+  $('.wg-room').classList.toggle('wg-idle',!item);
+  $('.wg-mode').textContent=item?item.host+'   ·   '+(item.kind==='embed'?'Управление у каждого своё':'Общее управление'):'История доступна до конца сеанса';
+  $('[data-w=refresh]').hidden=!item;
   $('[data-w=help]').hidden=!item?.url;
   $('[data-w=open]').disabled=!item?.url;
   panel.innerHTML='<div><b>История сеанса</b>'+btn('hide','Закрыть историю',icon('close'))+'</div>'+
@@ -257,35 +221,18 @@ window.Together=(()=>{
   if(m.cmd==='go'){
    const item=address(m.arg);r.entries.splice(r.pos+1);r.entries.push(item);
    if(r.entries.length>80)r.entries.shift();r.pos=r.entries.length-1
-  }else if(m.cmd==='home'){r.entries.splice(r.pos+1);r.entries.push({kind:'home',host:'Старт',url:''});if(r.entries.length>80)r.entries.shift();r.pos=r.entries.length-1}else if(m.cmd==='clear'){r.entries=[];r.pos=-1}
+  }else if(m.cmd==='clear'){r.entries=[];r.pos=-1}
   else if(m.cmd==='jump'&&Number.isInteger(m.arg)&&r.entries[m.arg])r.pos=m.arg;
   else if(m.cmd!=='refresh')return false;
-  r.read=false;r.scrollPending=null;r.seq=m.seq;r.current=r.entries[r.pos];update(r);
+  r.seq=m.seq;r.current=r.entries[r.pos];update(r);
   if(!r.stream&&!r.viewing)show(r);return true
  }
  function show(r,inline=false){
   dispose(r);report('');
   const share=$('[data-w=screen]');share.disabled=false;share.innerHTML=icon('screen')+'Показать вкладку';
-  const p=r.current,stage=$('.wg-stage');if(!p||p.kind==='home')return home(r);
-  if(p.kind==='search')return desk(r,p);
-  if(p.kind==='web'){
-   const read=$('[data-w=read]');read.textContent=r.read?'Обычный вид':'Общая прокрутка';
-   if(!inline&&!r.read)return options(r)
-  }
-  if(!r.allowed.has(p.host)){
-   stage.innerHTML='<div class="wg-empty"><i>'+icon('link')+'</i><h2>'+esc(p.host)+'</h2><p dir="auto">'+esc(p.url)+'</p><p>Участник предложил открыть этот источник. Разрешить его до конца сеанса?</p>'+btn('allow','Открыть в комнате','Открыть в комнате')+'</div>';return
-  }
-  if(p.kind==='wiki')return wiki(r,p);
-  if(p.kind==='web'||p.kind==='embed'){
-   const frame=document.createElement('iframe');
-   frame.setAttribute('sandbox','allow-scripts allow-forms allow-same-origin allow-presentation');
-   frame.referrerPolicy='no-referrer';frame.allowFullscreen=true;frame.title=p.host;frame.allow='autoplay; encrypted-media; fullscreen; picture-in-picture';frame.src=p.embed||p.url;
-   if(p.kind==='web'&&r.read){
-    const box=document.createElement('div');frame.tabIndex=-1;box.className='wg-paper';box.append(frame);stage.append(box);
-    $('.wg-mode').textContent='Общая прокрутка · 5 экранов · для кликов включите обычный вид';
-    sharedScroll(r,box);return
-   }
-   stage.append(frame);$('.wg-mode').textContent='Клики внутри страницы видны только вам';return
+  const p=r.current,stage=$('.wg-stage');if(!p)return home(r);
+  if(p.kind==='video'&&!r.allowed.has(p.host)){
+   stage.innerHTML='<div class="wg-empty"><i>'+icon('link')+'</i><h2>'+esc(p.host)+'</h2><p dir="auto">'+esc(p.url)+'</p><p>Разрешить видео с этого сайта до конца сеанса?</p>'+btn('allow','Смотреть','Смотреть')+'</div>';return
   }
   player(r,p)
  }
@@ -321,10 +268,41 @@ window.Together=(()=>{
    if(r.player!==p)return;
    p.ready=true;
    if(r.pending?.seq===r.seq)align(r,r.pending);
+   else if(r.host&&p.play&&!p.playing())try{p.play()}catch{}
    r.pending=null;send(r,{op:'request',seq:r.seq})
   };
   const blocked=()=>{if(r.player===p)report('Браузер приостановил автозапуск. Нажмите воспроизведение в плеере.')};
   const fail=()=>{if(r.player===p)report('Видео нельзя воспроизвести здесь. Откройте его отдельно и включите показ вкладки.')};
+  if(item.kind==='embed'||item.kind==='vimeo'||item.kind==='rutube'){
+   const f=document.createElement('iframe');f.title=item.host;f.allowFullscreen=true;
+   f.allow='autoplay; encrypted-media; fullscreen; picture-in-picture';f.src=item.embed;
+   if(item.kind==='embed'){stage.append(f);return}
+   const ru=item.kind==='rutube',origin=new URL(item.embed).origin;
+   let at=0,active=false;
+   const post=(method,value)=>f.contentWindow?.postMessage(JSON.stringify(ru?{type:'player:'+method,data:value||{}}:{method,value}),origin);
+   const init=()=>{if(!p.ready){
+    if(!ru)for(const k of ['play','pause','ended','timeupdate','seeked'])post('addEventListener',k);
+    ready();$('.wg-mode').textContent=item.host+'   ·   Общее управление'
+   }};
+   const onMessage=e=>{
+    if(e.origin!==origin||e.source!==f.contentWindow||r.player!==p)return;
+    let m=e.data;if(typeof m==='string')try{m=JSON.parse(m)}catch{return}
+    if(!m)return;
+    if(ru?m.type==='player:ready':m.event==='ready'||m.method==='ping')return init();
+    const d=m.data||{},state=ru?d.state:m.event;
+    if(ru?m.type==='player:currentTime':m.event==='timeupdate'||m.event==='seeked'){
+     const n=Number(ru?d.time??d.currentTime:d.seconds);
+     if(Number.isFinite(n)){const delta=Math.abs(n-at);at=n;if(delta>1.5||m.event==='seeked')localChange(r,p)}
+    }
+    if(ru&&m.type!=='player:changeState')return;
+    if(['play','playing','pause','paused','ended','stopped'].includes(state)){
+     active=state==='play'||state==='playing';init();localChange(r,p)
+    }
+   };
+   const timer=setTimeout(()=>{if(!p.ready&&r.player===p)$('.wg-mode').textContent=item.host+'   ·   Управление у каждого своё'},8500);
+   Object.assign(p,{time:()=>at,playing:()=>active,play:()=>post('play'),pause:()=>post('pause'),seek:t=>post('setCurrentTime',ru?{time:t}:t),destroy:()=>{clearTimeout(timer);window.removeEventListener('message',onMessage)}});
+   window.addEventListener('message',onMessage);if(!ru)f.onload=()=>post('ping');stage.append(f);return
+  }
   if(item.kind==='vk'){
    const f=document.createElement('iframe');
    f.title='VK Видео';f.allow='autoplay; encrypted-media; fullscreen; picture-in-picture';f.allowFullscreen=true;
@@ -347,8 +325,8 @@ window.Together=(()=>{
   }
   if(item.kind==='video'){
    const v=document.createElement('video');v.controls=true;v.playsInline=true;v.preload='metadata';
-   Object.assign(p,{time:()=>v.currentTime,playing:()=>!v.paused&&!v.ended,seek:t=>v.currentTime=t,play:()=>v.play().catch(blocked),pause:()=>v.pause()});
-   v.onloadedmetadata=ready;v.onerror=fail;
+   Object.assign(p,{time:()=>v.currentTime,playing:()=>!v.paused&&!v.ended,seek:t=>v.currentTime=t,play:()=>v.play().catch(()=>{if(r.player!==p)return;v.muted=true;v.play().then(()=>{if(r.player===p)report('Видео запущено без звука. Включите звук в плеере.')}).catch(blocked)}),pause:()=>v.pause()});
+   v.onvolumechange=()=>{if(!v.muted&&p===r.player)report('')};v.onloadedmetadata=ready;v.onerror=fail;
    v.onplay=v.onpause=v.onseeked=()=>localChange(r,p);stage.append(v);v.src=item.url;return
   }
   stage.textContent='Загружаем YouTube…';
@@ -372,12 +350,10 @@ window.Together=(()=>{
  }
  function receive(r,m){
   if(!m||typeof m.op!=='string')return;
-  if(m.op==='read'&&m.seq===r.seq&&typeof m.on==='boolean'&&r.current?.kind==='web'&&!r.stream&&!r.viewing){r.read=m.on;r.scrollPending=null;show(r,true)}
-  if(m.op==='scroll'&&(r.current?.kind==='wiki'||r.read)&&m.seq===r.seq&&Number.isFinite(m.y)&&m.y>=0&&m.y<=1){r.scrollPending=m;r.scrollTo?.(m.y)}
   if(m.op==='bye')return close('Второй участник вышел. История очищена.');
   if(m.op==='ping')send(r,{op:'pong',stamp:m.stamp});
   if(m.op==='pong'&&Number.isFinite(m.stamp))r.rtt=Math.max(0,performance.now()-m.stamp);
-  if(m.op==='nav'&&r.host&&['go','refresh','jump','clear','home'].includes(m.cmd))commit(r,{cmd:m.cmd,arg:m.arg});
+  if(m.op==='nav'&&r.host&&['go','refresh','jump','clear'].includes(m.cmd))commit(r,{cmd:m.cmd,arg:m.arg});
   if(m.op==='change'&&!r.host)apply(r,m);
   if(m.op==='request'&&m.seq===r.seq&&r.host)sync(r);
   if(m.op==='media'&&(!m.beat||!r.host))align(r,m);
@@ -429,16 +405,8 @@ window.Together=(()=>{
    try{await navigator.clipboard.writeText(r.code);App.toast('Код скопирован')}catch{App.toast('Передайте код с экрана')}return
   }
   if(!r.ready)return;
-  if(k==='read'&&r.current?.kind==='web'&&!r.viewing&&!r.stream){
-   r.read=!r.read;r.scrollPending=null;send(r,{op:'read',seq:r.seq,on:r.read});show(r,true);return
-  }
-  if(k==='home'){if(r.stream||r.viewing)return report('Сначала завершите показ вкладки.');requestNav(r,'home');return}
-  if(k==='site')return search(r,'',b.dataset.key);
-  if(k==='feed')return visit(r,'https://www.youtube.com/playlist?list='+feeds[+b.dataset.i][1]);
-  if(k==='article'&&r.current?.kind==='wiki')return visit(r,new URL(r.current.url).origin+'/wiki/'+b.dataset.title);
-  if(k==='focus')return $('.wg-bar input').focus();
   if(k==='help')return options(r);
-  if(k==='inline'&&r.current){r.allowed.add(r.current.host);return show(r,true)}
+
   if(k==='full'){
    try{if(document.fullscreenElement)await document.exitFullscreen();else if($('.wg-room').requestFullscreen)await $('.wg-room').requestFullscreen();else $('.wg-room').classList.toggle('wg-expanded')}
    catch{$('.wg-room')?.classList.toggle('wg-expanded')}
@@ -447,7 +415,7 @@ window.Together=(()=>{
   if(k==='open'&&r.current?.url)window.open(r.current.url,'_blank','noopener,noreferrer');
   if(k==='allow'&&r.current){r.allowed.add(r.current.host);show(r,true)}
   if(k==='history'||k==='hide')$('.wg-history').hidden=!$('.wg-history').hidden;
-  if(k==='clear')requestNav(r,'clear');
+  if(k==='clear'){$('.wg-history').hidden=true;requestNav(r,'clear')}
   if(k==='refresh')requestNav(r,'refresh');
   if(k==='next'||k==='back'||k==='jump'){
    const idx=k==='jump'?Number(b.dataset.index):r.pos+(k==='next'?1:-1);
