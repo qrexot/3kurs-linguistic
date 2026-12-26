@@ -997,3 +997,78 @@ body:has(.visitor-dialog[open]) {
 .person-heading .access-badge{flex-shrink:0}
 .person-submitted{overflow-wrap:anywhere}
 .access-badge.legacy{background:#303030;color:#d2d2d2}
+
+
+/* Open access: compact, responsive administrative card. */
+body.admin.quiet-admin #main .open-access-panel {
+  margin:24px 0 20px;padding:0;border:1px solid var(--line,#383838);
+  border-radius:14px;background:var(--panel,#222);color:var(--text,#ececec);min-width:0;
+}
+.open-access-panel [hidden] {display:none!important}
+.open-access-panel .oa-heading {
+  display:flex;align-items:center;justify-content:space-between;gap:16px;
+  list-style:none;margin:0;padding:18px 22px;cursor:pointer;border-radius:14px;
+}
+.open-access-panel .oa-heading::-webkit-details-marker {display:none}
+.open-access-panel .oa-heading>span:first-child {display:grid;gap:4px;min-width:0}
+.open-access-panel .oa-heading strong {font-size:15px;line-height:1.45;font-weight:650;overflow-wrap:anywhere}
+.open-access-panel .oa-heading small {font-size:12px;line-height:1.45;color:var(--muted,#aaa)}
+.open-access-panel .oa-chevron {width:9px;height:9px;flex:0 0 9px;border:solid var(--muted,#aaa);border-width:0 1.5px 1.5px 0;transform:rotate(45deg);transition:transform .18s ease}
+.open-access-panel[open] .oa-chevron {transform:rotate(225deg)}
+.open-access-panel .oa-heading:hover {background:rgba(255,255,255,.025)}
+.open-access-panel .oa-body {display:grid;gap:20px;padding:20px 22px 22px;border-top:1px solid var(--line,#383838)}
+.open-access-panel .oa-mode {
+  display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:20px;
+  border:1px solid var(--line,#383838);border-radius:10px;padding:16px;background:var(--bg,#191919)
+}
+.open-access-panel .oa-mode-copy {min-width:0;display:grid;gap:5px;justify-items:start}
+.open-access-panel .oa-label {font-size:11px;color:var(--muted,#aaa);line-height:1.5}
+.open-access-panel .oa-mode b {display:flex;align-items:center;gap:9px;font-size:14px;line-height:1.5;font-weight:600}
+.open-access-panel .oa-mode b::before {content:"";width:7px;height:7px;border-radius:50%;background:var(--muted,#aaa);flex:none}
+.open-access-panel .oa-mode[data-enabled=true] b::before {background:var(--accent,#d97757)}
+.open-access-panel :is(.oa-mode-copy,.oa-section-head) p {margin:0;color:var(--muted,#aaa);font-size:12px;line-height:1.65;max-width:65ch}
+.open-access-panel .oa-guest-area {min-width:0;display:grid;gap:12px}
+.open-access-panel .oa-section-head {display:grid;gap:4px}
+body.admin.quiet-admin #main .open-access-panel .oa-section-head h3 {font-family:inherit;font-size:14px;line-height:1.4;font-weight:600;margin:0}
+.open-access-panel .oa-tools {display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:stretch;gap:10px}
+body.admin.quiet-admin #main .open-access-panel :is(input,select,.btn) {min-width:0;min-height:44px;margin:0;box-sizing:border-box}
+body.admin.quiet-admin #main .open-access-panel :is(input,select) {width:100%;max-width:100%;padding:10px 12px}
+body.admin.quiet-admin #main .open-access-panel .btn {display:inline-flex;justify-content:center;align-items:center;white-space:normal;text-align:center;line-height:1.35}
+.open-access-panel .oa-status {margin:0;color:var(--muted,#aaa);font-size:12px;line-height:1.5}
+.open-access-panel .oa-status:empty {display:none}
+.open-access-panel .oa-rows {display:grid;border:1px solid var(--line,#383838);border-radius:10px;background:var(--bg,#191919);min-width:0}
+.open-access-panel .oa-rows:empty {display:none}
+.open-access-panel .oa-person {display:grid;gap:12px;padding:14px 16px;min-width:0;overflow-wrap:anywhere}
+.open-access-panel .oa-person+.oa-person {border-top:1px solid var(--line,#383838)}
+.open-access-panel .oa-person-head {display:flex;align-items:center;justify-content:space-between;gap:12px;min-width:0}
+.open-access-panel .oa-person-head strong {font-size:14px;line-height:1.5;color:var(--text,#ececec);min-width:0;overflow-wrap:anywhere}
+.open-access-panel .oa-person-meta {display:flex;align-items:center;justify-content:flex-end;gap:12px;flex-wrap:wrap;color:var(--muted,#aaa);font-size:12px;line-height:1.5;min-width:0}
+.open-access-panel .oa-person-meta code {font:inherit;font-variant-numeric:tabular-nums;overflow-wrap:anywhere}
+.open-access-panel .oa-person-meta span {white-space:nowrap}
+.open-access-panel .oa-actions {display:grid;grid-template-columns:minmax(160px,1fr) minmax(0,2fr) auto;align-items:stretch;gap:10px;margin:0}
+.open-access-panel .oa-ban-reason {margin:0;padding:10px 12px;border-radius:8px;background:#d9775715;border:1px solid #d9775735;color:#e4af9b;max-width:none;line-height:1.55}
+.open-access-panel .oa-unban {justify-self:start}
+.open-access-panel .oa-pagination {display:flex;align-items:center;justify-content:space-between;gap:12px;padding-top:4px;color:var(--muted,#aaa);font-size:12px}
+.open-access-panel .oa-pagination>div {display:flex;gap:8px}
+@media(max-width:800px) {
+  .open-access-panel .oa-mode {grid-template-columns:1fr;gap:12px}
+  .open-access-panel .oa-mode .btn {justify-self:start}
+  .open-access-panel .oa-actions {grid-template-columns:minmax(0,1fr) minmax(0,1fr)}
+  .open-access-panel .oa-actions .btn {grid-column:1/-1;justify-self:end}
+}
+@media(max-width:520px) {
+  .open-access-panel .oa-heading {padding:16px}
+  .open-access-panel .oa-body {padding:14px;gap:16px}
+  .open-access-panel .oa-mode {padding:12px}
+  .open-access-panel .oa-mode .btn {width:100%}
+  .open-access-panel .oa-tools {grid-template-columns:minmax(0,1fr) auto;gap:8px}
+  .open-access-panel .oa-tools .btn {padding-inline:10px}
+  .open-access-panel .oa-person {padding:12px}
+  .open-access-panel .oa-person-head {align-items:flex-start;flex-direction:column;gap:4px}
+  .open-access-panel .oa-person-meta {justify-content:flex-start;gap:8px 12px}
+  .open-access-panel .oa-actions {grid-template-columns:minmax(0,1fr);gap:8px}
+  .open-access-panel .oa-actions .btn,.open-access-panel .oa-unban {width:100%}
+  .open-access-panel .oa-pagination {flex-wrap:wrap}
+  .open-access-panel .oa-pagination>div {flex:1 1 auto;justify-content:flex-end}
+}
+@media(prefers-reduced-motion:reduce) {.open-access-panel .oa-chevron {transition:none}}

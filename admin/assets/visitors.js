@@ -132,14 +132,17 @@ window.VisitorAdmin=(()=>{
  }
 function mountOpenAccess(){
  const panel=document.createElement('details');
- panel.className='visitor-explainer';
- panel.innerHTML=`<summary>Свободный вход и блокировки</summary>
- <style>.oa-tools,.oa-actions{display:flex;gap:10px;align-items:center;flex-wrap:wrap}.oa-tools{margin:14px 0}.oa-tools input,.oa-actions input,.oa-actions select{box-sizing:border-box;min-width:0;max-width:100%;border:1px solid #7776;border-radius:10px;background:#8881;color:inherit;padding:11px;font:inherit}.oa-actions option{background:#222;color:white}.oa-actions input{flex:1 1 220px}.oa-person{padding:16px 0;border-top:1px solid #8884;overflow-wrap:anywhere}.oa-person small{opacity:.8}.oa-person p{margin:6px 0 12px}.oa-actions{margin-top:12px}</style>
- <p>При свободном входе новым посетителям нужен только уникальный никнейм. Существующие аккаунты сохраняются. Общая пауза сайта имеет приоритет.</p>
- <div class="oa-tools"><b></b><button type="button" class="btn primary" data-switch hidden></button></div>
- <p>Блокировки этого раздела действуют только при свободном входе. IP может быть общим для нескольких человек. Браузер определяется по данным сайта, которые можно удалить.</p>
- <div class="oa-tools"><input type="search" placeholder="Найти никнейм" aria-label="Поиск гостей"><button class="btn" type="button" data-refresh>Обновить</button></div>
- <p role="status"></p><div data-rows></div><div class="oa-tools"><button class="btn" type="button" data-prev>Назад</button><button class="btn" type="button" data-next>Далее</button></div>`;
+ panel.className='visitor-explainer open-access-panel';
+ panel.innerHTML=`<summary class="oa-heading"><span><strong>Свободный вход и блокировки</strong><small>Настройки доступа и гостевые профили</small></span><span class="oa-chevron" aria-hidden="true"></span></summary>
+ <div class="oa-body">
+  <div class="oa-mode"><div class="oa-mode-copy"><span class="oa-label">Режим входа</span><b aria-live="polite">Проверяем настройки…</b><p>При свободном входе новым посетителям нужен только уникальный никнейм. Существующие аккаунты сохраняются. Общая пауза сайта имеет приоритет.</p></div><button type="button" class="btn primary" data-switch hidden></button></div>
+  <div class="oa-guest-area">
+   <div class="oa-section-head"><h3>Гостевые профили</h3><p>Блокировки действуют только при свободном входе. IP может быть общим для нескольких человек. Браузер определяется по данным сайта, которые можно удалить.</p></div>
+   <div class="oa-tools"><input type="search" placeholder="Найти никнейм" aria-label="Поиск гостей"><button class="btn" type="button" data-refresh>Обновить</button></div>
+   <p class="oa-status" role="status"></p><div class="oa-rows" data-rows></div>
+   <div class="oa-pagination"><span data-page-number>Страница 1</span><div><button class="btn" type="button" data-prev disabled>Назад</button><button class="btn" type="button" data-next disabled>Далее</button></div></div>
+  </div>
+ </div>`;
  $('#people-panel').before(panel);
  const find=s=>panel.querySelector(s),list=find('[data-rows]'),search=find('input'),msg=find('[role=status]'),toggle=find('[data-switch]'),prev=find('[data-prev]'),next=find('[data-next]');
  let offset=0,enabled=false,seq=0,timer,busy=false;
@@ -151,18 +154,20 @@ function mountOpenAccess(){
    if(id!==seq)return;
    enabled=r.enabled;toggle.hidden=false;
    find('b').textContent=enabled?'Вход по никнейму':'Вход по логину и паролю';
+   find('.oa-mode').dataset.enabled=String(enabled);
    toggle.textContent=enabled?'Вернуть вход по паролю':'Разрешить свободный вход';
    prev.disabled=offset===0;next.disabled=r.people.length<=30;
+   find('[data-page-number]').textContent='Страница '+(Math.floor(offset/30)+1);
    list.replaceChildren();msg.textContent=r.people.length?'':'Гостей не найдено.';
    for(const g of r.people.slice(0,30)){
     const row=document.createElement('div');row.className='oa-person';
-    row.innerHTML='<strong>'+esc(g.nickname)+'</strong> · <small>'+esc(g.ip||'IP неизвестен')+' · '+esc(date(g.seen))+'</small>';
+    row.innerHTML='<div class="oa-person-head"><strong>'+esc(g.nickname)+'</strong><div class="oa-person-meta"><code>'+esc(g.ip||'IP неизвестен')+'</code><span>'+esc(date(g.seen))+'</span></div></div>';
     if(g.scope){
-     const reason=document.createElement('p');reason.textContent=labels[g.scope]+(g.banned_ip?' · '+g.banned_ip:'')+' — '+g.reason;row.append(reason);
-     const clear=document.createElement('button');clear.className='btn';clear.type='button';clear.textContent='Снять блокировку';clear.onclick=()=>change({p_action:'unban',p_id:g.aid});row.append(clear);
+     const reason=document.createElement('p');reason.className='oa-ban-reason';reason.textContent=labels[g.scope]+(g.banned_ip?' · '+g.banned_ip:'')+' — '+g.reason;row.append(reason);
+     const clear=document.createElement('button');clear.className='btn oa-unban';clear.type='button';clear.textContent='Снять блокировку';clear.onclick=()=>change({p_action:'unban',p_id:g.aid});row.append(clear);
     }else if(enabled){
      const f=document.createElement('form');f.className='oa-actions';
-     f.innerHTML='<select name="scope" aria-label="Тип блокировки">'+Object.entries(labels).filter(([k])=>g.ip||!["ip","all"].includes(k)).map(([k,l])=>'<option value="'+k+'">'+l+'</option>').join('')+'</select><input required maxlength="240" name="reason" placeholder="Причина для посетителя" aria-label="Причина блокировки"><button class="btn" type="submit">Заблокировать</button>';
+     f.innerHTML='<select name="scope" aria-label="Тип блокировки">'+Object.entries(labels).filter(([k])=>g.ip||!["ip","all"].includes(k)).map(([k,l])=>'<option value="'+k+'">'+l+'</option>').join('')+'</select><input required maxlength="240" name="reason" placeholder="Причина для посетителя" aria-label="Причина блокировки"><button class="btn danger" type="submit">Заблокировать</button>';
      f.onsubmit=e=>{e.preventDefault();const scope=f.elements.scope.value,reason=f.elements.reason.value.trim();if(!reason){f.elements.reason.focus();return}
       if(confirm('Заблокировать '+g.nickname+'? '+(['ip','all'].includes(scope)?'Будут заблокированы все посетители с IP '+g.ip+'. ': '')+'Причину увидят заблокированные посетители.'))change({p_action:'ban',p_id:g.aid,p_scope:scope,p_reason:reason,p_search:g.ip||''})};
      row.append(f);
