@@ -1,0 +1,32 @@
+<!doctype html><html lang="ru"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex,nofollow,noarchive"><meta name="referrer" content="no-referrer"><title>Лекция · АГУ</title>
+<link rel="stylesheet" href="assets/css/fonts.css"><link rel="stylesheet" href="assets/css/formatting.css">
+<style>body{margin:auto;padding:36px 5vw 100px;max-width:780px;background:#191919;color:#eee;font:17px/1.7 system-ui;overflow-wrap:anywhere}small,figcaption{color:#abaea9}h1{font-size:clamp(26px,5vw,40px);line-height:1.18;letter-spacing:-.03em}details{border-top:1px solid #444;padding:18px 0}summary{cursor:pointer;font-weight:600}figure{margin:24px 0}img{max-width:100%;border-radius:10px}a{color:#accaff}pre,table{display:block;overflow:auto}</style></head>
+<body><small id="subject">АГУ · Лекция</small><h1>Загрузка…</h1><main></main>
+<script src="assets/js/config.js"></script><script src="assets/js/core.js"></script><script src="assets/js/markdown.js"></script><script>
+const token=location.hash.slice(1),head=document.querySelector('h1'),main=document.querySelector('main');
+const headers={apikey:CONFIG.key,Authorization:'Bearer '+CONFIG.key};
+async function scan(item){
+ const fig=document.createElement('figure'),cap=document.createElement('figcaption');fig.append(cap);main.append(fig);cap.textContent='Загрузка скана…';
+ try{
+ const r=await fetch(CONFIG.url+'/storage/v1/object/authenticated/lecture-extras/'+item.path.split('/').map(encodeURIComponent).join('/'),{headers:{...headers,'x-client-info':'agu-share-'+token},cache:'no-store'});
+ if(!r.ok)throw Error();
+ const img=new Image();img.alt=item.caption||'Скан лекции';img.src=URL.createObjectURL(await r.blob());await img.decode();fig.prepend(img);cap.textContent=item.caption||'';
+ }catch{cap.textContent='Не удалось загрузить скан.'}
+}
+async function show(){
+ if(!/^[a-f0-9-]{36}$/.test(token))return head.textContent='Ссылка недействительна';
+ const r=await fetch(CONFIG.url+'/rest/v1/rpc/read_shared_lecture',{method:'POST',headers:{...headers,'Content-Type':'application/json'},body:JSON.stringify({p_token:token}),cache:'no-store'});
+ if(!r.ok)throw Error();
+ const l=await r.json();if(!l)return head.textContent='Ссылка недействительна или отключена';
+ document.querySelector('#subject').textContent=l.subject;head.textContent=document.title=l.title;
+ for(const [key,label] of [['body',''],['assignment','Задание'],['extra','Дополнительный материал'],['full','Полная транскрипция']]){
+ if(!l[key]?.trim())continue;
+ const article=document.createElement('article');article.className='reading-text';article.innerHTML=Markdown.render(l[key]);
+ if(label){const d=document.createElement('details'),s=document.createElement('summary');s.textContent=label;d.append(s,article);main.append(d)}else main.append(article);
+ }
+ for(const item of l.images||[])await scan(item);
+ if(!main.childElementCount)main.textContent='Материал пока не добавлен.';
+}
+show().catch(()=>head.textContent='Не удалось загрузить лекцию. Обновите страницу.');
+addEventListener('pageshow',e=>{if(e.persisted)location.reload()});
+</script></body></html>
