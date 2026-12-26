@@ -3,7 +3,7 @@ window.Together=(()=>{
  const {esc}=App, sleep=ms=>new Promise(r=>setTimeout(r,ms));
  let room=null,root=null,ytReady=null,vkLoader=null;
  const $=s=>root?.querySelector(s);
- const paths={back:'M15 5l-7 7 7 7',next:'M9 5l7 7-7 7',refresh:'M20 6v6h-6M20 12a8 8 0 1 0-2 6',history:'M3 5v6h6M3 11a9 9 0 1 1 3 8M12 7v5l3 2',full:'M4 9V4h5m6 0h5v5m0 6v5h-5m-6 0H4v-5',screen:'M3 4h18v13H3zM8 21h8m-4-4v4M8 12l4-4 4 4m-4-4v6',copy:'M8 8h12v13H8zM4 16V3h12',open:'M13 4h7v7M20 4L9 15M9 5H4v15h15v-5',pair:'M3 4h14v12H3zM9 20h12V8',go:'M4 12h16m-6-6 6 6-6 6',close:'M6 6l12 12M6 18 18 6',play:'M7 4v16l13-8z',pause:'M8 4v16m8-16v16',link:'M10 13a5 5 0 0 0 7 0l3-3a5 5 0 0 0-7-7l-2 2M14 11a5 5 0 0 0-7 0l-3 3a5 5 0 0 0 7 7l2-2'};
+ const paths={exit:'M10 4H4v16h6m-1-8h12m-5-5 5 5-5 5',paste:'M9 5H6a2 2 0 0 0-2 2v13h16V7a2 2 0 0 0-2-2h-3M9 3h6v4H9zM8 12h8m-8 4h5',back:'M15 5l-7 7 7 7',next:'M9 5l7 7-7 7',refresh:'M20 6v6h-6M20 12a8 8 0 1 0-2 6',history:'M3 5v6h6M3 11a9 9 0 1 1 3 8M12 7v5l3 2',full:'M4 9V4h5m6 0h5v5m0 6v5h-5m-6 0H4v-5',screen:'M3 4h18v13H3zM8 21h8m-4-4v4M8 12l4-4 4 4m-4-4v6',copy:'M8 8h12v13H8zM4 16V3h12',open:'M13 4h7v7M20 4L9 15M9 5H4v15h15v-5',pair:'M3 4h14v12H3zM9 20h12V8',go:'M4 12h16m-6-6 6 6-6 6',close:'M6 6l12 12M6 18 18 6',play:'M7 4v16l13-8z',pause:'M8 4v16m8-16v16',link:'M10 13a5 5 0 0 0 7 0l3-3a5 5 0 0 0-7-7l-2 2M14 11a5 5 0 0 0-7 0l-3 3a5 5 0 0 0 7 7l2-2'};
  const icon=k=>'<svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.7" aria-hidden="true"><path d="'+paths[k]+'"/></svg>';
  const btn=(k,title,label='')=>'<button type="button" data-w="'+k+'" title="'+title+'" aria-label="'+title+'">'+(paths[k]?icon(k):'')+label+'</button>';
  const signal=(r,action,sdp=null)=>DB.rpc('transfer_link',{p_action:action,p_room:r.code,p_key:r.key,p_rev:r.rev||null,p_sdp:sdp});
@@ -185,6 +185,7 @@ window.Together=(()=>{
   if(room)leave();
   root=document.createElement('div');root.className='wg-root';main.replaceChildren(root);
   root.onclick=action;
+  root.onkeydown=e=>{const drawer=$('.wg-history');if(e.key==='Escape'&&drawer&&!drawer.hidden){drawer.hidden=true;$('[data-w=history]').focus()}};
   root.onsubmit=e=>{
    e.preventDefault();const input=e.target.querySelector('input');
    if(e.target.dataset.f==='join'){
@@ -258,16 +259,38 @@ window.Together=(()=>{
  }
  function workspace(r){
   r.mount=root.parentNode;document.body.append(root);
-  root.innerHTML=`<section class="wg wg-room"><div class="wg-top"><b>${icon('pair')} Вместе</b><span class="wg-online">В сети · 2</span><div class="wg-tools">${btn('screen','Показать вкладку','Показать вкладку')}${btn('history','История сеанса')}${btn('full','На весь экран')}${btn('end','Завершить сеанс','Выйти')}</div></div>
-  <form class="wg-bar" data-f="url" autocomplete="off">${btn('back','Предыдущее видео')}${btn('next','Следующее видео')}<div>${icon('link')}<input aria-label="Ссылка на видео" autocomplete="off" autocapitalize="none" spellcheck="false" inputmode="url" placeholder="Ссылка на видео"><button aria-label="Смотреть вместе">${icon('play')}<span>Смотреть</span></button></div>${btn('open','Открыть отдельно')}</form>
+  root.innerHTML=`<section class="wg wg-room"><div class="wg-top"><b><em>${icon('pair')}</em>Вместе</b><span class="wg-online">2 в сети</span><div class="wg-tools">${btn('screen','Показать вкладку','Показать вкладку')}<div class="wg-group">${btn('history','История сеанса')}${btn('full','На весь экран')}</div>${btn('end','Завершить сеанс',icon('exit')+'<span>Выйти</span>')}</div></div>
+  <form class="wg-bar" data-f="url" autocomplete="off"><nav class="wg-skip" aria-label="Навигация по видео">${btn('back','Предыдущее видео')}${btn('next','Следующее видео')}</nav><div>${icon('link')}<input aria-label="Ссылка на видео" autocomplete="off" autocapitalize="none" spellcheck="false" inputmode="url" placeholder="Ссылка на видео"><span class="wg-short" aria-hidden="true"></span><button aria-label="Смотреть вместе">${icon('play')}<span>Смотреть</span></button></div>${btn('open','Открыть отдельно')}</form>
   <p class="wg-note" role="status" hidden></p><div class="wg-space"><div class="wg-stage"></div><aside class="wg-history" hidden></aside></div>
   <div class="wg-foot"><span class="wg-mode"></span><select class="wg-rate" hidden aria-label="Общая скорость воспроизведения" title="Общая скорость"></select>${btn('refresh','Повторить загрузку','Обновить')}${btn("help","Варианты открытия","Не открывается?")}</div></section>`;
+  const url=$('.wg-bar input');
+  url.onfocus=()=>url.select();
+  url.oninput=()=>{$('.wg-short').hidden=url.value!==r.current?.url};
+  url.onkeydown=e=>{if(e.key==='Escape'){url.value=r.current?.url||'';$('.wg-short').hidden=false;url.blur()}};
   update(r);home(r)
  }
  function home(r){
   dispose(r);
-  $('.wg-stage').innerHTML=`<div class="wg-start"><div class="wg-reel">${icon('play')}</div><small>СОВМЕСТНЫЙ ПРОСМОТР</small><h2>Что посмотрим?</h2><p>Отправьте ссылку, и видео откроется у вас обоих.</p>
-  <form data-f="movie" class="wg-movie">${icon('link')}<input required maxlength="2048" autocomplete="off" inputmode="url" autocapitalize="none" spellcheck="false" aria-label="Ссылка на видео" placeholder="Вставьте ссылку на видео"><button>${icon('play')} Смотреть</button></form>
+  $('.wg-stage').innerHTML=`<div class="wg-start"><svg class="wg-panorama" viewBox="0 0 720 168" aria-hidden="true" fill="none">
+   <defs>
+    <radialGradient id="wg-dusk" cx=".5" cy=".78" r=".66"><stop stop-color="#bf6441" stop-opacity=".55"/><stop offset=".58" stop-color="#6c3724" stop-opacity=".22"/><stop offset="1" stop-color="#1a1918" stop-opacity="0"/></radialGradient>
+    <linearGradient id="wg-fall" x2="0" y2="1"><stop stop-color="#ffcf9d"/><stop offset="1" stop-color="#df794f"/></linearGradient>
+    <linearGradient id="wg-fade"><stop stop-color="black"/><stop offset=".23" stop-color="white"/><stop offset=".77" stop-color="white"/><stop offset="1" stop-color="black"/></linearGradient>
+    <mask id="wg-film"><rect width="720" height="168" fill="url(#wg-fade)"/></mask>
+   </defs>
+   <g mask="url(#wg-film)">
+    <rect width="720" height="168" fill="url(#wg-dusk)"/>
+    <g stroke="#ffc38f" stroke-width=".8" opacity=".26"><circle cx="360" cy="94" r="64"/><circle cx="360" cy="94" r="83" stroke-dasharray="2 6"/><path d="M79 83h98m316-29h69M231 65h47m175 16h65"/></g>
+    <path fill="#f2b28a" d="m238 41 1.4 4.6L244 47l-4.6 1.4L238 53l-1.4-4.6L232 47l4.6-1.4zm234-12 1 3 3 1-3 1-1 3-1-3-3-1 3-1z"/>
+    <circle cx="360" cy="94" r="48" fill="url(#wg-fall)"/>
+    <path fill="#653e30" d="M0 92l121 5 63-23 42 22 30-6 52 24 41 5 40-5 68-22 32 6 47-26 64 27 120-4v73H0z"/>
+    <path fill="#412c25" d="M0 69l100 29 52-8 57 20 26-3 72 21 61-4 42-3 52-18 18 5 78-22 68 8 94-6v80H0z"/>
+    <path fill="#2b221e" d="M0 77l109 9 39 22 71 10 44 15 64 3 41 13 84-22 38-5 61-19 73 3 96-33v95H0z"/>
+    <path fill="#1a1918" d="M0 106l123 10 64 19 76 8 76 12 97-4 65-18 83-9 136-24v68H0z"/>
+    <path d="M349 73q0-4 4-2l26 16q4 3 0 6l-26 16q-4 2-4-2z" fill="#43261c"/>
+   </g>
+  </svg><h2>Что посмотрим?</h2><p>Вставьте ссылку на видео, чтобы начать просмотр вдвоём.</p>
+  <form data-f="movie" class="wg-movie">${icon('link')}<input required maxlength="2048" autocomplete="off" inputmode="url" autocapitalize="none" spellcheck="false" aria-label="Ссылка на видео" placeholder="Ссылка на видео">${btn('paste','Вставить из буфера обмена')}<button type="submit">${icon('play')} Смотреть</button></form>
   <details><summary>Поддерживаемые ссылки</summary><p>Общая скорость и перемотка — YouTube, Vimeo и прямые файлы MP4 и WebM, если плеер поддерживает выбранную скорость. На VK Видео, Rutube и TikTok скорость может потребоваться выставить вручную.</p><p>Отдельное управление — ОК, Twitch, Dailymotion, Streamable, Loom, Wistia, Kick, Coub, Medal, Google Drive, TED, Kinescope, Bilibili, Facebook, Vidyard, Bunny Stream, Cloudflare Stream, Mux, VideoPress, Odysee, VEED, ScreenPal и другие.</p></details></div>`;
   if(matchMedia('(pointer:fine)').matches)$('.wg-movie input')?.focus()
  }
@@ -279,16 +302,21 @@ window.Together=(()=>{
  function update(r){
   const item=r.entries[r.pos],panel=$('.wg-history');
   $('.wg-bar input').value=item?.url||'';
+  const short=$('.wg-short');short.hidden=false;
+  if(item){
+   const u=new URL(item.url),label=item.id||item.list||u.pathname.split('/').filter(Boolean).pop()||'Видео';
+   short.innerHTML='<b>'+esc(item.host)+'</b><span>'+esc(label)+'</span>'
+  }else short.textContent='';
   $('[data-w=back]').disabled=r.pos<=0;
   $('[data-w=next]').disabled=r.pos>=r.entries.length-1;
   for(const k of ['refresh','open'])$('[data-w='+k+']').disabled=!item;
   $('.wg-room').classList.toggle('wg-idle',!item);
-  $('.wg-mode').textContent=item?item.host+'   ·   '+(item.kind==='embed'?'Управление у каждого своё':'Общее управление'):'История доступна до конца сеанса';
+  $('.wg-mode').textContent=item?item.host+'   ·   '+(item.kind==='embed'?'Управление у каждого своё':'Общее управление'):'История очищается при выходе';
   $('[data-w=refresh]').hidden=!item;
   $('[data-w=help]').hidden=!item?.url;
   $('[data-w=open]').disabled=!item?.url;
   panel.innerHTML='<div><b>История сеанса</b>'+btn('hide','Закрыть историю',icon('close'))+'</div>'+
-   (r.entries.map((p,i)=>'<button type="button" data-w="jump" data-index="'+i+'" aria-pressed="'+(i===r.pos)+'"><b>'+esc(p.host)+'</b><small>'+esc(p.url)+'</small></button>').reverse().join('')||'<p>Пока пусто</p>')+(item?btn('clear','Очистить у обоих','Очистить историю у обоих'):'');
+   (r.entries.map((p,i)=>'<button type="button" data-w="jump" data-index="'+i+'" aria-pressed="'+(i===r.pos)+'"><b>'+esc(p.host)+'</b><small>'+esc(p.url)+'</small></button>').reverse().join('')||'<p class="wg-nohistory">'+icon('history')+'Здесь появятся видео, которые вы открывали в этой комнате.</p>')+(item?btn('clear','Очистить у обоих','Очистить историю у обоих'):'');
  }
  function requestNav(r,cmd,arg){
   const m={op:'nav',cmd,arg};if(r.host)commit(r,m);else send(r,m)
@@ -311,7 +339,7 @@ window.Together=(()=>{
  }
  function show(r,inline=false){
   dispose(r);report('');
-  const share=$('[data-w=screen]');share.disabled=false;share.innerHTML=icon('screen')+'Показать вкладку';
+  const share=$('[data-w=screen]');share.disabled=false;share.title='Показать вкладку';share.setAttribute?.('aria-label',share.title);share.innerHTML=icon('screen')+'Показать вкладку';
   const p=r.current,stage=$('.wg-stage');if(!p)return home(r);
   if(p.kind==='video'&&!r.allowed.has(p.host)){
    stage.innerHTML='<div class="wg-empty"><i>'+icon('link')+'</i><h2>'+esc(p.host)+'</h2><p dir="auto">'+esc(p.url)+'</p><p>Разрешить видео с этого сайта до конца сеанса?</p>'+btn('allow','Смотреть','Смотреть')+'</div>';return
@@ -554,7 +582,7 @@ window.Together=(()=>{
   dispose(r);const v=document.createElement('video');v.autoplay=true;v.playsInline=true;v.controls=true;v.muted=!!r.stream;
   $('.wg-stage').append(v);v.srcObject=r.stream||r.remote;
   v.play().catch(()=>{if(valid(r)&&v.isConnected)report('Нажмите воспроизведение, чтобы включить трансляцию.')});
-  $('[data-w=screen]').textContent=r.stream?'Остановить показ':'Идёт показ';
+  const share=$('[data-w=screen]');share.textContent=r.stream?'Остановить показ':'Идёт показ';share.title=share.textContent;share.setAttribute('aria-label',share.title);
   $('[data-w=screen]').disabled=!!r.viewing;
   report(r.stream?'Вы показываете вкладку. Управление самой вкладкой остаётся у вас.':'Вкладку показывает второй участник.')
  }
@@ -593,6 +621,16 @@ window.Together=(()=>{
    try{await navigator.clipboard.writeText(r.code);App.toast('Код скопирован')}catch{App.toast('Передайте код с экрана')}return
   }
   if(!r.ready)return;
+  if(k==='paste'){
+   const input=$('.wg-movie input');if(!input)return;
+   try{
+    const value=(await navigator.clipboard.readText()).trim();
+    if(!valid(r)||!input.isConnected)return;
+    if(!value||value.length>2048)throw Error();
+    input.value=value;report('');input.focus()
+   }catch{if(input.isConnected){input.focus();report('Вставьте ссылку вручную в поле видео.')}}
+   return
+  }
   if(k==='help')return options(r);
 
   if(k==='full'){
@@ -602,7 +640,10 @@ window.Together=(()=>{
   if(k==='screen')return screen(r);
   if(k==='open'&&r.current?.url)window.open(r.current.url,'_blank','noopener,noreferrer');
   if(k==='allow'&&r.current){r.allowed.add(r.current.host);show(r,true)}
-  if(k==='history'||k==='hide')$('.wg-history').hidden=!$('.wg-history').hidden;
+  if(k==='history'||k==='hide'){
+   const drawer=$('.wg-history');drawer.hidden=!drawer.hidden;
+   if(!drawer.hidden)$('[data-w=hide]').focus();else $('[data-w=history]').focus()
+  }
   if(k==='clear'){$('.wg-history').hidden=true;requestNav(r,'clear')}
   if(k==='refresh')requestNav(r,'refresh');
   if(k==='next'||k==='back'||k==='jump'){

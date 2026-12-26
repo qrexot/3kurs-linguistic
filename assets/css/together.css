@@ -106,7 +106,7 @@ body>.wg-root>.wg-room{position:fixed;inset:0;z-index:10000;width:100%;height:10
 .wg-room .wg-bar{grid-area:bar;padding:10px 8px 10px 14px;flex-wrap:nowrap}
 .wg-room .wg-bar>div{flex:1;order:0;padding:3px 3px 3px 14px;background:#111110;border-color:#ffffff1c}
 .wg-room .wg-bar>div>svg,.wg-movie>svg{color:#a59c96}
-.wg-room .wg-bar input{padding-inline:6px;min-height:36px}
+.wg-room .wg-bar input{padding-inline:2px;min-height:36px}
 .wg-room .wg-bar>div button{min-height:36px;font-size:13px}
 .wg-room .wg-note{grid-area:note}
 .wg-room .wg-space{grid-area:space;border-block:1px solid var(--edge);background:#0d0d0d}
@@ -122,50 +122,103 @@ body>.wg-root>.wg-room{position:fixed;inset:0;z-index:10000;width:100%;height:10
 .wg-room.wg-idle .wg-top{grid-column:1/-1;padding:14px clamp(12px,2.2vw,40px)}
 .wg-room.wg-idle .wg-top>b{display:flex;align-items:center;gap:10px;font:600 21px Georgia,serif}
 .wg-room .wg-top>b svg{color:var(--salmon);width:24px;height:24px}
-.wg-room.wg-idle .wg-space{background:radial-gradient(ellipse at 50% 40%,#2b231f 0%,#1d1b1a 38%,#171717 78%)}
+.wg-room.wg-idle .wg-space{background:#1a1918}
+.wg-room.wg-idle .wg-top{padding:13px clamp(14px,2.6vw,42px);gap:20px}
+.wg-room .wg-top>b em{display:grid;place-items:center;border:1px solid #d68c6733;border-radius:11px;background:#db835c10;width:36px;height:36px}
+.wg-room .wg-top>b em svg{width:20px;height:20px}
+.wg-room .wg-online{padding:4px 9px;background:#8cc4a410;color:#acd4ba;border-radius:50px;font-size:12px;gap:6px}
+.wg-room .wg-online:before{width:6px;height:6px}
+.wg-room .wg-tools{gap:10px;flex-shrink:0}
+.wg-room .wg-tools button,.wg-room .wg-bar>button,.wg-room .wg-skip button{min-width:40px;min-height:40px;flex:none;border-radius:10px;padding:0 10px}
+.wg-group,.wg-skip{display:flex;align-items:center;flex:none;gap:2px}
+.wg-group{border:1px solid #ffffff13;background:#ffffff04;border-radius:11px}
+.wg-room .wg-group button{min-height:38px;min-width:38px;padding:0 8px}
+.wg-room .wg-tools [data-w=screen]{font-size:13px;padding-inline:14px}
+.wg-room .wg-tools [data-w=end]{margin:0;background:transparent;border-color:transparent;color:#e4a386;font-size:13px}
+.wg-room .wg-tools [data-w=end]:hover,.wg-room:has(.wg-history:not([hidden])) [data-w=history]{background:#db84551c;color:#f4ab88}
+.wg-room .wg-top,.wg-room .wg-bar{background:#1e1d1c}
+.wg-room .wg-bar{gap:8px}
+.wg-room .wg-bar>div{display:grid;grid-template-columns:auto minmax(0,1fr) auto;column-gap:8px;background:#151514;border-color:#ffffff21}
+.wg-room .wg-bar input,.wg-short{grid-area:1/2;min-width:0;width:100%;padding-inline:2px}
+.wg-room .wg-bar>div button{grid-area:1/3;border-radius:9px;min-width:38px}
+.wg-short{pointer-events:none;display:flex;align-items:center;gap:10px;font-size:13px}
+.wg-short b,.wg-short span{text-overflow:ellipsis;overflow:hidden;white-space:nowrap}
+.wg-short b{font-weight:550;max-width:50%;flex-shrink:0}
+.wg-short span{color:#a7a29e;border-left:1px solid #ffffff21;padding-left:10px}
+.wg-bar input:not(:focus):has(+.wg-short:not([hidden])){color:transparent}
+.wg-bar input:focus+.wg-short{display:none}
+@supports not selector(:has(*)){.wg-short{display:none}}
+.wg-room .wg-bar input:focus,.wg-room .wg-movie input:focus{outline:0}
+.wg .wg-movie:focus-within,.wg .wg-bar>div:focus-within{border-color:#c58162;box-shadow:0 0 0 3px #df916410}
+.wg-room .wg-bar>div button,.wg .wg-movie button[type=submit]{color:#25160f;background:#e99670;font-weight:650;white-space:nowrap}
+.wg .wg-movie button[type=submit]:hover,.wg-room .wg-bar>div button:hover{background:#f3a680}
 .wg-room.wg-idle .wg-mode{text-align:center}
-.wg-start{width:min(100%,746px);text-align:center;padding:36px clamp(18px,4vw,42px);align-self:safe center}
-.wg-reel{width:74px;height:74px;display:grid;place-items:center;margin:0 auto 25px;border-radius:50%;background:#d67f5917;border:1px solid #ec98634d;color:var(--salmon);box-shadow:0 0 0 9px #d47e5307,0 8px 32px #0002}
-.wg-reel svg{width:38px;height:38px;fill:currentColor;stroke-width:1.1}
-.wg-start>small{color:#ecab8b;font-weight:650;letter-spacing:.16em;font-size:11px}
-.wg .wg-start h2{font:600 clamp(35px,4.4vw,56px)/1.14 Georgia,serif;letter-spacing:-.035em;margin:12px 0}
-.wg .wg-start p{font-size:15px;line-height:1.55;color:#bab4af}
-.wg .wg-movie{margin:32px auto 18px;display:flex;align-items:center;gap:12px;padding:7px 7px 7px 20px;border-radius:18px;border:1px solid #57483f;background:#181716;box-shadow:0 16px 44px #0003}
-.wg .wg-movie input{padding:0;flex:1;background:none;border:0}
-.wg .wg-movie input:focus,.wg .wg-bar input:focus{outline:0}
-.wg .wg-movie:focus-within,.wg .wg-bar>div:focus-within{border-color:#d88a67;box-shadow:0 0 0 3px #e48f6717}
-.wg .wg-movie button,.wg-room .wg-bar>div button{color:#24150e;background:var(--salmon);font-weight:650;white-space:nowrap;flex:none}
-.wg .wg-movie button{min-height:48px;padding:0 22px;border-radius:12px}
-.wg .wg-movie button:hover,.wg-room .wg-bar>div button:hover{background:#f1a982}
+.wg-room.wg-idle .wg-foot{background:#1a1918;color:#958f89;padding-bottom:14px}
+.wg-room.wg-idle .wg-space{border-bottom:0}
+.wg-start{width:min(100%,764px);text-align:center;padding:20px clamp(18px,4vw,40px) 54px;align-self:safe center}
+.wg-panorama{width:100%;display:block;margin:0 auto 16px;max-height:175px}
+.wg .wg-start h2{font:600 clamp(34px,4.6vw,52px)/1.12 Georgia,serif;letter-spacing:-.04em;margin:0 0 12px;color:#f6f0ea}
+.wg .wg-start p{font-size:15px;line-height:1.6;color:#bcb6af}
+.wg .wg-movie{display:grid;grid-template-columns:auto minmax(0,1fr) auto auto;align-items:center;gap:12px;margin:30px auto 14px;padding:7px 7px 7px 20px;background:#121211;border:1px solid #514842;border-radius:17px;box-shadow:0 10px 38px #0002}
+.wg .wg-movie input{background:transparent;border:none;padding:0;min-height:44px}
+.wg .wg-movie button[type=submit]{min-height:48px;padding:0 22px;border-radius:11px}
+.wg .wg-movie [data-w=paste]{color:#b3aaa2;padding:0;width:40px}
+.wg .wg-movie [data-w=paste]:hover{color:#f0b190}
 .wg-start summary{cursor:pointer;font-size:13px;color:#b9afa9;list-style:none;display:inline-flex;gap:9px;align-items:center;padding:8px 0}
-.wg-start summary::after{content:"";width:6px;height:6px;border:solid currentColor;border-width:0 1px 1px 0;transform:rotate(45deg) translateY(-2px)}
-.wg-start details[open] summary::after{transform:rotate(225deg)}
-.wg .wg-start details p{font-size:13px;text-align:left;padding:10px 16px;border-left:2px solid #db926e66}
-@media(max-width:980px){
- .wg-room:not(.wg-idle) .wg-tools [data-w=screen]{font-size:0;gap:0}
- .wg-room .wg-tools [data-w=screen]:not(:has(svg)){font-size:12px}
- .wg-room .wg-top{gap:8px;padding:8px}
- .wg-room .wg-bar>div button span{display:none}
+.wg-start summary:after{content:"";width:6px;height:6px;border:solid currentColor;border-width:0 1px 1px 0;transform:rotate(45deg) translateY(-2px)}
+.wg-start details[open] summary:after{transform:rotate(225deg)}
+.wg .wg-start details p{font-size:13px;text-align:left;padding:12px 18px;background:#ffffff05;border-radius:12px;margin:6px 0}
+.wg-room .wg-history{width:min(380px,100%);padding:16px;background:#1f1e1d}
+.wg-room .wg-history>div{border-bottom:1px solid #ffffff14;padding:0 0 10px 10px}
+.wg-room .wg-history>button{margin-bottom:4px;padding:12px 14px}
+.wg-room .wg-history>button b{font-weight:550}
+.wg-room .wg-nohistory{display:grid;justify-items:center;gap:16px;padding:54px 18px;text-align:center}
+.wg-room .wg-nohistory svg{width:28px;height:28px;color:var(--salmon)}
+@media(prefers-reduced-motion:no-preference){
+ .wg-room .wg-history:not([hidden]){animation:wg-slide .18s ease-out}
+ @keyframes wg-slide{from{transform:translateX(18px);opacity:.3}to{transform:none;opacity:1}}
 }
-@media(max-width:730px){
+@media(max-width:1120px){
+ .wg-room:not(.wg-idle) .wg-tools [data-w=screen]:has(svg){font-size:0;gap:0;padding-inline:9px}
+ .wg-room .wg-bar>div button span,.wg-room:not(.wg-idle) .wg-tools [data-w=end] span{display:none}
+ .wg-room .wg-top{gap:10px;padding-inline:6px 12px}
+ .wg-room .wg-bar{padding-inline:10px 4px;gap:4px}
+ .wg-room .wg-tools{gap:6px}
+}
+@media(max-width:780px){
  body>.wg-root>.wg-room{grid-template-columns:minmax(0,1fr);grid-template-rows:auto auto auto minmax(0,1fr) auto;grid-template-areas:"top" "bar" "note" "space" "foot"}
- .wg-room .wg-toolbar,.wg-room .wg-top,.wg-room.wg-idle .wg-top{padding:6px 10px}
- .wg-room.wg-idle .wg-top>b{font-size:16px;gap:6px}
- .wg-room .wg-bar{padding:0 8px 7px}
- .wg-room .wg-bar>div{padding-left:6px}
+ .wg-room .wg-top,.wg-room.wg-idle .wg-top{padding:7px 10px;gap:9px}
+ .wg-room.wg-idle .wg-top>b{font-size:17px;gap:7px}
+ .wg-room .wg-bar{padding:0 10px 8px}
+ .wg-room .wg-bar>div{padding-left:7px;grid-template-columns:0 minmax(0,1fr) auto;gap:4px}
  .wg-room .wg-bar>div>svg{display:none}
  .wg-room .wg-foot{padding:0 8px}
- .wg-room .wg-foot button{padding-inline:5px}
- .wg-room .wg-movie{gap:8px;padding:6px;margin-top:24px;border-radius:14px}
- .wg .wg-movie>svg{display:none}
- .wg .wg-movie input{padding-left:7px;font-size:16px;min-height:44px}
- .wg .wg-movie button{min-height:44px;padding:0 13px;font-size:13px}
+ .wg-room .wg-foot button{padding-inline:6px}
+ .wg-room .wg-tools [data-w=screen]:has(svg){font-size:0;gap:0;padding-inline:8px}
+ .wg-room .wg-tools [data-w=end] span{display:none}
+ .wg-room .wg-start{padding-bottom:30px}
  .wg .wg-start p{font-size:14px}
 }
-@media(max-width:460px){.wg .wg-movie button svg,.wg-room.wg-idle .wg-top>b svg{display:none}.wg-room .wg-online{font-size:11px}.wg-room .wg-tools{gap:0}.wg-room.wg-idle .wg-top>b{font-size:15px}.wg-room .wg-tools [data-w=end]{margin-left:1px}}
-@media(max-width:370px){.wg-room.wg-idle .wg-top>b{display:none}.wg .wg-movie{display:grid;grid-template-columns:1fr}}
-@media(max-height:500px){.wg-room .wg-reel,.wg-room .wg-start>small,.wg-room .wg-foot{display:none}.wg-start{padding-block:12px}.wg-room .wg-top,.wg-room .wg-bar{padding-block:3px}.wg-room .wg-start h2{font-size:30px}.wg .wg-movie{margin:12px 0 0}}
-
+@media(max-width:540px){
+ .wg-room.wg-idle .wg-top>b em,.wg-room .wg-movie>svg{display:none}
+ .wg .wg-movie{grid-template-columns:minmax(0,1fr) auto;padding:6px;gap:6px;margin-top:22px;border-radius:14px}
+ .wg .wg-movie input{padding-inline:10px;font-size:16px}
+ .wg .wg-movie button[type=submit]{grid-column:1/-1;min-height:46px}
+ .wg-panorama{width:125%;margin-left:-12.5%;max-width:none}
+ .wg-start{overflow:hidden}
+ .wg-room .wg-skip{gap:0}
+ .wg-room .wg-skip button,.wg-room .wg-bar>button{min-width:34px;padding:0 6px}
+ .wg-room .wg-tools{gap:4px}
+ .wg-room .wg-online{padding:3px 6px;font-size:11px}
+ .wg-room .wg-short b{max-width:100%}
+ .wg-room .wg-short span{display:none}
+}
+@media(max-width:375px){.wg-room.wg-idle .wg-top>b{display:none}}
+@media(max-height:520px){
+ .wg-room .wg-panorama,.wg-room.wg-idle .wg-foot{display:none}
+ .wg-room .wg-start{padding-block:12px}.wg .wg-start h2{font-size:30px}.wg .wg-movie{margin:14px 0 0}
+ .wg-room .wg-top,.wg-room.wg-idle .wg-top,.wg-room .wg-bar{padding-block:3px}
+}
 /* Room entry */
 .wg-root .wg.wg-lobby{max-width:900px;padding-block:clamp(6px,2vh,28px) 30px}
 .wg-lobby>header{margin:0 0 clamp(23px,3.6vh,35px)}
@@ -233,3 +286,8 @@ body>.wg-root>.wg-room{position:fixed;inset:0;z-index:10000;width:100%;height:10
 .wg-room .wg-rate:focus-visible{outline:2px solid #e99670}
 .wg-room .wg-foot:has(.wg-rate:not([hidden])){min-height:41px}
 @media(max-width:540px){.wg-foot:has(.wg-rate:not([hidden])) [data-w=refresh]{display:none}.wg-room .wg-rate{min-height:34px}}
+.wg-room .wg-bar>div>svg{grid-area:1/1}
+.wg-room .wg-tools [data-w=screen]:not(:has(svg)){font-size:12px;padding-inline:9px}
+.wg-room .wg-tools [data-w=screen]:disabled{opacity:.8}
+@media(max-width:500px){.wg-room .wg-top:has([data-w=screen]:not(:has(svg)))>b{display:none}.wg-room .wg-tools [data-w=screen]:not(:has(svg)){max-width:105px;line-height:1.2}}
+@media(max-width:360px){.wg-room .wg-top:has([data-w=screen]:not(:has(svg))) .wg-online{font-size:0;padding:5px;gap:0}}
