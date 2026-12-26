@@ -36,11 +36,11 @@ async function persistBlock(r,n,data,hash){
  await tx(true,(i,p)=>{p.put({blob:new Blob(data),hash},[r.key,n]);i.put(next)});
  return next;
 }
-async function verify(r){
+async function verify(r,update){
  const hashes=new Uint8Array(r.n*32);
  for(let i=0;i<r.n;i++){
   const piece=await part(r.key,i);if(!piece||piece.blob.size!==Math.min(BLOCK,r.size-i*BLOCK))throw Error('lost');
-  hashes.set(piece.hash,i*32);
+  hashes.set(piece.hash,i*32);update?.(Math.min(r.size,(i+1)*BLOCK));
  }
  if(hex(await digest(hashes))!==r.id)throw Error('integrity');
 }
@@ -162,7 +162,7 @@ async function connect(j){
    j.rev=crypto.randomUUID();attach(pc.createDataChannel('agu-transfer'));
    const sdp=await local(await pc.createOffer());if(!live())return;
    await signal(j,'offer',sdp);if(!live())return;
-   if(!j.attempt)setPhase(j,'code');
+   j.deadline=until;if(!j.attempt)setPhase(j,'code');
    while(live()){
     await wait(j.attempt?1300:Date.now()+840000<until?2000:5000);
     if(!live())return;
@@ -227,7 +227,7 @@ async function pump(j){
  }catch(e){if(j.pc===pc)retry(j,pc)}finally{if(j.pc===pc)j.pumping=false}
 }
 async function finish(j){
- setPhase(j,'verify');await verify(j.r);check(j);
+ j.checked=0;setPhase(j,'verify');await verify(j.r,n=>{check(j);j.checked=n;paint()});check(j);
  j.r.complete=true;await put(j.r);check(j);
  if(j.dc.readyState==='open')emit(j,'done');
  setPhase(j,'done');
@@ -300,32 +300,63 @@ const glyph=which=>'<svg aria-hidden="true" width="20" height="20" fill="none" v
 const button=(id,label,primary=false)=>'<button type="button" class="btn '+(primary?'primary':'ghost')+'" data-do="'+id+'">'+label+'</button>';
 const progress=(n,size)=>size?Math.min(100,n/size*100):0;
 function paint(){
- const j=job;if(!j||!$('#tx-meter'))return;
- $('#tx-bytes').title=j.done.toLocaleString('ru-RU')+' / '+j.size.toLocaleString('ru-RU')+' байт';
- const p=j.phase==='done'?100:progress(j.done,j.size);
- $('#tx-meter').value=p;$('#tx-pct').textContent=(p===100?100:Math.floor(p*10)/10).toLocaleString('ru-RU')+'%';
- $('#tx-bytes').textContent=bytes(j.done)+' из '+bytes(j.size);
- if(!$('#tx-speed')||!$('#tx-time'))return;
- const speed=j.phase==='run'&&Date.now()-j.stamp<4000?j.speed:0;
- $('#tx-speed').textContent=speed?bytes(speed)+'/с':'—';
- $('#tx-time').textContent=speed?duration((j.size-j.done)/speed):'—';
+ const j=job;if(!j)return;
+ const clock=$('#tx-expiry');
+ if(clock){const s=Math.max(0,Math.ceil((j.deadline-Date.now())/1000));clock.textContent=Math.floor(s/60)+':'+String(s%60).padStart(2,'0')}
+ const meter=$('#tx-meter');if(!meter)return;
+ const now=Date.now(),checking=j.phase==='verify',n=checking?j.checked||0:j.done;
+ if(n<j.size&&now-(j.drawAt||0)<120)return;
+ j.drawAt=now;
+ const p=j.phase==='done'?100:progress(n,j.size);
+ const write=(id,text)=>{const el=$('#tx-'+id);if(el)el.textContent=text};
+ meter.value=p;
+ write('pct',p>0&&p<0.1?'<0,1%':(p===100?100:Math.floor(p*10)/10).toLocaleString('ru-RU')+'%');
+ write('bytes',bytes(n)+' из '+bytes(j.size));
+ const speed=['run','hash'].includes(j.phase)&&now-j.stamp<5000?j.speed:0;
+ write('speed',speed?bytes(speed)+'/с':'—');
+ write('time',speed&&n<j.size?'≈ '+duration((j.size-n)/speed):'—');
+ write('left',bytes(Math.max(0,j.size-n)));
 }
 function active(j){
- const codeView=j.send&&j.phase==='code',moving=['run','paused','verify','hash','done'].includes(j.phase);
- return '<div class="tx-status" role="status">'+titles[j.phase]+'</div>'+
- (j.name?'<h2 dir="auto">'+esc(j.name)+'</h2><span>'+bytes(j.size)+'</span>':'')+
- (codeView?'<p>Продиктуйте код получателю. Он действует 15 минут. Делитесь им только с тем, кому отправляете файл.</p><button class="tx-code" type="button" data-do="copy">'+j.code.match(/.{4}/g).join(' ')+glyph('copy')+'</button>':'')+
- (j.phase==='accept'?'<p>Принимайте файлы только от знакомых отправителей. '+(j.done?'Уже сохранено '+bytes(j.done)+'.':'Файл сохранится в этом браузере.')+'</p>':'')+
- (moving?'<div class="tx-line"><strong id="tx-pct"></strong><span id="tx-bytes"></span></div><progress id="tx-meter" max="100"></progress>'+(j.phase==='hash'?'<p>Сверяем содержимое, чтобы можно было продолжить с того же места.</p>':'<div class="tx-line"><span>Скорость<b id="tx-speed"></b></span><span>Осталось<b id="tx-time"></b></span></div>'):'')+
- (j.phase==='paused'?'<p>'+(j.remotePause?'На другом устройстве включена пауза. ':'')+'Можно закрыть сайт. Для продолжения откройте историю на обоих устройствах и используйте новый код.</p>':'')+
- (j.phase==='retry'?'<p>Сохранённые части останутся на устройстве. Попытка '+j.attempt+' из 3.</p>':'')+
- '<div class="tx-actions">'+(j.phase==='accept'?button('accept',j.done?'Продолжить приём':'Принять',true):'')+
- (['run','paused'].includes(j.phase)&&(!j.remotePause||j.paused)?button('pause',glyph(j.paused?'play':'pause')+(j.paused?'Продолжить':'Пауза'),true):'')+
- (j.phase==='done'?button('save','Сохранить файл',true):'')+button('stop',j.phase==='accept'?'Отклонить':j.phase==='done'?'Готово':j.started?'Завершить сеанс':'Отменить')+'</div>';
+ const phase=j.phase,hash=phase==='hash',done=phase==='done',verify=phase==='verify',paused=phase==='paused';
+ const moving=['run','paused','verify','hash','done'].includes(phase);
+ const ext=(j.name.match(/\.([a-z0-9]{1,8})$/i)?.[1]||'').toUpperCase();
+ const step=hash?0:done?3:verify?2:phase==='run'||paused||j.accepted&&phase==='retry'?2:1;
+ const steps=(j.send?['Проверка','Связь','Отправка','Готово']:['Связь','Приём','Готово']).map((label,i)=>{
+  const k=j.send?i:i+1;
+  return '<li class="'+(k<step?'past':k===step?'now':'')+'" '+(k===step?'aria-current="step"':'')+'>'+label+'</li>';
+ }).join('');
+ let detail='';
+ if(phase==='code')detail='<div class="tx-pair"><div>Код для получателя <b id="tx-expiry"></b></div><button class="tx-code" type="button" data-do="copy" aria-label="Скопировать код '+j.code+'">'+j.code.match(/.{4}/g).join(' ')+glyph('copy')+'</button><p>На втором устройстве выберите «Получить» и введите этот код. Нажмите на код, чтобы скопировать.</p></div>';
+ if(moving){
+  const label=hash||verify?'Проверено':j.send?'Передано':'Получено';
+  const stats=hash||paused||phase==='run';
+  detail='<div class="tx-readout"><strong id="tx-pct"></strong><div>'+label+'<b id="tx-bytes"></b></div></div><progress aria-label="'+label+'" id="tx-meter" max="100"></progress>'+
+  (stats?'<div class="tx-stats"><div>'+(hash?'Проверка':'Скорость')+'<b id="tx-speed"></b></div><div>Осталось<b id="tx-left"></b></div><div>До конца<b id="tx-time"></b></div></div>':'');
+ }
+ const hints={
+  hash:'Проверяем файл на этом устройстве. После проверки появится код для получателя.',
+  link:'Устанавливаем прямое соединение. Оставьте обе вкладки открытыми.',
+  wait:j.send?'Получатель должен подтвердить приём файла.':'Получаем сведения о файле.',
+  accept:(j.done?'Уже сохранено '+bytes(j.done)+'. ':'')+'Для приёма потребуется ещё '+bytes(Math.max(0,j.size-j.done))+' в хранилище браузера.',
+  prepare:'Проверяем свободное место на устройстве.',
+  paused:(j.remotePause?'Пауза на другом устройстве. ':'')+'Чтобы продолжить позже, откройте историю в тех же браузерах и подключитесь по новому коду.',
+  retry:'Попытка '+j.attempt+' из 3. Сохранённые части останутся на устройстве.',
+  run:j.done===j.size?'Ждём подтверждения целостности.':'Прогресс сохраняется автоматически. Для непрерывной передачи держите обе вкладки открытыми.',
+  verify:'Сверяем контрольные суммы полученных частей.',
+  done:'Целостность подтверждена. Сохраните копию файла на устройство.'
+ };
+ const buttons=(phase==='accept'?button('accept',j.done?'Продолжить приём':'Принять',true):'')+
+ (['run','paused'].includes(phase)&&(!j.remotePause||j.paused)?button('pause',glyph(j.paused?'play':'pause')+(j.paused?'Продолжить':'Пауза'),true):'')+
+ (done?button('save',glyph('receive')+'Сохранить файл',true):'')+button('stop',phase==='accept'?'Отклонить':done?'Готово':j.started?'Завершить сеанс':'Отменить');
+ return '<div class="tx-session" data-phase="'+phase+'"><ol class="tx-steps">'+steps+'</ol>'+
+ (j.name?'<div class="tx-filecard"><i>'+glyph(j.send?'send':'receive')+'</i><div><h2 title="'+esc(j.name)+'" dir="auto">'+esc(j.name)+'</h2><small>'+(ext?ext+' · ':'')+bytes(j.size)+'</small></div></div>':'')+
+ '<div class="tx-status" role="status">'+titles[phase]+'</div>'+detail+
+ (hints[phase]?'<p class="tx-hint">'+hints[phase]+'</p>':'')+'<div class="tx-actions">'+buttons+'</div></div>';
 }
 function idle(){
  return '<div class="tx-tabs">'+['send','receive'].map(m=>'<button type="button" aria-pressed="'+(mode===m)+'" data-do="'+m+'">'+glyph(m)+(m==='send'?'Отправить':'Получить')+'</button>').join('')+'</div>'+
- (mode==='send'?'<button type="button" class="tx-drop" data-do="pick"><i>'+glyph('send')+'</i><strong>Выбрать файл</strong><span>Или перетащите его сюда</span></button><p>После выбора файла появится код для второго устройства.</p>':
+ (mode==='send'?'<button type="button" class="tx-drop" data-do="pick"><i>'+glyph('send')+'</i><strong>Выбрать файл</strong><span>или перетащите его в эту область</span></button><p>Сначала проверим файл, затем покажем код для получателя.</p>':
  '<form id="tx-join"><label for="tx-input">Код отправителя</label><input id="tx-input" placeholder="XXXX XXXX XXXX" autocapitalize="characters" autocomplete="off" maxlength="18" required spellcheck="false"><button class="btn primary" type="submit">Подключиться</button></form><p>'+(pending?'Продолжаем приём файла «'+esc(pending.name)+'».':'Введите 12 символов с экрана отправителя.')+'</p>');
 }
 function list(){
@@ -337,7 +368,8 @@ function list(){
 }
 function render(){
  if(!root?.isConnected)return;
- root.innerHTML='<div class="tx"><header><h1>Передача файлов</h1><p>Напрямую между устройствами, без загрузки файла на сервер.</p></header><div class="tx-grid"><section class="tx-box">'+(notice?'<p class="tx-notice" role="status">'+esc(notice)+'</p>':'')+(job?active(job):idle())+'</section><aside class="tx-info">'+glyph('pair')+'<h2>Как это работает</h2><p>Откройте «Передачу» на обоих устройствах. Выберите файл, введите код на втором устройстве и подтвердите приём.</p><p>Держите обе вкладки открытыми. Если связь прервётся, попробуем подключиться снова.</p><details><summary>Как продолжить завтра</summary><p>На тех же устройствах в тех же браузерах нажмите «Продолжить». Отправителю нужно снова выбрать исходный файл и сообщить новый код. Передадутся только недостающие части.</p><p>Не очищайте данные сайта. Приватный режим и нехватка места могут привести к потере прогресса. После приёма сохраните файл на устройство.</p></details><details><summary>Соединение и приватность</summary><p>WebRTC шифрует передачу. Другой участник может узнать ваш IP-адрес. Для связи сервер временно обрабатывает параметры соединения. Если сеть блокирует прямое подключение, попробуйте общий Wi-Fi.</p></details></aside></div>'+
+ if(job)job.drawAt=0;
+ root.innerHTML='<div class="tx"><header><h1>Передача файлов</h1><p>Напрямую между устройствами, без загрузки файла на сервер.</p></header><div class="tx-grid'+(job?' tx-busy':'')+'"><section class="tx-box">'+(notice?'<p class="tx-notice" role="status">'+esc(notice)+'</p>':'')+(job?active(job):idle())+'</section><aside class="tx-info">'+glyph('pair')+'<h2>Как это работает</h2><p>Откройте «Передачу» на обоих устройствах. Выберите файл, введите код на втором устройстве и подтвердите приём.</p><p>Держите обе вкладки открытыми. Если связь прервётся, попробуем подключиться снова.</p><details><summary>Как продолжить завтра</summary><p>На тех же устройствах в тех же браузерах нажмите «Продолжить». Отправителю нужно снова выбрать исходный файл и сообщить новый код. Передадутся только недостающие части.</p><p>Не очищайте данные сайта. Приватный режим и нехватка места могут привести к потере прогресса. После приёма сохраните файл на устройство.</p></details><details><summary>Соединение и приватность</summary><p>WebRTC шифрует передачу. Другой участник может узнать ваш IP-адрес. Для связи сервер временно обрабатывает параметры соединения. Если сеть блокирует прямое подключение, попробуйте общий Wi-Fi.</p></details></aside></div>'+
  (!job?'<section class="tx-history"><h2>На этом устройстве</h2>'+list()+'</section>':'')+'<input type="file" id="tx-file" hidden></div>';
  paint();
  const f=$('#tx-join');if(f)f.onsubmit=e=>{e.preventDefault();const input=$('#tx-input'),room=input.value.replace(/[\s-]/g,'').toUpperCase();if(!/^[A-Z2-9]{12}$/.test(room)){input.setCustomValidity('Введите 12 символов кода');input.reportValidity();input.oninput=()=>input.setCustomValidity('');return}start(null,room,pending)};
@@ -360,6 +392,7 @@ async function action(e){
    if(a==='accept')await accept(j);
    if(a==='pause')pause(j);
    if(a==='stop'){
+    if(j.started&&j.phase!=='done'&&!confirm('Завершить сеанс? Сохранённые части останутся. Для продолжения понадобится новый код.'))return;
     if(j.phase==='accept'&&j.dc.readyState==='open')emit(j,'decline');
     end(j,j.started&&j.phase!=='done'?'Сеанс завершён. Прогресс сохранён.':'',j.phase!=='accept'&&j.phase!=='done');
    }
