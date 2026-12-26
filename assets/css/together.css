@@ -119,3 +119,33 @@ body>.wg-root>.wg-room{position:fixed;inset:0;z-index:10000;width:100%;height:10
 }
 @media(max-width:520px){.wg-room .wg-bar [data-w=refresh]{display:none}.wg-room .wg-bar input{padding:0 6px}.wg-room .wg-tools [data-w=screen]{font-size:0;gap:0}.wg-room .wg-tools [data-w=screen]:not(:has(svg)){font-size:12px}.wg-room .wg-top{gap:2px}.wg-room .wg-foot{padding-inline:8px}}
 @media(max-height:480px){.wg-room .wg-foot{display:none}.wg-room .wg-top button,.wg-room .wg-bar button,.wg-room .wg-bar input{min-height:34px}.wg-room .wg-empty{gap:8px;padding:12px}.wg-room .wg-empty i{display:none}}
+.wg-desk{width:min(840px,100%);padding:clamp(18px,4vw,46px);align-self:safe center}
+.wg-desk small,.wg-reader small{font-size:11px;color:#e9a78c;font-weight:650;letter-spacing:.14em}
+.wg .wg-desk h2{margin:8px 0 22px;font-size:clamp(28px,4vw,43px);font-family:Georgia,serif;color:#f6f2ee}
+.wg-desk .wg-search{display:flex;align-items:center;padding:6px;border-radius:16px;background:#191918;border:1px solid #4e4641;gap:6px}
+.wg-search:focus-within{border-color:#db916f}
+.wg-search select{font:inherit;background:#292726;color:#f5ede7;border:none;border-radius:10px;padding:0 12px;min-height:46px;flex-shrink:0}
+.wg .wg-search input{border:0;background:none;padding-inline:8px;outline:none}
+.wg .wg-search button,.wg .wg-launch [data-w=open]{background:#df8a66;color:#1a1410}
+.wg .wg-search button:hover:not(:disabled),.wg .wg-launch [data-w=open]:hover:not(:disabled){background:#eca381}
+.wg-sites,.wg-feeds{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px;margin:18px 0}
+.wg .wg-sites button,.wg .wg-feeds button{background:#242322;border-color:#383534;color:#eee9e5;min-height:64px}
+.wg-sites strong{font-size:20px;color:#e89d7f}
+.wg-desk h3{font-size:15px;color:#f2ede9;margin:28px 0 10px}
+.wg-feeds{grid-template-columns:repeat(3,minmax(0,1fr));margin-top:0}
+.wg-feeds svg{color:#e79c7f}
+.wg-desk p{font-size:13px;line-height:1.65}
+.wg-launch{margin:18px 0;border-bottom:1px solid #383533;padding-bottom:16px}
+.wg-launch>div{display:flex;gap:8px;margin-bottom:12px;flex-wrap:wrap}
+.wg-launch button{border-color:#49423e}
+.wg .wg-reader{position:absolute;inset:0;overflow:auto;overscroll-behavior:contain;border:0;border-radius:0;display:block;background:#1b1b1b;color:#ddd9d6;scroll-behavior:auto}
+.wg-reader>div{max-width:760px;margin:auto}
+.wg .wg-reader h2{font:600 clamp(26px,4vw,40px)/1.25 Georgia,serif;margin:14px 0 25px;color:#faf7f5}
+.wg-reader section{font:18px/1.8 Georgia,serif;white-space:pre-wrap;overflow-wrap:anywhere}
+.wg .wg-reader button{font:500 16px/1.4 system-ui;width:100%;justify-content:space-between;border-bottom:1px solid #393735;padding:14px;text-align:left}
+.wg-reader a{color:#eda98a}
+@media(max-width:660px){.wg-sites{grid-template-columns:1fr 1fr}.wg-feeds{grid-template-columns:1fr}.wg .wg-feeds button,.wg .wg-sites button{min-height:46px;justify-content:flex-start;font-size:13px}.wg-search select{padding:0 4px;font-size:12px;max-width:95px}.wg .wg-search input{padding:0 3px}.wg .wg-search button{padding-inline:8px}.wg-room .wg-bar [data-w=next]{display:none}.wg .wg-desk{align-self:start}.wg .wg-reader{padding:20px}.wg-desk h3{margin-top:18px}}
+.wg-paper{position:absolute;inset:0;overflow-y:auto;overscroll-behavior:contain;touch-action:pan-y;background:#eee}
+.wg-stage .wg-paper iframe{position:relative;display:block;width:100%;height:500%;pointer-events:none}
+.wg-room .wg-foot [data-w=read]{margin-left:auto;white-space:nowrap}
+@media(max-height:480px){.wg-room:not(:fullscreen) .wg-foot{display:flex}}
