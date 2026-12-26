@@ -48,25 +48,25 @@ async function save(r){
  let out;
  try{
   const name=r.name.replace(/[\\/:*?"<>|\x00-\x1f]/g,'_');
-  if(window.showSaveFilePicker)out=await (await showSaveFilePicker({suggestedName:name})).createWritable();
+  if(destination)out=await (await outputHandle(destination,name)).createWritable();else if(window.showSaveFilePicker)out=await (await showSaveFilePicker({suggestedName:name})).createWritable();
   const chunks=[];
   for(let i=0;i<r.n;i++){
    const piece=await part(r.key,i);if(!piece)throw Error('lost');
    if(out)await out.write(piece.blob);else chunks.push(piece.blob);
   }
-  if(out)await out.close();
+  if(out){await out.close();App.toast('Файл сохранён')}
   else{
    const href=URL.createObjectURL(new Blob(chunks,{type:'application/octet-stream'}));
    const a=document.createElement('a');a.href=href;a.download=name;document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(href),120000);
   }
  }catch(e){if(out)await out.abort().catch(()=>{});if(e.name!=='AbortError')App.toast('Не удалось сохранить файл. Проверьте место на устройстве.')}
 }
-const words={storage:'Браузер не разрешил локальное хранение.',lost:'Браузер удалил часть данных. Удалите запись и начните заново.',integrity:'Проверка файла не пройдена. Удалите запись и повторите передачу.',wrong:'Выбран другой файл. Нужен тот же исходный файл.',missing:'Код не найден или истёк. Запросите новый код у отправителя.',busy:'К этому коду уже подключено другое устройство.',room_limit:'Слишком много открытых подключений. Попробуйте через 15 минут.',space:'Недостаточно места в браузере. Освободите место и продолжите.',network:'Прямое соединение недоступно. Попробуйте другую сеть или общий Wi-Fi.',access_denied:'Сеанс завершён. Войдите снова.',invalid:'Получены некорректные данные. Передача остановлена.',stale:'Передача завершена на другом устройстве.',decline:'Получатель отклонил файл.',other:'Передача остановлена на другом устройстве. Сохранённые части остались в браузере.',tabs:'Передача уже открыта в другой вкладке.'};
+const words={pack:'Не удалось собрать ZIP. Проверьте, доступны ли исходные файлы.',storage:'Браузер не разрешил локальное хранение.',lost:'Браузер удалил часть данных. Удалите запись и начните заново.',integrity:'Проверка файла не пройдена. Удалите запись и повторите передачу.',wrong:'Выбран другой файл. Нужен тот же исходный файл.',missing:'Код не найден или истёк. Запросите новый код у отправителя.',busy:'К этому коду уже подключено другое устройство.',room_limit:'Слишком много открытых подключений. Попробуйте через 15 минут.',space:'Недостаточно места в браузере. Освободите место и продолжите.',network:'Прямое соединение недоступно. Попробуйте другую сеть или общий Wi-Fi.',access_denied:'Сеанс завершён. Войдите снова.',invalid:'Получены некорректные данные. Передача остановлена.',stale:'Передача завершена на другом устройстве.',decline:'Получатель отклонил файл.',other:'Передача остановлена на другом устройстве. Сохранённые части остались в браузере.',tabs:'Передача уже открыта в другой вкладке.'};
 const explain=e=>e.name==='QuotaExceededError'?words.space:words[e.message]||'Не удалось продолжить. Проверьте интернет и разрешения браузера.';
 function end(j,message,notify=true){
  if(job!==j)return;
  if(notify&&j.dc?.readyState==='open')try{j.dc.send(JSON.stringify({type:'stop'}))}catch{}
- job=null;j.pc?.close();clearInterval(j.timer);j.release?.();
+ job=null;j.cancelWork?.();j.pc?.close();clearInterval(j.timer);j.release?.();
  if(j.rev&&j.send)signal(j,'close').catch(()=>{});
  notice=message;pending=null;refresh();
  if(!root&&message)App.toast(message);
@@ -95,18 +95,21 @@ async function lock(j){
 }
 async function start(file,room,prior){
  if(job)return;
- const j=job={send:!!file,file,secret:crypto.randomUUID(),code:room||code(),phase:file?'hash':'link',done:0,size:file?.size||0,name:file?.name||'',attempt:0,expected:prior?.id};
+ const j=job={sharing:!!file&&sharing,served:0,amount:file?.files?.length||1,folder:!!file?.files?.some(f=>f.webkitRelativePath),send:!!file,file,secret:crypto.randomUUID(),code:room||code(),phase:file?.files?'pack':file?'hash':'link',done:0,size:file?.size||0,name:file?.name||'',attempt:0,expected:prior?.id};
  notice='';pending=null;resetRate(j);
  try{
   render();
   await lock(j);check(j);
   if(file){
+   if(file.files){
+    file=await archive(j,file);check(j);j.file=file;j.size=file.size;j.done=0;resetRate(j);setPhase(j,'hash')
+   }
    const {id,hashes}=await fingerprint(file,n=>{check(j);metric(j,n)});check(j);
    if(prior&&prior.id!==id)throw Error('wrong');
    j.hashes=hashes;
    const key=keyFor('send',id);
-   j.r={key,id,name:file.name,size:file.size,send:true,n:prior?.n||0};
-   await put(j.r);check(j);j.done=Math.min(file.size,j.r.n*BLOCK);resetRate(j);
+   j.r={key,id,amount:j.amount,folder:j.folder,name:file.name,size:file.size,send:true,n:prior?.n||0};
+   await put(j.r);check(j);queue=[];sharing=false;priorBatch=null;j.done=Math.min(file.size,j.r.n*BLOCK);resetRate(j);
   }
   j.timer=setInterval(()=>{
    if(job!==j)return;
@@ -118,9 +121,9 @@ async function start(file,room,prior){
 }
 
 async function retry(j,pc){
- if(job!==j||j.pc!==pc||j.retrying||['verify','done'].includes(j.phase)||j.r?.complete&&j.send)return;
+ if(job!==j||j.rotating||j.pc!==pc||j.retrying||['verify','done'].includes(j.phase)||j.r?.complete&&j.send)return;
  j.retrying=true;j.pc=null;pc?.close();
- if(++j.attempt>3){end(j,words.network);return}
+ if(++j.attempt>3){if(j.sharing)return repeat(j,false);end(j,words.network);return}
  setPhase(j,'retry');
  try{await j.chain;await wait(1600*j.attempt);check(j);j.retrying=false;await connect(j)}catch(e){fail(j,e)}
 }
@@ -167,6 +170,8 @@ async function connect(j){
     await wait(j.attempt?1300:Date.now()+840000<until?2000:5000);
     if(!live())return;
     const result=await signal(j,'poll');
+    if(!live())return;
+    if(j.sharing&&(result.state==='missing'||(!result.sdp&&Date.now()>until-7000)))return repeat(j,false);
     if(result.state)throw Error('missing');
     if(result.sdp){await pc.setRemoteDescription({type:'answer',sdp:result.sdp});break}
     if(Date.now()>until)throw Error('missing');
@@ -249,6 +254,7 @@ async function message(j,data,pc){
  requireTrue(data.length<4096);
  const m=JSON.parse(data);
  if(j.phase==='done')return;
+ if(j.sharing&&['stop','decline'].includes(m.type))return repeat(j,false);
  if(m.type==='stop'){end(j,words.other,false);return}
  if(m.type==='decline'){end(j,words.decline,false);return}
  if(m.type==='pause'){
@@ -269,7 +275,7 @@ async function message(j,data,pc){
   }
   if(m.type==='done'){
    requireTrue(j.started&&j.done===j.size);
-   j.r.complete=true;await put(j.r);end(j,'Файл получен и проверен.',false);return
+   j.r.complete=true;await put(j.r);if(j.sharing)return repeat(j,true);end(j,'Файл получен и проверен.',false);return
   }
  }else{
   if(m.type==='reconnect'){
@@ -295,14 +301,15 @@ async function message(j,data,pc){
  throw Error('invalid');
 }
 
-const titles={hash:'Проверка файла',link:'Соединяем устройства',retry:'Восстанавливаем связь',code:'Ожидаем получателя',wait:'Ожидаем подтверждения',accept:'Входящий файл',prepare:'Подготовка',run:'Передача идёт',paused:'На паузе',verify:'Проверяем целостность',done:'Получено'};
-const glyph=which=>'<svg aria-hidden="true" width="20" height="20" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="'+({send:'M12 16V3m-5 5 5-5 5 5M4 15v5h16v-5',receive:'M12 3v13m-5-5 5 5 5-5M4 15v5h16v-5',pair:'M4 7h16l-4-4M20 17H4l4 4',pause:'M8 5v14M16 5v14',play:'M6 4v16l13-8z',copy:'M9 9h11v12H9zM4 15V4h11',trash:'M4 6h16M9 6V3h6v3M6 6l1 15h10l1-15M10 10v7m4-7v7'}[which])+'"/></svg>';
+const titles={pack:'Собираем ZIP',hash:'Проверка файла',link:'Соединяем устройства',retry:'Восстанавливаем связь',code:'Ожидаем получателя',wait:'Ожидаем подтверждения',accept:'Входящий файл',prepare:'Подготовка',run:'Передача идёт',paused:'На паузе',verify:'Проверяем целостность',done:'Получено'};
+const glyph=which=>'<svg aria-hidden="true" width="20" height="20" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="'+({folder:'M3 6a2 2 0 0 1 2-2h5l3 3h6a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2zM3 10h18',file:'M5 3h9l5 5v13H5zM14 3v6h5M9 13h6m-6 4h4',send:'M12 16V3m-5 5 5-5 5 5M4 15v5h16v-5',receive:'M12 3v13m-5-5 5 5 5-5M4 15v5h16v-5',pair:'M4 7h16l-4-4M20 17H4l4 4',pause:'M8 5v14M16 5v14',play:'M6 4v16l13-8z',copy:'M9 9h11v12H9zM4 15V4h11',trash:'M4 6h16M9 6V3h6v3M6 6l1 15h10l1-15M10 10v7m4-7v7'}[which])+'"/></svg>';
 const button=(id,label,primary=false)=>'<button type="button" class="btn '+(primary?'primary':'ghost')+'" data-do="'+id+'">'+label+'</button>';
 const progress=(n,size)=>size?Math.min(100,n/size*100):0;
 function paint(){
  const j=job;if(!j)return;
  const clock=$('#tx-expiry');
  if(clock){const s=Math.max(0,Math.ceil((j.deadline-Date.now())/1000));clock.textContent=Math.floor(s/60)+':'+String(s%60).padStart(2,'0')}
+ const indexField=$('#tx-index');if(indexField)indexField.textContent=Math.min(j.amount,(j.index||0)+1)+' / '+j.amount;
  const meter=$('#tx-meter');if(!meter)return;
  const now=Date.now(),checking=j.phase==='verify',n=checking?j.checked||0:j.done;
  if(n<j.size&&now-(j.drawAt||0)<120)return;
@@ -312,14 +319,14 @@ function paint(){
  meter.value=p;
  write('pct',p>0&&p<0.1?'<0,1%':(p===100?100:Math.floor(p*10)/10).toLocaleString('ru-RU')+'%');
  write('bytes',bytes(n)+' из '+bytes(j.size));
- const speed=['run','hash'].includes(j.phase)&&now-j.stamp<5000?j.speed:0;
+ const speed=['run','hash','pack'].includes(j.phase)&&now-j.stamp<5000?j.speed:0;
  write('speed',speed?bytes(speed)+'/с':'—');
  write('time',speed&&n<j.size?'≈ '+duration((j.size-n)/speed):'—');
  write('left',bytes(Math.max(0,j.size-n)));
 }
 function active(j){
- const phase=j.phase,hash=phase==='hash',done=phase==='done',verify=phase==='verify',paused=phase==='paused';
- const moving=['run','paused','verify','hash','done'].includes(phase);
+ const phase=j.phase,hash=['hash','pack'].includes(phase),done=phase==='done',verify=phase==='verify',paused=phase==='paused';
+ const moving=['pack','run','paused','verify','hash','done'].includes(phase);
  const ext=(j.name.match(/\.([a-z0-9]{1,8})$/i)?.[1]||'').toUpperCase();
  const step=hash?0:done?3:verify?2:phase==='run'||paused||j.accepted&&phase==='retry'?2:1;
  const steps=(j.send?['Проверка','Связь','Отправка','Готово']:['Связь','Приём','Готово']).map((label,i)=>{
@@ -327,14 +334,14 @@ function active(j){
   return '<li class="'+(k<step?'past':k===step?'now':'')+'" '+(k===step?'aria-current="step"':'')+'>'+label+'</li>';
  }).join('');
  let detail='';
- if(phase==='code')detail='<div class="tx-pair"><div>Код для получателя <b id="tx-expiry"></b></div><button class="tx-code" type="button" data-do="copy" aria-label="Скопировать код '+j.code+'">'+j.code.match(/.{4}/g).join(' ')+glyph('copy')+'</button><p>На втором устройстве выберите «Получить» и введите этот код. Нажмите на код, чтобы скопировать.</p></div>';
+ if(phase==='code')detail='<div class="tx-pair"><div>'+(j.sharing?'Код раздачи · действует до остановки':'Код для получателя <b id="tx-expiry"></b>')+'</div><button class="tx-code" type="button" data-do="copy" aria-label="Скопировать код '+j.code+'">'+j.code.match(/.{4}/g).join(' ')+glyph('copy')+'</button><p>На втором устройстве выберите «Получить» и введите этот код. Нажмите на код, чтобы скопировать.</p></div>';
  if(moving){
-  const label=hash||verify?'Проверено':j.send?'Передано':'Получено';
+  const label=phase==='pack'?'Подготовлено':hash||verify?'Проверено':j.send?'Передано':'Получено';
   const stats=hash||paused||phase==='run';
   detail='<div class="tx-readout"><strong id="tx-pct"></strong><div>'+label+'<b id="tx-bytes"></b></div></div><progress aria-label="'+label+'" id="tx-meter" max="100"></progress>'+
   (stats?'<div class="tx-stats"><div>'+(hash?'Проверка':'Скорость')+'<b id="tx-speed"></b></div><div>Осталось<b id="tx-left"></b></div><div>До конца<b id="tx-time"></b></div></div>':'');
  }
- const hints={
+ const hints={pack:'Собираем файлы в архив на этом устройстве. Не закрывайте вкладку.',
   hash:'Проверяем файл на этом устройстве. После проверки появится код для получателя.',
   link:'Устанавливаем прямое соединение. Оставьте обе вкладки открытыми.',
   wait:j.send?'Получатель должен подтвердить приём файла.':'Получаем сведения о файле.',
@@ -348,16 +355,87 @@ function active(j){
  };
  const buttons=(phase==='accept'?button('accept',j.done?'Продолжить приём':'Принять',true):'')+
  (['run','paused'].includes(phase)&&(!j.remotePause||j.paused)?button('pause',glyph(j.paused?'play':'pause')+(j.paused?'Продолжить':'Пауза'),true):'')+
- (done?button('save',glyph('receive')+'Сохранить файл',true):'')+button('stop',phase==='accept'?'Отклонить':done?'Готово':j.started?'Завершить сеанс':'Отменить');
- return '<div class="tx-session" data-phase="'+phase+'"><ol class="tx-steps">'+steps+'</ol>'+
- (j.name?'<div class="tx-filecard"><i>'+glyph(j.send?'send':'receive')+'</i><div><h2 title="'+esc(j.name)+'" dir="auto">'+esc(j.name)+'</h2><small>'+(ext?ext+' · ':'')+bytes(j.size)+'</small></div></div>':'')+
- '<div class="tx-status" role="status">'+titles[phase]+'</div>'+detail+
+ (done?button('save',glyph('receive')+'Сохранить файл',true):'')+button('stop',j.sharing?'Остановить раздачу':phase==='accept'?'Отклонить':done?'Готово':j.started?'Завершить сеанс':'Отменить');
+ return '<div class="tx-session" data-phase="'+phase+'"><ol class="tx-steps">'+steps+'</ol>'+(j.sharing?'<div class="tx-on">Раздача · получено копий '+j.served+'</div>':'')+
+ (j.name?'<div class="tx-filecard"><i>'+glyph(j.send?'send':'receive')+'</i><div><h2 title="'+esc(j.name)+'" dir="auto">'+esc(j.name)+'</h2><small>'+(j.amount>1?'Файлов: '+j.amount+' · ':'')+(ext?ext+' · ':'')+bytes(j.size)+'</small></div></div>':'')+
+ '<div class="tx-status" role="status">'+titles[phase]+(phase==='pack'?'<span id="tx-index"></span>':'')+'</div>'+detail+(!j.send&&(phase==='accept'||done)?target():'')+
  (hints[phase]?'<p class="tx-hint">'+hints[phase]+'</p>':'')+'<div class="tx-actions">'+buttons+'</div></div>';
+}
+let queue=[],sharing=false,destination=null,priorBatch=null;
+const pathOf=f=>f.webkitRelativePath||f.name;
+const folderOf=files=>files[0]?.webkitRelativePath?.split('/')[0]||'';
+function selectFiles(files,replace=false){
+ if(job||!files.length)return;
+ if(replace){queue=[];sharing=false}
+ queue=queue.concat(Array.from(files));if(!priorBatch)notice='';render()
+}
+function chooseFolder(){
+ const input=$('#tx-folder');input.value='';input.onchange=()=>selectFiles(input.files);input.click()
+}
+function launch(){
+ if(!queue.length||job)return;
+ const files=queue.slice(),folder=folderOf(files),pack=files.length>1||!!folder;
+ const name=(folder&&files.every(f=>pathOf(f).startsWith(folder+'/'))?folder:'AGU Files')+'.zip';
+ const file=pack?{files,name,size:files.reduce((a,f)=>a+f.size,0)}:files[0];
+ const prior=priorBatch;
+ start(file,null,prior);
+}
+function archive(j,file){
+ return new Promise((resolve,reject)=>{
+  const w=j.worker=new Worker('assets/js/transfer-zip.js?v=1');
+  const finish=(err,result)=>{w.terminate();j.worker=null;j.cancelWork=null;err?reject(err):resolve(result)};
+  j.cancelWork=()=>finish(Error('stale'));
+  w.onerror=()=>finish(Error('pack'));
+  w.onmessage=({data})=>{
+   if(data.error)return finish(Error('pack'));
+   if(data.file)return finish(null,data.file);
+   if(job===j){j.index=data.index;metric(j,data.read)}
+  };
+  w.postMessage({files:file.files,name:file.name,paths:file.files.map(pathOf)})
+ })
+}
+async function repeat(j,completed){
+ if(job!==j||j.rotating)return;
+ j.rotating=true;j.started=false;j.pc?.close();j.pc=null;
+ setPhase(j,'link');
+ try{
+  await signal(j,'close');check(j);
+  if(completed)j.served++;
+  Object.assign(j,{rev:null,dc:null,channelPC:null,reconnectKey:null,attempt:0,retrying:false,done:0,paused:false,remotePause:false,next:0,rotating:false,r:{...j.r,n:0,complete:false}});
+  resetRate(j);await connect(j);
+ }catch(e){fail(j,e)}
+}
+async function outputHandle(dir,raw){
+ const name=raw.replace(/[\\/:*?"<>|\x00-\x1f\u202a-\u202e]/g,'_').replace(/[. ]+$/,'')||'AGU File';
+ for(let i=0;i<10000;i++){
+  const candidate=i?name.replace(/(\.[^./]+)?$/,(_,ext)=>' ('+i+')'+(ext||'')):name;
+  try{await dir.getFileHandle(candidate)}
+  catch(e){
+   if(e.name==='TypeMismatchError')continue;
+   if(e.name!=='NotFoundError')throw e;
+   return dir.getFileHandle(candidate,{create:true})
+  }
+ }
+ throw Error('storage')
+}
+function target(){
+ return '<div class="tx-dest">'+glyph('folder')+'<div><small>Куда сохранить</small><strong>'+esc(destination?.name||'Загрузки браузера')+'</strong></div>'+
+ (window.showDirectoryPicker?button('target',destination?'Изменить':'Выбрать')+(destination?button('reset-dir','Сбросить'):''):'<small>Папка задаётся в настройках браузера.</small>')+'</div>'
+}
+function queueView(){
+ const total=queue.reduce((a,f)=>a+f.size,0);
+ return '<div class="tx-summary"><strong>Выбрано · '+queue.length+'</strong><span>'+bytes(total)+'</span>'+button('clear','Очистить')+'</div>'+
+ '<div class="tx-files">'+queue.map((f,i)=>'<div><i>'+glyph(f.webkitRelativePath?'folder':'file')+'</i><b dir="auto">'+esc(pathOf(f))+'</b><small>'+bytes(f.size)+'</small><button type="button" data-do="remove" data-num="'+i+'" aria-label="Убрать из списка">'+glyph('trash')+'</button></div>').join('')+'</div>'+
+ '<div class="tx-add">'+button('pick','+ Файлы')+button('folder','+ Папка')+'</div>'+
+ '<label class="tx-live"><input type="checkbox" id="tx-share" '+(sharing?'checked':'')+'><span><strong>Постоянная раздача</strong>Пока вкладка открыта, любой с кодом сможет получить выбранный набор. По одному получателю за раз. Новые файлы в папке не добавляются автоматически.</span></label>'+
+ (queue.length>1||folderOf(queue)?'<p class="tx-caption">Один ZIP без сжатия. Подпапки и исходное качество сохранятся.</p>':'')+
+ button('launch',glyph('send')+(sharing?'Начать раздачу':'Отправить')+' · '+bytes(total),true)
 }
 function idle(){
  return '<div class="tx-tabs">'+['send','receive'].map(m=>'<button type="button" aria-pressed="'+(mode===m)+'" data-do="'+m+'">'+glyph(m)+(m==='send'?'Отправить':'Получить')+'</button>').join('')+'</div>'+
- (mode==='send'?'<button type="button" class="tx-drop" data-do="pick"><i>'+glyph('send')+'</i><strong>Выбрать файл</strong><span>или перетащите его в эту область</span></button><p>Сначала проверим файл, затем покажем код для получателя.</p>':
- '<form id="tx-join"><label for="tx-input">Код отправителя</label><input id="tx-input" placeholder="XXXX XXXX XXXX" autocapitalize="characters" autocomplete="off" maxlength="18" required spellcheck="false"><button class="btn primary" type="submit">Подключиться</button></form><p>'+(pending?'Продолжаем приём файла «'+esc(pending.name)+'».':'Введите 12 символов с экрана отправителя.')+'</p>');
+ (mode==='send'?(queue.length?queueView():
+ '<div class="tx-pickers"><button type="button" data-do="pick"><i>'+glyph('file')+'</i><strong>Файлы</strong><span>Один или несколько</span></button><button type="button" data-do="folder"><i>'+glyph('folder')+'</i><strong>Папка</strong><span>Вместе с подпапками</span></button></div><div class="tx-zone">'+glyph('send')+'Перетащите файлы сюда</div><p class="tx-caption">Выберите материалы, чтобы отправить их один раз или включить постоянную раздачу.</p>'):
+ '<form id="tx-join"><label for="tx-input">Код отправителя</label><input id="tx-input" placeholder="XXXX XXXX XXXX" autocapitalize="characters" autocomplete="off" maxlength="18" required spellcheck="false"><button class="btn primary" type="submit">Подключиться</button></form><p>'+(pending?'Продолжаем приём файла «'+esc(pending.name)+'».':'Введите 12 символов с экрана отправителя.')+'</p>'+target());
 }
 function list(){
  return history.length?history.map((r,i)=>{
@@ -369,24 +447,33 @@ function list(){
 function render(){
  if(!root?.isConnected)return;
  if(job)job.drawAt=0;
- root.innerHTML='<div class="tx"><header><h1>Передача файлов</h1><p>Напрямую между устройствами, без загрузки файла на сервер.</p></header><div class="tx-grid'+(job?' tx-busy':'')+'"><section class="tx-box">'+(notice?'<p class="tx-notice" role="status">'+esc(notice)+'</p>':'')+(job?active(job):idle())+'</section><aside class="tx-info">'+glyph('pair')+'<h2>Как это работает</h2><p>Откройте «Передачу» на обоих устройствах. Выберите файл, введите код на втором устройстве и подтвердите приём.</p><p>Держите обе вкладки открытыми. Если связь прервётся, попробуем подключиться снова.</p><details><summary>Как продолжить завтра</summary><p>На тех же устройствах в тех же браузерах нажмите «Продолжить». Отправителю нужно снова выбрать исходный файл и сообщить новый код. Передадутся только недостающие части.</p><p>Не очищайте данные сайта. Приватный режим и нехватка места могут привести к потере прогресса. После приёма сохраните файл на устройство.</p></details><details><summary>Соединение и приватность</summary><p>WebRTC шифрует передачу. Другой участник может узнать ваш IP-адрес. Для связи сервер временно обрабатывает параметры соединения. Если сеть блокирует прямое подключение, попробуйте общий Wi-Fi.</p></details></aside></div>'+
- (!job?'<section class="tx-history"><h2>На этом устройстве</h2>'+list()+'</section>':'')+'<input type="file" id="tx-file" hidden></div>';
+ root.innerHTML='<div class="tx"><header><h1>Передача файлов</h1><p>Напрямую между устройствами, без загрузки файла на сервер.</p></header><div class="tx-grid'+(job?' tx-busy':'')+'"><section class="tx-box">'+(notice?'<p class="tx-notice" role="status">'+esc(notice)+'</p>':'')+(job?active(job):idle())+'</section><aside class="tx-info">'+glyph('pair')+'<h2>Как это работает</h2><p>Откройте «Передачу» на обоих устройствах. Добавьте файлы или папку, нажмите «Отправить» и введите код на втором устройстве.</p><p>Держите обе вкладки открытыми. Если связь прервётся, попробуем подключиться снова.</p><details><summary>Как продолжить завтра</summary><p>На тех же устройствах в тех же браузерах нажмите «Продолжить». Отправителю нужно снова выбрать тот же файл или набор в исходном порядке и сообщить новый код. Передадутся только недостающие части.</p><p>Не очищайте данные сайта. Приватный режим и нехватка места могут привести к потере прогресса. После приёма сохраните файл на устройство.</p></details><details><summary>Соединение и приватность</summary><p>WebRTC шифрует передачу. Другой участник может узнать ваш IP-адрес. Для связи сервер временно обрабатывает параметры соединения. Если сеть блокирует прямое подключение, попробуйте общий Wi-Fi.</p></details></aside></div>'+
+ (!job?'<section class="tx-history"><h2>На этом устройстве</h2>'+list()+'</section>':'')+'<input type="file" id="tx-file" multiple hidden><input type="file" id="tx-folder" webkitdirectory multiple hidden></div>';
  paint();
  const f=$('#tx-join');if(f)f.onsubmit=e=>{e.preventDefault();const input=$('#tx-input'),room=input.value.replace(/[\s-]/g,'').toUpperCase();if(!/^[A-Z2-9]{12}$/.test(room)){input.setCustomValidity('Введите 12 символов кода');input.reportValidity();input.oninput=()=>input.setCustomValidity('');return}start(null,room,pending)};
- const drop=$('.tx-drop');if(drop){
+ const toggle=$('#tx-share');if(toggle)toggle.onchange=()=>{sharing=toggle.checked;render()};
+ const drop=!job&&mode==='send'&&$('.tx-box');if(drop){
  drop.ondragover=e=>{e.preventDefault();drop.classList.add('over')};
  drop.ondragleave=()=>drop.classList.remove('over');
- drop.ondrop=e=>{e.preventDefault();drop.classList.remove('over');if(e.dataTransfer.files.length===1)start(e.dataTransfer.files[0]);else App.toast('Выберите один файл')};
+ drop.ondrop=e=>{e.preventDefault();drop.classList.remove('over');if(Array.from(e.dataTransfer.items||[]).some(x=>x.webkitGetAsEntry?.()?.isDirectory)){App.toast('Используйте кнопку «Папка»');return}selectFiles(e.dataTransfer.files)};
  }
 }
 function pick(prior){
- const f=$('#tx-file');f.value='';f.onchange=()=>{if(f.files[0])start(f.files[0],null,prior)};f.click()
+ const f=$(prior?.folder?'#tx-folder':'#tx-file');f.value='';f.onchange=()=>{
+ if(!f.files.length)return;
+ if(prior){queue=Array.from(f.files);priorBatch=prior;sharing=false;launch()}else selectFiles(f.files)
+ };f.click()
 }
 async function action(e){
  const b=e.target.closest('[data-do]');if(!b)return;
  const a=b.dataset.do,j=job,r=history[b.closest('[data-i]')?.dataset.i];
  try{
-  if(a==='save'){b.disabled=true;try{await save(r||j.r)}finally{b.disabled=false}return}
+  if(a==='target'){
+   try{const dir=await window.showDirectoryPicker({mode:'readwrite',id:'agu-receive'});destination=dir;render()}catch(x){if(x.name!=='AbortError')App.toast('Нет доступа к папке')}
+   return
+  }
+  if(a==='reset-dir'){destination=null;render();return}
+  if(a==='save'){const label=b.innerHTML;b.disabled=true;b.textContent='Сохранение…';try{await save(r||j.r)}finally{b.disabled=false;b.innerHTML=label}return}
   if(j){
    if(a==='copy'){await navigator.clipboard.writeText(j.code);App.toast('Код скопирован')}
    if(a==='accept')await accept(j);
@@ -399,9 +486,15 @@ async function action(e){
    return
   }
   if(a==='pick')pick();
-  if(a==='send'||a==='receive'){mode=a;pending=null;notice='';render()}
+  if(a==='folder')chooseFolder();
+  if(a==='launch')launch();
+  if(a==='remove'||a==='clear'){if(a==='clear'){queue=[];priorBatch=null;notice=''}else queue.splice(Number(b.dataset.num),1);if(!queue.length)sharing=false;render()}
+  if(a==='send'||a==='receive'){mode=a;pending=null;priorBatch=null;notice='';render()}
   if(a==='resume'){
-   if(r.send)pick(r);
+   if(r.send){
+    if(r.amount>1||r.folder){mode='send';sharing=false;queue=[];priorBatch=r;notice='Соберите тот же набор в исходном порядке. Проверим совпадение перед отправкой.';render()}
+    else pick(r)
+   }
    else{pending=r;mode='receive';notice='';render();$('#tx-input').focus()}
   }
   if(a==='delete'&&confirm('Удалить запись и сохранённые в браузере части файла? Скачанная копия останется.')){
@@ -426,7 +519,7 @@ async function open(main){
   owner=user.id;db??=await openDB();await refresh();
  }catch(e){host.textContent=explain(e)}
 }
-function shutdown(){root=null;if(job)end(job,'');pending=null;history=[];notice=''}
+function shutdown(){root=null;queue=[];destination=null;sharing=false;priorBatch=null;if(job)end(job,'');pending=null;history=[];notice=''}
 window.addEventListener('pagehide',shutdown);
 window.addEventListener('pageshow',e=>{if(e.persisted&&document.body.dataset.page==='transfer')location.reload()});
 window.addEventListener('session-lost',shutdown);

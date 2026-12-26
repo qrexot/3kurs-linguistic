@@ -119,3 +119,64 @@
  .tx .tx-steps li:before{margin:0}
  .tx .tx-pair .tx-code{font-size:14px}
 }
+.tx .tx-box{container-type:inline-size}
+.tx .tx-box.over{outline:2px dashed #e69774;outline-offset:-8px}
+.tx .tx-pickers,.tx .tx-add{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+.tx .tx-pickers button{padding:28px 8px;display:flex;flex-direction:column;align-items:center;gap:6px;border-radius:17px;border:1px solid #45413c;background:#292725;color:var(--ink);font-size:16px}
+.tx .tx-pickers button:hover,.tx .tx-files button:hover{background:#352e29;border-color:#c38065}
+.tx .tx-pickers button:active{transform:scale(.985)}
+.tx .tx-pickers i{width:54px;height:54px;border-radius:17px;margin-bottom:10px}
+.tx .tx-pickers button+button i{background:#b9a57c1c;color:#d8c7a3}
+.tx .tx-pickers svg{width:27px;height:27px}
+.tx .tx-pickers span,.tx .tx-caption,.tx .tx-zone{font-size:13px;color:#bcb6b2;text-align:center}
+.tx .tx-zone{margin:14px 0 0;display:flex;align-items:center;justify-content:center;gap:10px;border:1px dashed #534c45;padding:18px 6px;border-radius:13px}
+.tx .tx-caption{margin:16px auto 0;max-width:46ch;text-wrap:pretty}
+.tx .tx-add{margin-top:14px}
+.tx .tx-add .btn,.tx [data-do=launch]{justify-content:center;min-height:44px;border-radius:12px}
+.tx [data-do=launch]{width:100%;margin-top:18px;min-height:50px;white-space:normal;line-height:1.4}
+.tx .tx-summary,.tx .tx-files>div,.tx .tx-dest,.tx .tx-live{display:flex;gap:12px;align-items:center}
+.tx .tx-summary{margin-bottom:10px;flex-wrap:wrap}
+.tx .tx-summary button{margin-left:auto}
+.tx .tx-summary button,.tx .tx-dest .btn{border:0;padding:6px;font-size:13px;color:#efa887}
+.tx .tx-files{max-height:min(35vh,330px);overflow:auto;overscroll-behavior:contain;scrollbar-width:thin;background:#1c1b1a;border-radius:14px;padding:0 12px}
+.tx .tx-files>div{padding:9px 0}
+.tx .tx-files>div+div{border-top:1px solid #ffffff10}
+.tx .tx-files i{width:32px;height:32px;border-radius:9px;flex:none}
+.tx .tx-files svg{width:17px;height:17px}
+.tx .tx-files button{border-radius:8px;width:36px;height:36px;display:grid;place-items:center;background:transparent;border:none;color:#b9b2ab;flex:none}
+.tx .tx-files b{font-size:13px;font-weight:500;flex:1;overflow-wrap:anywhere}
+.tx .tx-files small{flex:none;font-size:12px}
+.tx .tx-live,.tx .tx-dest{border-top:1px solid #ffffff16;padding-top:18px;margin-top:20px}
+.tx .tx-live{align-items:flex-start;cursor:pointer;text-transform:none;letter-spacing:0}
+.tx .tx-live span{flex:1;font:400 13px/1.55 var(--font-ui,system-ui)}
+.tx .tx-live strong,.tx .tx-dest strong{display:block;font-size:15px;color:var(--ink);font-weight:550;margin-bottom:4px;overflow-wrap:anywhere}
+.tx .tx-live input{appearance:none;width:40px;min-height:24px;height:24px;border:1px solid #56514b;border-radius:20px;background:#373431;padding:3px;margin:0;flex:none;cursor:pointer}
+.tx .tx-live input:before{content:"";display:block;width:16px;height:16px;background:#ddd7d2;border-radius:50%;transition:transform .2s}
+.tx .tx-live input:checked{background:#c46e4c;border-color:#de8966}
+.tx .tx-live input:checked:before{transform:translateX(16px);background:white}
+.tx .tx-on{display:flex;align-items:center;gap:8px;color:#a8d5b7;font-size:13px;margin:0 0 15px}
+.tx .tx-on:before{content:"";width:7px;height:7px;border-radius:50%;background:currentColor}
+.tx .tx-dest{flex-wrap:wrap}
+.tx .tx-dest>svg{color:#e9a58b;flex:none}
+.tx .tx-dest>div{flex:1 1 110px}
+.tx .tx-dest small{font-size:12px}
+.tx .tx-info details+details{margin-top:16px}
+.tx .tx-info p{font-size:14px;line-height:1.6}
+.tx .tx-info summary{font-size:14px}
+.tx .tx-history{padding:22px 24px;border:1px solid #363431;border-radius:18px;background:#1e1d1c}
+.tx .tx-history h2{font-size:17px}
+.tx .tx-history .tx-row:last-child{padding-bottom:0}
+.tx .tx-history>p{font-size:13px}
+@container(max-width:390px){
+.tx .tx-pickers button{padding:20px 5px;font-size:15px}
+.tx .tx-pickers span{font-size:11px}
+.tx .tx-pickers i{width:44px;height:44px}
+.tx .tx-files>div{gap:7px}
+.tx .tx-files i{display:none}
+.tx .tx-summary{gap:7px;font-size:13px}
+.tx .tx-add{gap:8px}
+.tx .tx-summary button{padding-inline:0}
+.tx .tx-live input{order:1}
+}
+@media(pointer:coarse){.tx .tx-zone{display:none}}
+@media(max-width:600px){.tx .tx-history{padding:18px 16px}.tx .tx-info{padding:18px 16px}.tx header p{font-size:13px}.tx .tx-pickers{gap:8px}}
