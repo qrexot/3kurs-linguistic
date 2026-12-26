@@ -78,7 +78,46 @@ window.Together=(()=>{
  function report(t){const el=$('.wg-note');if(el){el.textContent=t;el.hidden=!t}}
  function lobby(message=''){
   if(!root)return;
-  root.innerHTML='<section class="wg"><header><h1>Вместе</h1><p>Смотрите видео вдвоём. У каждого есть пульт управления.</p></header><div class="wg-cards"><article><i>'+icon('pair')+'</i><h2>Создать комнату</h2><p>Пригласите второго зрителя по коду. Выбрать видео сможет каждый.</p><button type="button" class="wg-primary" data-w="create">Создать комнату '+icon('go')+'</button></article><article><i>'+icon('link')+'</i><h2>Присоединиться</h2><form data-f="join"><input required autocomplete="off" aria-label="Код комнаты" autocapitalize="characters" maxlength="18" placeholder="Код комнаты"><button class="wg-primary">Войти '+icon('go')+'</button></form></article></div><p class="wg-note" role="status" hidden></p><footer>'+icon('history')+'<span>Ссылки на поддерживаемые видеоплатформы открываются у обоих. История очищается при выходе. Подключайтесь только к знакомым людям. При прямом соединении участники могут видеть IP друг друга.</span></footer></section>';
+  root.innerHTML=`<section class="wg wg-lobby">
+   <header><h1>Вместе</h1><p>Смотрите видео вдвоём и управляйте воспроизведением с любого устройства.</p></header>
+   <div class="wg-ticket">
+    <section class="wg-new" aria-labelledby="wg-new-title">
+     <svg class="wg-art" viewBox="0 0 336 102" fill="none" aria-hidden="true">
+      <g stroke="#da926f" stroke-width="1.2">
+       <path opacity=".25" d="M0 52h98m140 0h98M30 60h55m166 0h55"/>
+       <circle cx="66" cy="52" r="2" fill="#de916e"/><circle cx="270" cy="52" r="2" fill="#de916e"/>
+       <g transform="rotate(8 194 48)"><rect x="151" y="19" width="89" height="59" rx="9" fill="#342922" stroke-opacity=".65"/><path d="M223 32h5m-5 5h5" opacity=".65"/></g>
+       <g transform="rotate(-6 152 52)"><rect x="98" y="18" width="108" height="69" rx="10" fill="#221e1c"/><path d="M110 74h83" stroke-opacity=".35"/><path d="M110 74h34" stroke-width="2"/><circle cx="144" cy="74" r="2.6" fill="#eca482"/><path d="M146 37q0-3 3-1l14 9q2 1 0 3l-14 9q-3 2-3-1z" fill="#e29470"/></g>
+      </g>
+     </svg>
+     <h2 id="wg-new-title">Новая комната</h2>
+     <p>Создайте комнату и отправьте код второму зрителю.</p>
+     <button type="button" data-w="create" class="wg-create"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>Создать комнату</button>
+    </section>
+    <form data-f="join" aria-labelledby="wg-join-title">
+     <h2 id="wg-join-title">Войти по коду</h2>
+     <p>Введите код, который вам прислали.</p>
+     <label for="wg-code">Код комнаты</label>
+     <div class="wg-code-field">${icon('link')}<input id="wg-code" required autocomplete="off" autocapitalize="characters" spellcheck="false" maxlength="18" placeholder="XXXX XXXX XXXX"></div>
+     <button type="submit">Присоединиться ${icon('go')}</button>
+    </form>
+   </div>
+   <p class="wg-note" role="status" hidden></p>
+   <div class="wg-info"><span>${icon('history')} История доступна только во время сеанса</span>
+   <details><summary>Как это работает</summary><p>Код действует 15 минут. Когда вы оба подключитесь, вставьте ссылку на видео. Для некоторых сервисов каждый управляет своим плеером.</p><p>Делитесь кодом только со знакомыми. При прямом соединении участники могут видеть IP-адреса друг друга. При выходе или обновлении страницы история комнаты очищается.</p></details></div>
+  </section>`;
+  const field=$('#wg-code');
+  field.oninput=()=>{
+   if(field.validity.customError)field.setCustomValidity('');
+   const n=field.selectionStart,clean=v=>v.toUpperCase().replace(/[\s-]/g,'');
+   const pos=clean(field.value.slice(0,n)).length;
+   const raw=clean(field.value).slice(0,12);
+   field.value=raw.match(/.{1,4}/g)?.join(' ')||'';
+   const caret=pos+Math.floor(Math.max(0,pos-1)/4);
+   field.setSelectionRange(caret,caret);
+   if($('.wg-lobby .wg-note'))report('')
+  };
+  if(message==='Сеанс завершён. История очищена.'||message.startsWith('Второй участник вышел'))$('.wg-note').classList.add('wg-finished');
   report(message)
  }
  function dispose(r){
@@ -107,7 +146,7 @@ window.Together=(()=>{
    e.preventDefault();const input=e.target.querySelector('input');
    if(e.target.dataset.f==='join'){
     const code=input.value.toUpperCase().replace(/[\s-]/g,'');
-    if(!/^WB[A-Z2-9]{10}$/.test(code))return report('Проверьте код комнаты из 12 символов.');
+    if(!/^WB[A-Z2-9]{10}$/.test(code)){input.setCustomValidity('Проверьте код из 12 символов. Он начинается с WB.');input.reportValidity();return}
     start(code)
    }else if(room?.ready){
     try{
@@ -153,9 +192,9 @@ window.Together=(()=>{
     attach(pc.createDataChannel('together-v1'));
     const sdp=await prepare(r,await pc.createOffer());await signal(r,'offer',sdp);
     if(!valid(r)){signal(r,'close').catch(()=>{});return}
-    $('.wg-wait h2').textContent='Код комнаты';
-    $('.wg-pin').innerHTML=btn('copy','Скопировать код',r.code.match(/.{4}/g).join(' '));
-    $('.wg-wait p').textContent='Код действует 15 минут. Ждём второго участника…';
+    $('.wg-wait h2').textContent='Пригласите второго зрителя';
+    $('.wg-pin').innerHTML=btn('copy','Скопировать код',r.code.match(/.{4}/g).join(' ')+icon('copy'));
+    $('.wg-wait p').textContent='Нажмите на код, чтобы скопировать. Он действует 15 минут.';
     while(valid(r)&&!r.ready){
      await sleep(1500);if(!valid(r))return;
      const ans=await signal(r,'poll');if(!valid(r))return;
