@@ -1,11 +1,11 @@
 /* Guest entry */
-body.awaiting-access:has(.guest-entry) .shell{margin:0!important;width:100%;max-width:none;padding:0}
-body.awaiting-access #main.content:has(.guest-entry){width:100%;max-width:none;margin:0;padding:72px 18px;min-height:100svh;align-items:center}
-.reader-login.guest-entry{box-sizing:border-box;width:min(100%,460px);padding:clamp(22px,5vw,34px);margin:0;text-align:left}
+body.awaiting-access:has(.reader-login) .shell{margin:0!important;width:100%;max-width:none;padding:0}
+body.awaiting-access #main.content:has(.reader-login){width:100%;max-width:none;margin:0;padding:72px 18px;min-height:100svh;align-items:center}
+.access-card.reader-login{box-sizing:border-box;width:min(100%,460px);padding:clamp(22px,5vw,34px);margin:0;text-align:left}
 .guest-entry .reader-login-brand{gap:10px;font-size:11px;line-height:18px}
 .guest-entry .reader-login-brand:before{content:"";width:20px;height:2px;background:currentColor;border-radius:2px}
-.reader-login.guest-entry h1{margin:14px 0 10px;font:600 clamp(22px,5.6vw,30px)/1.2 system-ui,sans-serif;letter-spacing:-.035em;text-wrap:balance}
-.reader-login.guest-entry .access-lead{font-size:14px;line-height:1.5;color:#bfbbb7;text-wrap:pretty}
+.access-card.reader-login h1{margin:14px 0 10px;font:600 clamp(22px,5.6vw,30px)/1.2 system-ui,sans-serif;letter-spacing:-.035em;text-wrap:balance}
+.access-card.reader-login .access-lead{font-size:14px;line-height:1.5;color:#bfbbb7;text-wrap:pretty}
 .guest-entry #reader-login-form{display:grid;grid-template-columns:minmax(0,1fr);margin:24px 0 0;gap:14px}
 .guest-entry #reader-login-form label{display:grid;gap:8px;font-size:13px}
 .guest-entry #reader-login,.guest-entry .btn{width:100%;height:48px;min-height:48px;box-sizing:border-box;margin:0;border-radius:12px}
@@ -16,5 +16,23 @@ body.awaiting-access #main.content:has(.guest-entry){width:100%;max-width:none;m
 .guest-entry #reader-login-error:empty{display:none}
 .guest-entry .guest-note{display:flex;align-items:flex-start;gap:10px;border-top:1px solid #ffffff17;margin:22px 0 0;padding:18px 0 0;color:#ada9a5;font-size:12px;line-height:1.55;text-wrap:pretty}
 .guest-entry .guest-note svg{flex:none;width:16px;height:16px;margin-top:1px}
-@media(max-height:680px){body.awaiting-access #main.content:has(.guest-entry){padding:68px 16px 24px}}
-@media(max-width:420px){.reader-login.guest-entry{border-radius:20px}.guest-entry #reader-login-form{margin-top:20px}}
+@media(max-height:680px){body.awaiting-access #main.content:has(.reader-login){padding:68px 16px 24px}}
+@media(max-width:420px){.access-card.reader-login{border-radius:20px}.guest-entry #reader-login-form{margin-top:20px}}
+
+/* Password entry and alternate sign-in action */
+.reader-login[aria-labelledby="access-title"] .reader-login-brand{gap:10px;line-height:18px}
+.reader-login[aria-labelledby="access-title"] .access-emblem{width:34px;height:34px;border-radius:10px}
+.reader-login[aria-labelledby="access-title"] .access-emblem svg{width:18px;height:18px}
+.reader-login #reader-login-form{display:grid;grid-template-columns:minmax(0,1fr)}
+.reader-login[aria-labelledby="access-title"] #reader-login-form{gap:16px;margin:22px 0 0}
+.reader-login #reader-login-form label:not(.reader-remember){display:grid;grid-template-columns:minmax(0,1fr);gap:8px;font-size:13px}
+.reader-login #reader-login-form .reader-remember{padding-inline:0}
+.reader-login #reader-login-form input:not([type=checkbox]),
+.reader-login #reader-login-form .reader-submit,
+.reader-login.access-card > button.btn.ghost{display:flex;align-items:center;width:100%;max-width:none;box-sizing:border-box;height:48px;min-height:48px;border-radius:12px;margin:0}
+.reader-login #reader-login-form input:not([type=checkbox]){font-size:16px;padding-inline-start:15px}
+.reader-login #reader-login-form .reader-reveal{top:50%;transform:translateY(-50%);right:5px}
+.reader-login.access-card > button.btn.ghost{margin-top:12px;justify-content:center;border:1px solid #494643;color:#e5e2df;font-size:14px;font-weight:600}
+.reader-login.access-card > button.btn.ghost:hover{background:#ffffff08}
+.reader-login #reader-login-error:empty{display:none}
+@media(max-width:420px){.reader-login #access-title{font-size:clamp(21px,6.2vw,25px)}}
