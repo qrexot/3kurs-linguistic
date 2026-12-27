@@ -926,7 +926,87 @@ function quickJump(){
     }
   });
  }
-async function start(){shell();if(!DB.session){if(page==='help'){help();AdminStudio.enhance();return}loginScreen();return}try{profile=await DB.profile();if(profile.is_admin!==true||profile.blocked!==false){await DB.logout();loginScreen('У этого аккаунта нет прав администратора.');return}document.body.classList.remove('admin-logged-out');quickJump();document.querySelectorAll('.account-chip').forEach(x=>x.textContent=profile.display_name||'Администратор');if(['schedule','overview','lectures','trash','structure','editor'].includes(page))await base();await ({schedule:()=>AdminSchedule.planner({lectures,subjects,weeks}),overview:()=>AdminKit.overview({lectures,subjects,weeks}),lectures:materials,trash:materials,structure,editor,visitors,stats,help,about,'chat-moderation':()=>AdminModeration.open()}[page]||materials)();AdminStudio.enhance();SiteControl.summary()}catch(e){$('#main').innerHTML=empty('Не удалось загрузить',(/extra_text|extra_images|lecture-extras/.test(e.message)?'Выполните SQL 07 из EXTRAS_UPDATE.html. Старые данные сохранятся.':/assignment_text/.test(e.message)?'Выполните SQL 06 из TASKS_UPDATE.html. Старые данные сохранятся.':/deleted_at|lecture_revisions|admin_material|schema cache/.test(e.message)?'Примените 05_admin_workspace.sql из ADMIN_UPDATE.html. Не запускайте заново 01_setup.sql.':errorText(e)),' <button class="btn" id="reload">Повторить</button>');$('#reload').onclick=()=>location.reload()}}
+function mountSections(){
+ const names={"library":"Все лекции","subjects":"Предметы","archive":"Архив","chats":"Чаты","saved":"Избранное","vault":"Пароли и ключи","docs":"Документы","transfer":"Передача","together":"Вместе","privacy":"О сайте"};
+ const panel=document.createElement('details');panel.id='section-controls';
+ panel.innerHTML=`<summary>Доступ к разделам <small>Настроить</small></summary><div class="sc-body"><p>Закрытый раздел останется в меню. Причину увидят при наведении или касании. Закрытие лекций или архива отключит и прямые ссылки на соответствующие материалы.</p><div class="sc-list"></div><p role="status" class="sc-msg"></p></div>`;
+ const css=document.createElement('style');
+ css.textContent=`
+ #section-controls{background:#222120;border:1px solid #3a3836;border-radius:16px;margin:0 0 22px;color:#f6f3ef;min-width:0}
+ #section-controls summary{cursor:pointer;font-size:16px;font-weight:650;padding:18px 20px}
+ #section-controls small{color:#e6a184;float:right;font-size:12px;font-weight:550;line-height:22px}
+ #section-controls .sc-body{padding:0 20px 12px}
+ #section-controls p{font-size:13px;color:#bab5b1;line-height:1.55;margin:0 0 14px}
+ #section-controls .sc-row{display:flex;align-items:center;gap:12px;border-top:1px solid #393634;min-height:62px;flex-wrap:wrap;padding:10px 0}
+ #section-controls .sc-label{flex:1;min-width:100px;font-size:14px;font-weight:600;overflow-wrap:anywhere}
+ #section-controls .sc-label span{display:block;color:#c1b8b2;font-size:12px;margin-top:4px;font-weight:400}
+ #section-controls button{cursor:pointer;font:inherit;font-size:13px;border:1px solid #49433f;padding:9px 12px;border-radius:10px;color:#ede5df;background:#2d2927}
+ #section-controls button:hover{border-color:#d88b68}
+ #section-controls button:disabled{opacity:.6;cursor:wait}
+ #section-controls .sc-toggle{display:flex;align-items:center;gap:9px;background:transparent;border:none;padding:10px 0}
+ #section-controls .sc-toggle i{width:38px;height:22px;background:#565350;border-radius:18px;padding:3px;box-sizing:border-box}
+ #section-controls .sc-toggle i:before{content:'';display:block;width:16px;height:16px;border-radius:50%;background:white}
+ #section-controls [aria-checked=true] i{background:#cf7956}
+ #section-controls [aria-checked=true] i:before{transform:translateX(16px)}
+ #section-controls form{flex:1 0 100%;display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin:0 0 6px}
+ #section-controls form label{width:100%;font-size:12px;color:#cec4be}
+ #section-controls form input{flex:1 1 260px;min-width:0;border:1px solid #514943;background:#191919;color:white;padding:12px;border-radius:9px;font-size:16px}
+ #section-controls button.sc-submit{background:#e39570;color:#211915;font-weight:600}
+ #section-controls .sc-msg{color:#edaa8a;margin:8px 0}
+ `;document.head.append(css);
+ const main=document.getElementById('main');main.prepend(panel);
+ const list=panel.querySelector('.sc-list'),msg=panel.querySelector('.sc-msg');
+ let data,busy=false;
+ function render(){
+  const count=Object.values(data).filter(v=>v.reason).length;
+  panel.querySelector('small').textContent=count?'Закрыто · '+count:'Все открыты';
+  list.replaceChildren();
+  for(const [k,name] of Object.entries(names)){
+   const {reason,rev}=data[k],row=document.createElement('div');row.className='sc-row';
+   row.innerHTML='<div class="sc-label">'+name+'<span></span></div>'+(reason?'<button type="button" class="sc-edit">Причина</button>':'')+'<button type="button" role="switch" aria-label="'+name+'" aria-checked="'+!reason+'" class="sc-toggle">'+(reason?'Закрыт':'Открыт')+'<i></i></button>';
+   row.querySelector('span').textContent=reason;
+   list.append(row);
+   async function save(value){
+    if(busy)return;busy=true;
+    row.querySelectorAll('button,input').forEach(b=>b.disabled=true);msg.textContent='';
+    try{
+     data=await DB.rpc('admin_section_set',{p_key:k,p_reason:value,p_rev:rev});
+     render();msg.textContent=name+' — '+(value?'доступ закрыт':'доступ открыт');
+     list.children[Object.keys(names).indexOf(k)].querySelector('.sc-toggle').focus({preventScroll:true})
+    }catch(e){
+     row.querySelectorAll('button,input').forEach(b=>b.disabled=false);
+     msg.textContent=/section_conflict/.test(e.message)?'Настройки изменены. Обновите страницу.':'Не удалось сохранить. Проверьте соединение и повторите.';
+     row.append(msg)
+    }finally{busy=false}
+   }
+   function edit(){
+    if(busy)return;
+    panel.querySelector('.sc-body').append(msg);msg.textContent='';
+    list.querySelector('form')?.remove();
+    const form=document.createElement('form');
+    form.innerHTML='<label for="sc-reason">Причина закрытия · до 10 слов и 100 символов</label><input id="sc-reason" required maxlength="100" autocomplete="off" placeholder="Например, обновляем раздел до вечера"><button type="submit" class="sc-submit">'+(reason?'Сохранить':'Закрыть раздел')+'</button><button type="button">Отмена</button>';
+    row.append(form);
+    const input=form.querySelector('input');input.value=reason;input.focus();
+    const clean=()=>input.value.trim().replace(/\s+/g,' ');
+    input.oninput=()=>input.setCustomValidity(!clean()?'Укажите причину':clean().split(' ').length>10?'Сократите причину до 10 слов':'');
+    form.onsubmit=e=>{e.preventDefault();input.oninput();if(input.reportValidity())save(clean())};
+    form.querySelector('[type=button]').onclick=()=>{form.remove();row.querySelector('.sc-toggle').focus()}
+   }
+   row.querySelector('.sc-toggle').onclick=()=>reason?save(''):edit();
+   if(reason)row.querySelector('.sc-edit').onclick=edit
+  }
+  panel.querySelector('.sc-body').append(msg)
+ }
+ async function refresh(){
+  if(busy)return;busy=true;
+  try{data=await DB.rpc('section_status');render();msg.textContent=''}
+  catch{msg.textContent='Не удалось загрузить настройки. Откройте панель ещё раз.'}
+  finally{busy=false}
+ }
+ panel.ontoggle=()=>{if(panel.open)refresh()};
+ refresh()
+}
+async function start(){shell();if(!DB.session){if(page==='help'){help();AdminStudio.enhance();return}loginScreen();return}try{profile=await DB.profile();if(profile.is_admin!==true||profile.blocked!==false){await DB.logout();loginScreen('У этого аккаунта нет прав администратора.');return}document.body.classList.remove('admin-logged-out');quickJump();document.querySelectorAll('.account-chip').forEach(x=>x.textContent=profile.display_name||'Администратор');if(['schedule','overview','lectures','trash','structure','editor'].includes(page))await base();await ({schedule:()=>AdminSchedule.planner({lectures,subjects,weeks}),overview:()=>AdminKit.overview({lectures,subjects,weeks}),lectures:materials,trash:materials,structure,editor,visitors,stats,help,about,'chat-moderation':()=>AdminModeration.open()}[page]||materials)();AdminStudio.enhance();if(page==='overview')mountSections();SiteControl.summary()}catch(e){$('#main').innerHTML=empty('Не удалось загрузить',(/extra_text|extra_images|lecture-extras/.test(e.message)?'Выполните SQL 07 из EXTRAS_UPDATE.html. Старые данные сохранятся.':/assignment_text/.test(e.message)?'Выполните SQL 06 из TASKS_UPDATE.html. Старые данные сохранятся.':/deleted_at|lecture_revisions|admin_material|schema cache/.test(e.message)?'Примените 05_admin_workspace.sql из ADMIN_UPDATE.html. Не запускайте заново 01_setup.sql.':errorText(e)),' <button class="btn" id="reload">Повторить</button>');$('#reload').onclick=()=>location.reload()}}
 
  document.querySelectorAll('[data-admin-logout]').forEach(b=>b.onclick=guard(async()=>{if(dirty&&!await confirmAction('Выйти без сохранения?','Несохранённые изменения будут потеряны.'))return;dirty=false;await DB.logout();loginScreen()}));
  window.addEventListener('session-lost',()=>{window.dispatchEvent(new Event('save-draft-now'));dirty=false;loginScreen('Сессия завершена. Войдите снова.')});

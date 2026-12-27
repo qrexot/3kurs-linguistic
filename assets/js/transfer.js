@@ -80,7 +80,7 @@ function requireTrue(ok){if(!ok)throw Error('invalid')}
 function signal(j,action,sdp=null){
  return DB.rpc('transfer_link',{p_action:action,p_room:j.code,p_key:j.secret,p_rev:j.rev||null,p_sdp:sdp});
 }
-function code(){return Array.from(crypto.getRandomValues(new Uint8Array(12)),n=>'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'[n%32]).join('')}
+function code(){let value;do{value=Array.from(crypto.getRandomValues(new Uint8Array(12)),n=>'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'[n%32]).join('')}while(value.startsWith('WB'));return value}
 function emit(j,type,data={}){check(j);j.dc.send(JSON.stringify({type,...data}))}
 function setPhase(j,phase){check(j);j.phase=phase;j.stamp=Date.now();render()}
 function metric(j,n){

@@ -2,6 +2,82 @@
 (async()=>{
  if(window.localRoutePending)return;
  const {$,esc,icon,date,number,toast,errorText,storage,empty}=App;
+ const sectionNames={"library":"Все лекции","subjects":"Предметы","archive":"Архив","chats":"Чаты","saved":"Избранное","vault":"Пароли и ключи","docs":"Документы","transfer":"Передача","together":"Вместе","privacy":"О сайте"};
+ let switches=null, pendingSwitches, lastCheck=0;
+ const closed=k=>switches?.[k]?.reason||'';
+ const navSelector='.side-nav a,.mobile-nav a,.side-bottom a,.mobile-more-links a';
+ function paintSwitches(){
+  document.body.classList.toggle('no-saving',!!closed('saved'));
+  document.querySelectorAll(navSelector).forEach(a=>{
+   const url=a.dataset.sectionUrl||a.getAttribute('href');
+   if(!url)return;
+   const key=resolvePage(url).page,reason=closed(key);
+   if(reason){
+    a.dataset.sectionUrl=url;a.removeAttribute('href');a.tabIndex=0;
+    a.setAttribute('aria-disabled','true');a.setAttribute('role','link');
+    a.setAttribute('aria-label',sectionNames[key]+'. Закрыто. '+reason);
+    a.dataset.sectionReason=reason;a.classList.remove('active');
+   }else if(a.dataset.sectionUrl){
+    a.href=url;delete a.dataset.sectionUrl;delete a.dataset.sectionReason;
+    for(const attr of ['aria-disabled','tabindex','title','role','aria-label'])a.removeAttribute(attr)
+   }
+  })
+ }
+ function blockedScreen(k){
+  const reason=closed(k);
+  document.title=sectionNames[k]+' — раздел закрыт';
+  $('#main').innerHTML='<section class="section-off" role="status">'+icon('lock')+'<h1>'+esc(sectionNames[k])+'</h1><strong>Раздел временно закрыт</strong><p>'+esc(reason)+'</p></section>';
+ }
+ function refreshSwitches(){
+  if(!pendingSwitches)pendingSwitches=DB.rpc('section_status').then(data=>{
+   if(!Object.keys(sectionNames).every(k=>typeof data?.[k]?.reason==='string'))throw Error('Не удалось проверить доступ к разделам');
+   const old=switches;switches=data;lastCheck=Date.now();
+   if(old&&Object.keys(sectionNames).every(k=>old[k].rev===data[k].rev))return;
+   document.body.classList.toggle('section-chats-off',!!closed('chats'));
+   paintSwitches();
+   if(!old)return;
+   const changed=k=>old[k]?.rev!==data[k].rev;
+   if(changed('transfer')&&closed('transfer'))window.TransferPage?.shutdown();
+   if(changed('chats')){chatWarmup=null;if(closed('chats'))window.Chats?.close()}
+   const catalog=['library','archive','subjects','saved'].some(changed);
+   if(catalog){catalogLoaded=false;favoritesLoaded=false;favoriteIds=[]}
+   if(changed(page)||(catalog&&['library','archive','subjects','saved','reader'].includes(page))){
+    locked=true;++navigationId;
+    if(page==='together')Together.leave();
+    if(page==='vault')VaultPage.close();
+    document.documentElement.classList.add('access-boot');location.reload()
+   }
+  }).finally(()=>pendingSwitches=null);
+  return pendingSwitches
+ }
+ const hint=document.createElement('div');hint.className='section-hint';hint.hidden=true;
+ let hintTimer;
+ function hideHint(){hint.hidden=true;clearTimeout(hintTimer)}
+ function showHint(a){
+  hideHint();(a.closest('dialog')||document.body).append(hint);
+  hint.textContent=a.dataset.sectionReason;hint.hidden=false;
+  const b=a.getBoundingClientRect();
+  hint.style.left=Math.max(8,Math.min(innerWidth-hint.offsetWidth-8,b.left))+'px';
+  hint.style.top=(b.bottom+hint.offsetHeight+12<innerHeight?b.bottom+6:b.top-hint.offsetHeight-6)+'px';
+  hintTimer=setTimeout(hideHint,4300)
+ }
+ for(const type of ['mouseover','focusin','click','auxclick','keydown'])document.addEventListener(type,e=>{
+  const a=e.target.closest?.('[data-section-url]');
+  if(!a||type==='keydown'&&!['Enter',' '].includes(e.key))return;
+  if(['click','auxclick','keydown'].includes(type)){e.preventDefault();e.stopImmediatePropagation()}
+  showHint(a)
+ },true);
+ for(const type of ['mouseout','focusout','scroll','resize'])window.addEventListener(type,hideHint,true);
+ const style=document.createElement('style');
+ style.textContent=`
+ body a[data-section-url]{color:#898989!important;filter:grayscale(1);opacity:.76;background:none!important;border-color:transparent!important;cursor:not-allowed!important;transform:none!important}
+ body a[data-section-url]::after,body.no-saving [data-save]{display:none!important}
+ .section-hint{position:fixed;z-index:2147483646;max-width:min(290px,92vw);padding:10px 14px;border-radius:11px;background:#302d2b;border:1px solid #514945;color:#eee7e1;font:13px/1.5 Inter,sans-serif;pointer-events:none;overflow-wrap:anywhere;box-shadow:0 8px 24px #0004}
+ body .shell #main:has(.section-off){display:grid;place-items:center;min-height:55vh;overflow:auto}
+ .section-off{text-align:center;padding:32px;max-width:480px;overflow-wrap:anywhere}
+ .section-off svg{width:32px;height:32px;color:#da9373}
+ .section-off h1{margin:18px 0}.section-off p{margin-top:8px;color:var(--muted)}
+ `;document.head.append(style);
  function resolvePage(urlStr=location.href){
   try{
    const u=new URL(urlStr,location.href),vp=u.searchParams.get('view');
@@ -34,7 +110,7 @@
  let subjects=[],weeks=[],lectures=[],profile=null,deviceId=null,currentIp='',selected=params.get('subject')||'',search='',current=null,mode='lecture',poll=null,tracking=null,accessExpiry=null,activity=Date.now(),hiddenAt=0,locked=false,accessReady=false;
  let copyDisabled=false;
  let pdfModule=null;
- const pdfSubject=()=>accessReady&&!locked&&((page==='library')||(page==='archive'))&&selected
+ const pdfSubject=()=>!closed(page)&&accessReady&&!locked&&((page==='library')||(page==='archive'))&&selected
   ?subjects.find(subject=>subject.id===selected&&!!subject.archived_at===(page==='archive')):null;
  const pdfVisible=()=>!!pdfSubject();
  const pdfAllowed=()=>pdfVisible()&&!copyDisabled;
@@ -93,6 +169,7 @@
  let favoriteIds=[],favoriteRequest=null,favoritesLoaded=false;
  const favorites=()=>favoriteIds;
  function loadFavorites(){
+  if(closed('saved'))return Promise.resolve(false);
   if(favoritesLoaded)return Promise.resolve(true);
   if(!favoriteRequest)favoriteRequest=DB.rpc('lecture_favorites_v1').then(ids=>{
    if(locked||!Array.isArray(ids))return false;
@@ -135,7 +212,7 @@
   const b=document.querySelector('.topbar .crumb b');if(b)b.textContent=titles[p]||'Все лекции';
   const section=p==='reader'?(subjectArchived(current?.subject_id)?'archive':'library'):p;
   document.querySelectorAll('.side-nav a, .mobile-nav a, .side-bottom a, .mobile-more-links a').forEach(a=>{
-   const href=a.getAttribute('href')||'';
+   const href=a.dataset.sectionUrl||a.getAttribute('href')||'';
    const active=resolvePage(href).page===section;
    a.classList.toggle('active',!!active);
    if(active)a.setAttribute('aria-current','page');else a.removeAttribute('aria-current');
@@ -159,7 +236,7 @@
  }
  async function fetchCatalog(){
   const loaded=await Promise.all([
-   DB.select('subjects','select=*&order=sort_order.asc,name.asc'),
+   closed('subjects')?DB.rpc('section_labels'):DB.select('subjects','select=*&order=sort_order.asc,name.asc'),
    DB.select('weeks','select=*&order=sort_order.desc,starts_on.desc'),
    pagedPublished('lecture_catalog_compact','*'),loadFavorites()
   ]);
@@ -205,6 +282,7 @@
    !matchMedia('(prefers-reduced-motion: reduce)').matches&&!!$('.mobile-nav')?.getClientRects().length
  }
  function warmChats(){
+  if(!switches||closed('chats'))return;
   if(!accessReady||locked||page==='chats'||chatWarmup)return;
   const pending=Chats.prepare();
   chatWarmup=pending;
@@ -266,7 +344,9 @@
   const chatPeer=pop?history.state?.chatPeer:null;
   let outgoing=null;
   try{
-   const [,content]=await Promise.all([
+   if(Date.now()-lastCheck>3000)await refreshSwitches();
+   if(request!==navigationId||locked)return;
+   const [,content]=closed(nextPage)?[]:await Promise.all([
     ['chats','vault','docs','transfer','together'].includes(nextPage)?null:loadCatalog(),
     nextPage==='privacy'?loadAbout().then(info=>({info}),error=>({error})):
     nextPage==='chats'?prepareChatRoute(chatPeer):null
@@ -299,13 +379,14 @@
    routePath=target.pathname+target.search;
    selected=params.get('subject')||'';
    document.body.dataset.page=page;
-   updateChrome(page);
+   updateChrome(page);paintSwitches();
    if(deviceId)DB.rpc('record_navigation',{p_device_id:deviceId,p_page:page}).catch(()=>{});
    if(page!=='reader')document.body.classList.remove('reading-focus');
 
    cancelWeather?.();
    pdfModule?.closeSubjectPdf();
-   if(page==='subjects')subjectPage();
+   if(closed(page))blockedScreen(page);
+   else if(page==='subjects')subjectPage();
    else if(page==='reader')await reader(lecture);
    else if(page==='privacy')await privacy(content);
    else if(page==='together')Together.open($('#main'));
@@ -315,7 +396,7 @@
    else if(page==='chats')await Chats.open(main,content);
    else library();
    if(request!==navigationId||locked){if(outgoing&&routeMotion===outgoing)stopRouteMotion();return}
-   if(page==='library'||page==='saved'||page==='archive')UI.restoreList(true);
+   if(!closed(page)&&(page==='library'||page==='saved'||page==='archive'))UI.restoreList(true);
    else if(page!=='reader')window.scrollTo({top:0,behavior:'instant'});
    if(animate){
     const incoming=paintRouteMotion(main,[{opacity:.38,transform:'translateX('+(-offset)+'px)'},{opacity:1,transform:'translateX(0px)'}],{duration:190,easing:'cubic-bezier(.22,.65,.28,1)'});
@@ -626,7 +707,8 @@
    return;
   }
   const l=current, archived=subjectArchived(l.subject_id);
-  updateChrome('reader');
+  if(closed(archived?'archive':'library'))return blockedScreen(archived?'archive':'library');
+  updateChrome('reader');paintSwitches();
   document.title=l.title+' — материалы занятий';
   $('#main').innerHTML=`<a class="back-link" href="${archived?'index.html?view=archive':'index.html'}">${icon('back')} ${archived?'В архив':'Все лекции'}</a><div class="read-layout"><article><header class="reader-head"><span class="badge">${esc(sub(l.subject_id))}</span>${archived?'<span class="badge archived-reader-badge">Архив</span>':''}<h1>${esc(l.title)}</h1>${meta(l)}</header><div class="reader-controls"><div class="tabs" role="tablist" aria-label="Версия транскрипции"><button role="tab" id="tab-lecture" aria-controls="reading-text" aria-selected="true" data-mode="lecture" class="active">Лекция</button>${singleLecture(l)?'':`<button role="tab" id="tab-full" aria-controls="reading-text" aria-selected="false" data-mode="full">Полная транскрипция</button><button role="tab" id="tab-assignment" aria-controls="reading-text" aria-selected="false" data-mode="assignment">Задание</button><button role="tab" id="tab-extra" aria-controls="reading-text" aria-selected="false" data-mode="extra">Доп. материал</button>`}</div><div class="reader-tools"><button class="icon-btn" id="font-down" aria-label="Уменьшить текст">A-</button><button class="icon-btn" id="font-up" aria-label="Увеличить текст">A+</button><button class="icon-btn save-reader ${favorites().includes(l.id)?'saved':''}" data-save="${esc(l.id)}" aria-label="В избранное">${icon('star')}</button></div></div><div class="copy-text-bar"><span id="copy-version-label">Текст лекции</span><button class="btn" id="copy-reading" type="button"><svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="8" y="8" width="12" height="12" rx="2"/><path d="M5 16H4V6a2 2 0 0 1 2-2h10v1"/></svg><span>Скопировать текст</span></button><span id="copy-status" class="sr-only" role="status" aria-live="polite"></span></div><div class="prose" id="reading-text" role="tabpanel" aria-labelledby="tab-lecture" tabindex="0"></div><div class="reading-end spread"><span>Конец материала</span><button class="btn ghost" id="scroll-top">Наверх</button></div></article><aside class="toc"><details open><summary>В этой лекции</summary><nav id="toc-links" aria-label="Оглавление"></nav></details></aside></div><div class="related-lectures" id="related-lectures" aria-label="Другие лекции по предмету"></div><div class="progress" id="reading-progress"></div>`;
   const related=lectures.filter(x=>x.subject_id===l.subject_id&&x.id!==l.id).slice(0,2);
@@ -868,9 +950,13 @@
   if(profile.blocked){lock();return}
   try{await track()}catch(e){if(/blocked|access_denied/.test(e.message)){lock();return}toast('Связь со статистикой временно недоступна.')}
   if(locked)return;
+  await refreshSwitches();
+  if(locked)return;
   accessReady=true;
+  const pollSections=()=>{if(!locked&&(!document.hidden||['transfer','together','chats'].includes(page)))refreshSwitches().catch(()=>{})};
+  setInterval(pollSections,10000);document.addEventListener('visibilitychange',pollSections);
 
-  if(!['chats','vault','docs','transfer','together'].includes(page))await loadCatalog();
+  if(!closed(page)&&!['chats','vault','docs','transfer','together'].includes(page))await loadCatalog();
   if(locked)return;
   // Do not persist lecture text in browser storage.
 
@@ -909,7 +995,8 @@
   window.addEventListener('online',checkReaderAccess);
 
   if(!cached){
-   if(page==='subjects')subjectPage();
+   if(closed(page))blockedScreen(page);
+   else if(page==='subjects')subjectPage();
    else if(page==='reader')await reader();
    else if(page==='privacy')await privacy();
    else if(page==='together')Together.open($('#main'));
@@ -1000,7 +1087,7 @@
   const x=touch.clientX-swipe.x,y=touch.clientY-swipe.y;
   if(Math.abs(x)<Math.max(64,Math.min(104,innerWidth*.18))||Math.abs(x)<Math.abs(y)*1.5)return;
   const destination=swipeTarget(x);
-  if(destination)void navigateTo(destination.href,{swipe:Math.sign(x)});
+  if(destination?.hasAttribute("href"))void navigateTo(destination.href,{swipe:Math.sign(x)});
  },{passive:true});
  swipeSurface.addEventListener('touchcancel',()=>{sectionSwipe=null},{passive:true});
 

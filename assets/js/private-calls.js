@@ -492,7 +492,7 @@ let remoteScreen=false, previousTitle='', ringNodes=[];
  }
  let nextTimer;
  function schedule(ms){clearTimeout(nextTimer);if(!stopped)nextTimer=setTimeout(tick,ms)}
- async function tick(){if(polling||working){schedule(500);return}if(!DB.session){if(call)cleanup();schedule(5000);return}polling=true;let peer=binding?.peer;try{const previous=call?.id;let x=await rpc();if(working||previous!==call?.id)return;if(peer===binding?.peer){status=x;paintStatus()}if(x.call){if(call&&call.id!==x.call.id)cleanup();call=x.call;render();await handleSignals(x)}else if(call){cleanup();showNotice('Вызов завершён.')}else if(!x.me&&overlay)cleanup();const recovered=failures>=3;failures=outageAt=0;if(recovered&&call)render()}catch(e){outageAt||=Date.now();
+ async function tick(){if(document.body.classList.contains('section-chats-off')){if(call||overlay)cleanup();schedule(4000);return}if(polling||working){schedule(500);return}if(!DB.session){if(call)cleanup();schedule(5000);return}polling=true;let peer=binding?.peer;try{const previous=call?.id;let x=await rpc();if(working||previous!==call?.id)return;if(peer===binding?.peer){status=x;paintStatus()}if(x.call){if(call&&call.id!==x.call.id)cleanup();call=x.call;render();await handleSignals(x)}else if(call){cleanup();showNotice('Вызов завершён.')}else if(!x.me&&overlay)cleanup();const recovered=failures>=3;failures=outageAt=0;if(recovered&&call)render()}catch(e){outageAt||=Date.now();
  if(++failures>=3){
    status={};paintStatus();
    if(call){
