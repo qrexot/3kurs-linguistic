@@ -1,0 +1,51 @@
+/* Voice lab */
+.vl-dialog,#owner-login{color-scheme:dark;color:#f7f2ed;background:#21201f;border:1px solid #443f3c;border-radius:21px;width:min(438px,calc(100vw - 26px));max-height:calc(100dvh - 30px);overflow:auto;box-shadow:0 24px 90px #0008;padding:0;margin:auto;overscroll-behavior:contain}
+.vl-dialog::backdrop,#owner-login::backdrop{background:#0b0a09c9;backdrop-filter:blur(6px)}
+#owner-login .owner-modal-card{border:none;background:#21201f;border-radius:0;box-shadow:none}
+#owner-login .owner-card-header{display:flex;align-items:center;min-height:0;padding:28px 26px 22px;background:#252321;border-bottom:1px solid #3b3734}
+#owner-login .owner-illustration{display:none}
+#owner-login .owner-brand{width:100%;max-width:none;display:grid;gap:17px}
+#owner-login .owner-eyebrow,.vl-top small{display:flex;align-items:center;gap:10px;color:#e1a386;font:650 10px/1.35 var(--font-ui,system-ui);letter-spacing:.12em;text-transform:uppercase;margin:0}
+#owner-login .owner-eyebrow span{display:grid;place-items:center;width:32px;height:32px;border:1px solid #65493b;border-radius:10px;background:#382d27;transform:none}
+#owner-login .owner-eyebrow svg{width:17px;height:17px}
+#owner-login #owner-title,.vl-dialog h2{color:#faf4ef;font:600 clamp(22px,6vw,29px)/1.24 Literata,Georgia,serif;margin:0;max-width:none;letter-spacing:-.04em;text-wrap:balance}
+#owner-login .owner-close,.vl-top button{width:34px;height:34px;display:grid;place-items:center;border-radius:10px;border:1px solid #48433f;color:#cfc7c0;background:#2c2a28;top:26px;right:24px}
+#owner-login .owner-panel-form{padding:23px 26px 21px;gap:18px}
+#owner-login input{border-radius:11px;height:48px;background:#191918;font-size:16px}
+#owner-login .owner-message:empty{display:none}
+#owner-login .owner-submit,.vl-dialog .vl-record{background:#e59876;color:#221712;border-radius:11px;font-weight:650;min-height:48px;width:100%;margin:2px 0 0;border:0}
+#owner-login .owner-recover-link,#owner-login .owner-recovery-back{margin:0 auto;color:#dfaa92;font-weight:500}
+.vl-dialog{padding:23px 25px;font:14px/1.45 var(--font-ui,system-ui);box-sizing:border-box}
+.vl-dialog button,.vl-open,.vl-stats button{cursor:pointer;font:inherit;color:inherit;border:0;background:none}
+.vl-top,.vl-dialog label,.vl-stats{display:flex;justify-content:space-between;align-items:center;gap:10px}
+.vl-top button{font-size:20px;line-height:1}
+.vl-dialog h2{margin:9px 0}
+.vl-dialog p,.vl-dialog label small,.vl-dialog footer{display:block;color:#bcb6b0;font-size:12px;line-height:1.55;font-weight:400;margin:6px 0 12px}
+.vl-dialog footer{margin:12px 0 0;text-align:center}
+.vl-dialog label{font-weight:600;margin-top:15px}
+.vl-dialog label small{margin:3px 0 0}
+.vl-dialog output,.vl-dialog a,.vl-dialog .vl-note{color:#eeac8c}
+.vl-meter{height:8px;border-radius:8px;overflow:hidden;background:#403c38}
+.vl-meter i{display:block;height:100%;width:0;transition:width .08s linear}
+.vl-dialog input[type=range]{width:100%;margin:10px 0 0;accent-color:#e59876}
+.vl-dialog input[type=checkbox]{appearance:none;cursor:pointer;width:40px;flex:none;background:#595450;padding:3px;border:0;border-radius:22px;margin:0}
+.vl-dialog input[type=checkbox]:before{content:'';display:block;background:#fff;border-radius:50%;height:18px;width:18px}
+.vl-dialog input:checked{background:#cf7854}
+.vl-dialog input:checked:before{transform:translateX(16px)}
+.vl-modes{display:flex;background:#181817;padding:4px;border-radius:12px;margin:20px 0 12px}
+.vl-modes button{flex:1;font-size:12px;padding:10px 0;border-radius:9px}
+.vl-modes [aria-pressed=true]{background:#39302b;color:#f1b296}
+.vl-results>div{padding:10px 0;border-top:1px solid #403b38;font-size:13px}
+.vl-results audio{display:block;width:100%;height:38px;margin:8px 0}
+.vl-results button{float:right;color:#efac89}
+.vl-dialog button:hover,#owner-login button:hover{filter:brightness(1.12)}
+.pc-starts .vl-open{width:34px;height:34px;color:#dfa084;border-radius:9px}
+.pc-starts .vl-open:hover{background:#47362e}
+.vl-stats{margin:12px auto 0;max-width:475px;padding:10px;border:1px solid #403c39;background:#191918;border-radius:14px;font-size:12px;color:#cfc8c4}
+.vl-stats span{display:grid;gap:3px;text-align:center;flex:1;font-size:11px}
+.vl-stats time{font-size:13px;font-variant-numeric:tabular-nums}
+.vl-stats button{background:#322c28;color:#edb198;border-radius:9px;padding:10px}
+.vl-stats .speaking{color:#9edabd}
+.pc-window .pc-letter.vl-on{box-shadow:0 0 0 3px #8cc4aa,0 0 0 9px #8cc4aa20}
+.vl-dialog [hidden],.vl-stats[hidden],.wide .vl-stats{display:none!important}
+@media(max-width:480px){.vl-dialog,#owner-login .owner-panel-form,#owner-login .owner-card-header{padding:18px}#owner-login .owner-close{top:17px;right:17px}.pc-starts .vl-open{width:29px}.vl-stats{gap:4px;padding:7px}.vl-stats button{font-size:11px;padding:9px 6px}}

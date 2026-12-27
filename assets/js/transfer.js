@@ -769,5 +769,20 @@ function shutdown(){hiddenCount=0;root=null;cap=0;zipMode=false;queue=[];destina
 window.addEventListener('pagehide',shutdown);
 window.addEventListener('pageshow',e=>{if(e.persisted&&document.body.dataset.page==='transfer')location.reload()});
 window.addEventListener('session-lost',shutdown);
-return {open,shutdown,leave(){root=null}};
+async function voice(file){
+ if(job)throw Error('busy');
+ const user=await DB.rpc('transfer_link',{p_action:'identity'});
+ if(job)throw Error('busy');
+ owner=user.id;db??=await openDB();
+ if(job)throw Error('busy');
+ sharing=false;start(file);
+ const j=job;
+ for(let n=0;n<300&&j&&job===j;n++){
+  if(j.phase==='code')return j.code;
+  await wait(100)
+ }
+ if(j&&job===j)end(j,'');
+ throw Error('unavailable')
+}
+return {open,shutdown,voice,leave(){root=null}};
 })();
