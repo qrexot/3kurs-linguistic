@@ -53,21 +53,63 @@
         <label>${icon('search')}<input type="search" id="find-subject" placeholder="Найти предмет" aria-label="Найти предмет"></label>
         <span id="subjects-badge" role="status"></span>
       </div>
-      <p hidden id="no-subject-match">Предметы не найдены. Попробуйте другое название.</p>
+      <div class="term-tools"><select id="term-scope" aria-label="Список предметов"><option value="active">Текущие</option><option value="past">Архив</option></select><label><input id="term-all" type="checkbox">Выбрать все</label><button class="btn primary" id="term-go" disabled>В архив</button></div>
+      <p hidden id="no-subject-match">Нет предметов в этой выборке.</p>
       <div id="subjects-list" class="structure-items-list"></div>
     </section>
 
 
   </div>`;
 
+  const scope=$('#term-scope'),all=$('#term-all'),action=$('#term-go');
+  const boxes=()=>Array.from(document.querySelectorAll('#subjects-list [data-pick]'));
+  const visibleBoxes=()=>boxes().filter(b=>!b.closest('.structure-item').hidden);
+  const picked=()=>visibleBoxes().filter(b=>b.checked).map(b=>subjects.find(s=>s.id===b.dataset.pick));
+  function syncPicks(){
+   const n=picked().length,m=visibleBoxes().length;
+   all.checked=!!m&&n===m;all.indeterminate=n>0&&n<m;all.disabled=!m;
+   action.disabled=!n;action.textContent=(scope.value==='past'?'Назначить семестр':'В архив')+(n?' · '+n:'');
+  }
+  all.onchange=()=>{visibleBoxes().forEach(b=>b.checked=all.checked);syncPicks()};
+  scope.onchange=()=>{boxes().forEach(b=>b.checked=false);filterSubjects()};
+  function assign(rows){
+   if(!rows.length)return;
+   const now=new Date(),one=rows[0],year=one.academic_year||now.getFullYear()-(now.getMonth()<8?1:0);
+   const dlg=document.createElement('dialog');dlg.className='term-modal';dlg.setAttribute('aria-labelledby','term-title');
+   const ids=new Set(rows.map(s=>s.id)),n=lectures.filter(l=>!l.deleted_at&&ids.has(l.subject_id)).length;
+   dlg.innerHTML=`<form><div class="term-head"><small>АРХИВ ПРЕДМЕТОВ</small><button type="button" aria-label="Закрыть">×</button></div>
+   <h2 id="term-title">${one.archived_at?'Изменить семестр':'Завершить семестр'}</h2>
+   <p>${rows.length} ${plural(rows.length,'предмет','предмета','предметов')} · ${n} ${plural(n,'материал','материала','материалов')}</p>
+   <div class="term-review">${rows.map(s=>'<div>'+esc(s.name)+'</div>').join('')}</div>
+   <label for="term-year">Учебный год</label><select id="term-year">${Array.from({length:20},(_,i)=>now.getFullYear()+3-i).concat(year).filter((y,i,arr)=>arr.indexOf(y)===i).map(y=>'<option value="'+y+'" '+(y===year?'selected':'')+'>'+y+' / '+(y+1)+'</option>').join('')}</select>
+   <fieldset><legend>Семестр</legend>${[1,2].map(t=>'<label><input type="radio" name="term" value="'+t+'" '+(t===(one.semester||((now.getMonth()>=1&&now.getMonth()<8)?2:1))?'checked':'')+'><span>'+t+'-й семестр</span></label>').join('')}</fieldset>
+   <p>${one.archived_at?'Материалы будут сгруппированы в выбранном семестре.':'Предметы исчезнут из текущего списка. Лекции сохранятся в архиве для чтения.'}</p>
+   <div role="alert"></div><button class="btn primary" type="submit">${one.archived_at?'Сохранить':'Перенести в архив'}</button></form>`;
+   document.body.append(dlg);const f=dlg.querySelector('form'),submit=f.querySelector('[type=submit]'),cancel=f.querySelector('button'),error=f.querySelector('[role=alert]');
+   dlg.onclose=()=>dlg.remove();cancel.onclick=()=>dlg.close();dlg.oncancel=e=>{if(submit.disabled)e.preventDefault()};
+   f.onsubmit=async e=>{
+    e.preventDefault();if(submit.disabled)return;
+    submit.disabled=cancel.disabled=true;error.textContent='';
+    try{
+     await DB.rpc('admin_archive_term',{p_year:Number(f.querySelector('select').value),p_term:Number(f.elements.term.value),p_rows:rows.map(({id,archived_at,academic_year,semester})=>({id,archived_at,academic_year,semester}))});
+    }catch(ex){
+     error.textContent=/23505|duplicate|unique/i.test(ex.message)?'В этом семестре уже есть предмет с таким названием.':/conflict/.test(ex.message)?'Список изменился. Обновите страницу.':'Не удалось сохранить. Проверьте соединение и повторите.';
+     submit.disabled=cancel.disabled=false;return
+    }
+    dlg.close();scope.value='past';$('#find-subject').value='';
+    try{await base();draw();toast('Архив обновлён')}catch{location.reload()}
+   };
+   dlg.showModal()
+  }
+  action.onclick=()=>assign(picked());
   const filterSubjects=()=>{
     const match=$('#find-subject').value.trim().toLowerCase().replaceAll('ё','е');
     let visible=0;
     for(const row of document.querySelectorAll('#subjects-list .structure-item')){
-      row.hidden=!row.querySelector('.structure-item-title').textContent.toLowerCase().replaceAll('ё','е').includes(match);
-      if(!row.hidden)visible++;
+      row.hidden=row.classList.contains('subject-archived')!==(scope.value==='past')||!row.querySelector('.structure-item-title').textContent.toLowerCase().replaceAll('ё','е').includes(match);
+      if(!row.hidden)visible++;else row.querySelector('[data-pick]').checked=false;
     }
-    $('#subjects-badge').textContent=match?visible+' из '+subjects.length:'Всего '+subjects.length;
+    $('#subjects-badge').textContent='Показано · '+visible;syncPicks();
     $('#no-subject-match').hidden=visible>0||!subjects.length;
   };
   $('#find-subject').oninput=filterSubjects;
@@ -76,30 +118,31 @@
     $('#subjects-list').innerHTML=subjects.map(s=>{
       const cnt=lectures.filter(l=>!l.deleted_at&&l.subject_id===s.id).length;
       return `<div class="structure-item ${s.archived_at?'subject-archived':''}" id="sub-item-${s.id}">
-        <div class="structure-item-info">
+        <div class="term-info"><input type="checkbox" data-pick="${s.id}" aria-label="Выбрать ${esc(s.name)}"><div class="structure-item-info">
           <strong class="structure-item-title">${esc(s.name)}</strong>
           <span class="structure-item-count">${cnt} ${plural(cnt,'материал','материала','материалов')}</span>
-          ${s.archived_at?'<span class="structure-item-count">Предмет завершён · Только чтение</span>':''}
+          ${s.archived_at?'<span class="structure-item-count">'+(s.academic_year?s.academic_year+' / '+(s.academic_year+1)+' · '+s.semester+'-й семестр':'Семестр не указан')+'</span>':''}
         </div>
-        <div class="structure-item-actions">
-          <button class="btn ghost btn-sm" data-archive-sub="${s.id}" type="button">${icon(s.archived_at?'out':'lock')} <span>${s.archived_at?'Возобновить':'Закрыть'}</span></button>
+        </div><div class="structure-item-actions">
+          <button class="btn ghost btn-sm" data-archive-sub="${s.id}" type="button">${icon(s.archived_at?'out':'lock')} <span>${s.archived_at?'Возобновить':'В архив'}</span></button>
           <button class="btn ghost btn-sm" data-edit-sub="${s.id}" type="button" aria-label="Изменить ${esc(s.name)}"><svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round" aria-hidden="true"><path d="M4 16 16 4a2.8 2.8 0 0 1 4 4L8 20l-5 1zM14 6l4 4"/></svg><span>Изменить</span></button>
           <button class="btn ghost btn-sm btn-icon-only text-danger" data-del-sub="${s.id}" type="button" aria-label="Удалить ${esc(s.name)}" title="Удалить предмет"><svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" aria-hidden="true"><path d="M3 6h18 M9 6V3h6v3 M5 6l1 14h12l1-14 M10 10v6 M14 10v6"/></svg></button>
         </div>
       </div>`;
     }).join('')||'<p class="muted small">Добавьте первый предмет выше.</p>';
 
+    boxes().forEach(b=>b.onchange=syncPicks);
     filterSubjects();
     document.querySelectorAll('[data-archive-sub]').forEach(button=>button.onclick=guard(async()=>{
       const subject=subjects.find(s=>s.id===button.dataset.archiveSub);
-      const close=!subject.archived_at;
+      const close=!subject.archived_at;if(close)return assign([subject]);
       if(!await confirmAction(close?'Закрыть предмет?':'Возобновить предмет?',close?'«'+subject.name+'» будет доступен только для чтения.':'В «'+subject.name+'» снова можно будет добавлять и редактировать лекции.'))return;
       busy(button,true);
       try{
         await DB.rpc('admin_set_subject_archive',{p_subject:subject.id,p_archived:close,p_expected_at:subject.archived_at??null});
         await base();draw();toast(close?'Предмет закрыт':'Предмет возобновлён');
       }catch(error){
-        if(error.message==='subject_archive_conflict'){await base();draw();toast('Статус уже изменился. Проверьте список.');return}
+        if(/23505|unique|duplicate/i.test(error.message)){toast('Уже есть текущий предмет с таким названием.');return}if(error.message==='subject_archive_conflict'){await base();draw();toast('Статус уже изменился. Проверьте список.');return}
         throw error;
       }finally{busy(button,false)}
     }));
