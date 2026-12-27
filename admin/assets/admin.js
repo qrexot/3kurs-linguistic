@@ -74,27 +74,43 @@
   scope.onchange=()=>{boxes().forEach(b=>b.checked=false);filterSubjects()};
   function assign(rows){
    if(!rows.length)return;
-   const now=new Date(),one=rows[0],year=one.academic_year||now.getFullYear()-(now.getMonth()<8?1:0);
+   const now=new Date(),one=rows[0],currentYear=now.getFullYear()-(now.getMonth()<8?1:0);
+   let year=one.academic_year||currentYear;
    const dlg=document.createElement('dialog');dlg.className='term-modal';dlg.setAttribute('aria-labelledby','term-title');
    const ids=new Set(rows.map(s=>s.id)),n=lectures.filter(l=>!l.deleted_at&&ids.has(l.subject_id)).length;
-   dlg.innerHTML=`<form><div class="term-head"><small>АРХИВ ПРЕДМЕТОВ</small><button type="button" aria-label="Закрыть">×</button></div>
-   <h2 id="term-title">${one.archived_at?'Изменить семестр':'Завершить семестр'}</h2>
-   <p>${rows.length} ${plural(rows.length,'предмет','предмета','предметов')} · ${n} ${plural(n,'материал','материала','материалов')}</p>
-   <div class="term-review">${rows.map(s=>'<div>'+esc(s.name)+'</div>').join('')}</div>
-   <label for="term-year">Учебный год</label><select id="term-year">${Array.from({length:20},(_,i)=>now.getFullYear()+3-i).concat(year).filter((y,i,arr)=>arr.indexOf(y)===i).map(y=>'<option value="'+y+'" '+(y===year?'selected':'')+'>'+y+' / '+(y+1)+'</option>').join('')}</select>
-   <fieldset><legend>Семестр</legend>${[1,2].map(t=>'<label><input type="radio" name="term" value="'+t+'" '+(t===(one.semester||((now.getMonth()>=1&&now.getMonth()<8)?2:1))?'checked':'')+'><span>'+t+'-й семестр</span></label>').join('')}</fieldset>
-   <p>${one.archived_at?'Материалы будут сгруппированы в выбранном семестре.':'Предметы исчезнут из текущего списка. Лекции сохранятся в архиве для чтения.'}</p>
-   <div role="alert"></div><button class="btn primary" type="submit">${one.archived_at?'Сохранить':'Перенести в архив'}</button></form>`;
+   const arrow='<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m14 6-6 6 6 6"/></svg>';
+   dlg.innerHTML=`<form>
+    <div class="term-head"><h2 id="term-title">${one.archived_at?'Изменить семестр':'Перенос в архив'}</h2><button type="button" aria-label="Закрыть"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"><path d="M6 6l12 12M18 6 6 18"/></svg></button></div>
+    <details class="term-selection"><summary>${rows.length} ${plural(rows.length,'предмет','предмета','предметов')} · ${n} ${plural(n,'материал','материала','материалов')}${arrow}</summary>
+    <div class="term-review">${rows.map(s=>'<div>'+esc(s.name)+'</div>').join('')}</div></details>
+    <div class="term-year-label">Учебный год <button type="button" id="term-current">Текущий год</button></div>
+    <div class="term-step"><button type="button" aria-label="Предыдущий учебный год">${arrow}</button><output aria-live="polite" id="term-year"></output><button type="button" aria-label="Следующий учебный год">${arrow}</button></div>
+    <fieldset><legend>Семестр</legend>${[1,2].map(t=>'<label><input type="radio" name="term" value="'+t+'" '+(t===(one.semester||((now.getMonth()>=1&&now.getMonth()<8)?2:1))?'checked':'')+'><span>'+t+'-й семестр</span><small></small></label>').join('')}</fieldset>
+    <p class="term-caption">${one.archived_at?'Все выбранные предметы будут перенесены в один семестр.':'Предметы исчезнут из текущего списка. Лекции останутся доступны в архиве.'}</p>
+    <div role="alert"></div><button class="btn primary" type="submit"></button></form>`;
    document.body.append(dlg);const f=dlg.querySelector('form'),submit=f.querySelector('[type=submit]'),cancel=f.querySelector('button'),error=f.querySelector('[role=alert]');
+   const [prev,next]=f.querySelectorAll('.term-step button'),reset=f.querySelector('#term-current');
+   function paintYear(value){
+    year=Math.max(1900,Math.min(2199,value));
+    f.querySelector('#term-year').textContent=year+' — '+(year+1);
+    prev.disabled=year===1900;next.disabled=year===2199;reset.disabled=year===currentYear;
+    reset.textContent=reset.disabled?'Текущий':'Вернуть текущий';
+    const seasons=['Осень '+year,'Весна '+(year+1)];
+    f.querySelectorAll('fieldset small').forEach((el,i)=>el.textContent=seasons[i]);
+    submit.textContent=(one.archived_at?'Сохранить':'В архив')+' · '+seasons[Number(f.elements.term.value)-1].toLowerCase();
+    error.textContent=''
+   }
+   prev.onclick=()=>paintYear(year-1);next.onclick=()=>paintYear(year+1);reset.onclick=()=>paintYear(currentYear);
+   f.onchange=()=>paintYear(year);paintYear(year);
    dlg.onclose=()=>dlg.remove();cancel.onclick=()=>dlg.close();dlg.oncancel=e=>{if(submit.disabled)e.preventDefault()};
    f.onsubmit=async e=>{
     e.preventDefault();if(submit.disabled)return;
-    submit.disabled=cancel.disabled=true;error.textContent='';
+    submit.disabled=cancel.disabled=true;f.inert=true;error.textContent='';
     try{
-     await DB.rpc('admin_archive_term',{p_year:Number(f.querySelector('select').value),p_term:Number(f.elements.term.value),p_rows:rows.map(({id,archived_at,academic_year,semester})=>({id,archived_at,academic_year,semester}))});
+     await DB.rpc('admin_archive_term',{p_year:year,p_term:Number(f.elements.term.value),p_rows:rows.map(({id,archived_at,academic_year,semester})=>({id,archived_at,academic_year,semester}))});
     }catch(ex){
      error.textContent=/23505|duplicate|unique/i.test(ex.message)?'В этом семестре уже есть предмет с таким названием.':/conflict/.test(ex.message)?'Список изменился. Обновите страницу.':'Не удалось сохранить. Проверьте соединение и повторите.';
-     submit.disabled=cancel.disabled=false;return
+     f.inert=false;submit.disabled=cancel.disabled=false;return
     }
     dlg.close();scope.value='past';$('#find-subject').value='';
     try{await base();draw();toast('Архив обновлён')}catch{location.reload()}

@@ -21,11 +21,37 @@ dialog.term-modal{width:min(440px,calc(100% - 24px));max-height:90dvh;overflow:a
 .term-review div+div{border-top:1px solid #34312f}
 .term-modal label,.term-modal legend{font-size:13px;font-weight:600}
 .term-modal select,.term-modal .btn{display:block;width:100%;margin-top:8px;min-height:46px}
-.term-modal fieldset{display:flex;gap:8px;border:none;margin:16px 0;padding:0;min-width:0}
-.term-modal legend{padding:0;margin-bottom:8px}
-.term-modal fieldset label{flex:1;display:flex;gap:7px;justify-content:center;align-items:center;min-height:46px;border-radius:11px;border:1px solid #45413f;cursor:pointer}
-.term-modal fieldset label:has(:checked){background:#392d27;border-color:#b57558;color:#f3b697}
-.term-modal input[type=radio]{width:16px;height:16px;margin:0;accent-color:#e79c79;appearance:auto}
+.term-modal .term-head h2{margin:0;font-size:clamp(21px,5vw,26px)}
+.term-modal button[type=button]{display:grid;place-items:center;cursor:pointer;padding:0;color:#e6ddd7}
+.term-modal button:disabled{cursor:default}
+.term-selection{margin:16px 0 22px;border-bottom:1px solid #403c39;padding-bottom:16px}
+.term-selection summary{display:flex;align-items:center;gap:6px;cursor:pointer;font-size:14px;color:#dfaa91;list-style:none;width:fit-content}
+.term-selection summary::-webkit-details-marker{display:none}
+.term-selection summary svg{transform:rotate(-90deg)}
+.term-selection[open] summary svg{transform:rotate(90deg)}
+.term-modal .term-review{margin:12px 0 0}
+.term-year-label,.term-modal legend{font-size:13px;font-weight:600;color:#e4ded9}
+.term-year-label{display:flex;align-items:center;justify-content:space-between}
+.term-modal #term-current{color:#f1a681;background:transparent;border:none;font-size:12px;font-weight:500;padding:5px 0}
+.term-modal #term-current:disabled{color:#aba59f}
+.term-step{display:grid;grid-template-columns:42px 1fr 42px;align-items:center;border:1px solid #45403c;background:#191918;border-radius:14px;padding:5px;margin-top:7px}
+.term-step output{font:600 18px/1.4 var(--font-ui,system-ui);text-align:center;font-variant-numeric:tabular-nums}
+.term-step button{width:42px;height:42px;border-radius:10px;background:#2d2b29;border:1px solid #413d39}
+.term-step button:last-child svg{transform:rotate(180deg)}
+.term-step button:disabled{opacity:.4}
+.term-modal fieldset{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;border:0;margin:20px 0;padding:0;min-width:0}
+.term-modal legend{padding:0;margin-bottom:10px}
+.term-modal fieldset label{display:grid;gap:6px;position:relative;padding:16px 12px;cursor:pointer;border:1px solid #45413f;border-radius:14px;background:#1d1c1b;font-size:14px}
+.term-modal fieldset small{font-size:13px;font-weight:400;color:#bfb9b3}
+.term-modal fieldset label:has(:checked){background:#382b25;border-color:#cc8868;color:#ffceba}
+.term-modal fieldset label:has(:checked) small{color:#e7ac91}
+.term-modal fieldset input[type=radio]{appearance:none;position:absolute;right:12px;top:17px;width:15px;height:15px;border-radius:50%;border:1px solid #706963;padding:0;margin:0;background:transparent}
+.term-modal fieldset input[type=radio]:checked{background:#efa27f;border-color:#efa27f;box-shadow:inset 0 0 0 3px #382b25}
+.term-modal :is(button,summary):focus-visible,.term-modal fieldset label:has(:focus-visible){outline:2px solid #edaa89;outline-offset:3px}
+.term-modal .term-caption{font-size:13px;line-height:1.55;color:#b9b3af}
+.term-modal .btn.primary{border-radius:12px;min-height:48px}
+@media(hover:hover){.term-step button:enabled:hover,.term-modal fieldset label:hover{border-color:#bd805f}}
+@media(max-width:390px){.term-modal fieldset label{font-size:13px;padding:14px 8px}.term-modal fieldset input[type=radio]{top:15px;right:7px;width:12px;height:12px}.term-step output{font-size:16px}}
 .term-modal [role=alert]{font-size:13px;color:#ffb6a2}
 .term-index{display:grid;gap:12px;margin:0 0 24px}
 .term-group,.term-empty{border:1px solid #3e3935;background:#232221;border-radius:18px;overflow:hidden}
@@ -57,3 +83,4 @@ dialog.term-modal{width:min(440px,calc(100% - 24px));max-height:90dvh;overflow:a
 .term-cards{padding:0 12px}
 dialog.term-modal{padding:18px}
 }
+@media(max-width:350px){.term-modal fieldset{grid-template-columns:1fr}.term-modal fieldset label{display:flex;gap:12px;align-items:center}}
