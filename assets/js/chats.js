@@ -151,7 +151,7 @@ window.Chats = (() => {
       query.value='';
       const drawPeers=()=>{
         const q=fold(query.value.trim().replace(/^@/,''));
-        rows.innerHTML=peers.map(([p,n],i)=>fold(n).includes(q)?'<button type="button" data-dest="'+i+'">'+esc(n)+(drafts.has(p)?' · черновик':'')+'</button>':'').join('')||'<p>Нет подходящих переписок</p>'
+        rows.innerHTML=peers.map(([p,n],i)=>SiteSearch.compile(q)(n)?'<button type="button" data-dest="'+i+'">'+esc(n)+(drafts.has(p)?' · черновик':'')+'</button>':'').join('')||'<p>Нет подходящих переписок</p>'
       };
       rows.onclick=e=>{
         const b=e.target.closest('[data-dest]');if(!b||room!==s||!s.loaded)return;
@@ -371,19 +371,20 @@ window.Chats = (() => {
         if(!dialog.open||!current())return;
         tabs.forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.cxTab===mode)));
         const q=fold(input.value.trim()),terms=q.split(/\s+/),items=[];
+        const authors=terms.filter(t=>t.startsWith('@')),plain=terms.filter(t=>!t.startsWith('@')).join(' '),matches=SiteSearch.compile(plain);
         for(let i=s.posts.length-1;i>=0;i--){
           const p=s.posts[i],id=String(p.id);
           if(p.call_event||mode==='saved'&&!ids.has(id))continue;
           const author=fold('@'+p.sender),text=fold(p.body);
-          if(!terms.every(t=>t.startsWith('@')?author.includes(t):text.includes(t)||author.includes(t)))continue;
+          if(!authors.every(t=>author.includes(t))||!matches(text+' '+author))continue;
           if(mode==='links'){for(const url of urls(p.body))items.push({p,id,url})}
           else items.push({p,id})
         }
         const rows=items.slice(0,limit).map(({p,id,url})=>{
-          const body=String(p.body||''),at=fold(body).indexOf(q),start=Math.max(0,at-45);
-          const excerpt=at>=0&&q?esc(body.slice(start,at))+'<mark>'+esc(body.slice(at,at+q.length))+'</mark>'+esc(body.slice(at+q.length,at+q.length+125)):esc(body.slice(0,170));
+          const body=String(p.body||''),at=plain.split(/[^\p{L}\p{N}]+/u).sort((a,b)=>b.length-a.length).map(t=>fold(body).indexOf(t)).find(i=>i>=0)??-1,start=Math.max(0,at-45);
+          const excerpt=SiteSearch.highlight(body.slice(start,start+170),plain.slice(0,160),esc);
           const label=esc('@'+p.sender)+' · '+esc(calendar.format(new Date(p.sent_at)))+' · '+esc(clock.format(new Date(p.sent_at)));
-          return '<div class="cx-row">'+(url?'<a href="'+esc(url)+'" target="_blank" rel="noopener noreferrer nofollow"><b>'+esc(new URL(url).hostname)+' ↗</b><span>'+esc(url)+'</span></a>':'')+'<button type="button" data-cx-go="'+esc(id)+'"><small>'+label+'</small>'+(url?'К сообщению →':(start?'…':'')+excerpt+(body.length>(at>=0&&q?at+q.length+125:170)?'…':''))+'</button>'+(mode==='saved'?'<button type="button" data-cx-remove="'+esc(id)+'" aria-label="Убрать закладку">'+starSvg+'</button>':'')+'</div>'
+          return '<div class="cx-row">'+(url?'<a href="'+esc(url)+'" target="_blank" rel="noopener noreferrer nofollow"><b>'+esc(new URL(url).hostname)+' ↗</b><span>'+esc(url)+'</span></a>':'')+'<button type="button" data-cx-go="'+esc(id)+'"><small>'+label+'</small>'+(url?'К сообщению →':(start?'…':'')+excerpt+(body.length>(start+170)?'…':''))+'</button>'+(mode==='saved'?'<button type="button" data-cx-remove="'+esc(id)+'" aria-label="Убрать закладку">'+starSvg+'</button>':'')+'</div>'
         });
         results.innerHTML=rows.join('')||'<p>'+(mode==='saved'&&!ids.size?'Нажмите значок закладки под сообщением.':s.older?'В загруженной части переписки совпадений нет.':'Ничего не найдено.')+'</p>';
         status.textContent='Найдено '+items.length+' · '+(s.older?'история загружена частично':'вся история')+(mode==='saved'?' · закладки в этом браузере':'');

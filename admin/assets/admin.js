@@ -122,7 +122,7 @@
     const match=$('#find-subject').value.trim().toLowerCase().replaceAll('ё','е');
     let visible=0;
     for(const row of document.querySelectorAll('#subjects-list .structure-item')){
-      row.hidden=row.classList.contains('subject-archived')!==(scope.value==='past')||!row.querySelector('.structure-item-title').textContent.toLowerCase().replaceAll('ё','е').includes(match);
+      row.hidden=row.classList.contains('subject-archived')!==(scope.value==='past')||!SiteSearch.compile(match)(row.querySelector('.structure-item-title').textContent);
       if(!row.hidden)visible++;else row.querySelector('[data-pick]').checked=false;
     }
     $('#subjects-badge').textContent='Показано · '+visible;syncPicks();
@@ -946,7 +946,7 @@ function quickJump(){
   document.body.append(dialog);
   function filter(){
     const term=normalize(input.value);
-    links.forEach(({link,label})=>link.hidden=!label.includes(term));
+    links.forEach(({link,label})=>link.hidden=!SiteSearch.compile(term)(label));
     groups.forEach(({group,items})=>group.hidden=items.every(link=>link.hidden));
     empty.hidden=links.some(({link})=>!link.hidden);
     scroller.scrollTop=0;

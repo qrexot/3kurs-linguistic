@@ -176,7 +176,7 @@ window.AdminDesk=(()=>{
       if(status==='assignment'&&!l.assignment_text?.trim()||status==='no-assignment'&&l.assignment_text?.trim())return false;
       if(status==='issues'&&!AdminKit.issues(l,ctx.subjects,ctx.weeks,duplicateIds).length)return false;
       const text=normalize([l.title,subject(l.subject_id),l.summary,l.lecture_text,l.full_text,l.assignment_text].join(' '));
-      return words.every(w=>text.includes(w));
+      return SiteSearch.compile(words.join(' '))(text);
     });
 
     const sort=$('#desk-sort').value;

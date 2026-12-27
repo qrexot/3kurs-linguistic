@@ -148,7 +148,7 @@ async function home(){
  };
  function draw(){
  trashTools.hidden=filter!=='Корзина'||!trashDocs.length;
- const list=files.filter(d=>d.trashed===(filter==='Корзина')&&(filter!=='Избранное'||d.starred)&&(filter!=='По ссылке'||d.shared)&&(!folder||folder===d.folder)&&d.title.toLowerCase().includes(query.toLowerCase()));
+ const list=files.filter(d=>d.trashed===(filter==='Корзина')&&(filter!=='Избранное'||d.starred)&&(filter!=='По ссылке'||d.shared)&&(!folder||folder===d.folder)&&SiteSearch.compile(query)(d.title));
  if(order==='По имени')list.sort((a,b)=>a.title.localeCompare(b.title,'ru'));
  if(order==='По размеру')list.sort((a,b)=>b.bytes-a.bytes);
  $('#files').innerHTML=list.length?'':'<div class="empty">'+ico(files.length?'search':'file')+(filter==='Корзина'&&!trashDocs.length?'Корзина пуста':files.length?'Здесь пока нет документов':'Создайте документ Word или импортируйте DOCX или TXT')+'</div>';

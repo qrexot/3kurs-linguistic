@@ -226,7 +226,7 @@ function list(){
  const filterRow=([k,v,count])=>'<button type="button" data-a="filter-'+k+'" aria-pressed="'+(filter===k)+'">'+icon(k)+'<span>'+v+'</span><i class="filter-tick">'+icon('check')+'</i><b>'+count+'</b></button>';
  $('#choices').innerHTML='<div class="filter-heading">Показать записи</div><div class="filter-block">'+counts.slice(0,2).map(filterRow).join('')+'</div><div class="filter-heading filter-types">Тип записи</div><div class="filter-block">'+counts.slice(2,-1).map(filterRow).join('')+'</div><div class="filter-trash">'+filterRow(counts.at(-1))+'</div>';
 
- const rows=items.filter(x=>matches(x,filter)&&[x.title,x.login,x.url].some(v=>v?.toLowerCase().includes(q))).sort((a,b)=>order==='recent'?b.updated-a.updated:a.title.localeCompare(b.title,'ru'));
+ const rows=items.filter(x=>matches(x,filter)&&SiteSearch.compile(q)([x.title,x.login,x.url].join(' '))).sort((a,b)=>order==='recent'?b.updated-a.updated:a.title.localeCompare(b.title,'ru'));
  if(!rows.some(x=>x.id===selected))selected=rows[0]?.id||'';
  $('#rows').innerHTML=rows.map(x=>'<button type="button" data-a="item-'+esc(x.id)+'" aria-pressed="'+(selected===x.id)+'">'+badge(x)+'<span><b>'+esc(x.title)+'</b><small>'+esc(x.login||x.url||types[x.type])+'</small></span>'+(x.star?icon('star'):'')+'</button>').join('')||'<div class="empty">'+icon(q?'search':filter==='trash'?'trash':'key')+'<p>'+(q?'Ничего не найдено':filter==='trash'?'Корзина пуста':'Здесь пока нет записей')+'</p></div>';
  detail()
