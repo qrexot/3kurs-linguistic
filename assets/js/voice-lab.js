@@ -77,16 +77,15 @@ window.VoiceLab=(()=>{
  function open(){
   if(dialog?.open)return;
   const d=dialog=document.createElement('dialog');d.className='vl-dialog';d.setAttribute('aria-labelledby','vl-title');
-  d.innerHTML=`<div class="vl-top"><small>AGU NOTES · ЗВУК</small><button aria-label="Закрыть">×</button></div>
-  <h2 id="vl-title">Микрофон</h2><p class="vl-status"></p>
+  d.innerHTML=`<div class="vl-top"><div class="vl-symbol"><svg aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round"><rect x="9" y="3" width="6" height="12" rx="3"/><path d="M5.5 11v1a6.5 6.5 0 0 0 13 0v-1M12 19v2"/></svg></div><div><h2 id="vl-title">Микрофон</h2><p class="vl-status"></p></div><button type="button" aria-label="Закрыть"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M6 6l12 12M18 6 6 18"/></svg></button></div>
   <div class="vl-meter"><i></i></div>
-  <label>Чувствительность <output></output></label>
-  <input type="range" min="20" max="200" step="5" aria-label="Усиление микрофона">
-  <label><span>Подавление шума<small>Клавиатура, вентилятор и фон</small></span><input type="checkbox" role="switch" id="vl-clean"></label>
-  <label><span>Автомикрофон<small>Приглушать звук в паузах речи</small></span><input type="checkbox" role="switch" id="vl-gate"></label>
+  <label for="vl-level">Чувствительность <output for="vl-level"></output></label>
+  <input id="vl-level" type="range" min="20" max="200" step="5" aria-label="Усиление микрофона">
+  <div class="vl-options"><label><span>Подавление шума<small>Клавиатура и фоновый шум</small></span><input type="checkbox" role="switch" id="vl-clean"></label>
+  <label><span>Автоприглушение<small>В паузах между фразами</small></span><input type="checkbox" role="switch" id="vl-gate"></label></div>
   <section><div class="vl-modes"><button>Проверка</button><button>Голосовое</button><button>Лекция</button></div>
   <p class="vl-help"></p><button class="vl-record">Начать запись</button><p class="vl-note" role="status"></p><div class="vl-results"></div></section>
-  <footer>Настройки сохраняются на этом устройстве.</footer>`;
+  <footer>Настройки сохраняются на этом устройстве</footer>`;
   document.body.append(d);d.showModal();
   const $=s=>d.querySelector(s), range=$('[type=range]'),clean=$('#vl-clean'),gate=$('#vl-gate'),meter=$('.vl-meter i'),rec=$('.vl-record'),note=$('.vl-note'),results=$('.vl-results');
   let ctx,raw,test,mode=0,recording=false,disposed=false,urls=[],timer,auto,started,pauseAt=0,recorders=[],generation=0;
@@ -94,6 +93,8 @@ window.VoiceLab=(()=>{
   range.value=settings.level;clean.checked=settings.clean;gate.checked=settings.gate;
   refresh=()=>{
    $('output').textContent=range.value+'%';
+   range.style.setProperty('--fill',((range.value-range.min)/(range.max-range.min)*100)+'%');
+   range.setAttribute('aria-valuetext',range.value+'%');
    const pipe=test||live;
    $('.vl-status').textContent=pipe?(pipe.ready?'RNNoise · обработка на устройстве':'Базовая обработка браузера'):'Микрофон выключен';
    $('section').hidden=!!stats
