@@ -62,6 +62,8 @@
   </div>`;
 
   const scope=$('#term-scope'),all=$('#term-all'),action=$('#term-go');
+  // Keep the initial view useful when the semester has been closed.
+  if(subjects.length&&!subjects.some(s=>!s.archived_at))scope.value='past';
   const boxes=()=>Array.from(document.querySelectorAll('#subjects-list [data-pick]'));
   const visibleBoxes=()=>boxes().filter(b=>!b.closest('.structure-item').hidden);
   const picked=()=>visibleBoxes().filter(b=>b.checked).map(b=>subjects.find(s=>s.id===b.dataset.pick));
@@ -119,14 +121,19 @@
   }
   action.onclick=()=>assign(picked());
   const filterSubjects=()=>{
-    const match=$('#find-subject').value.trim().toLowerCase().replaceAll('ё','е');
+    const match=$('#find-subject').value.trim().toLowerCase().replaceAll('ё','е'),matches=SiteSearch.compile(match);
+    const activeCount=subjects.filter(s=>!s.archived_at).length,archivedCount=subjects.length-activeCount;
+    scope.options[0].textContent='Текущие · '+activeCount;scope.options[1].textContent='Архив · '+archivedCount;
+    if(scope.dataset.enhanced){scope.parentElement.querySelectorAll('.filter-option').forEach((item,i)=>{if(scope.options[i])item.textContent=scope.options[i].textContent});SearchUI.sync();}
     let visible=0;
     for(const row of document.querySelectorAll('#subjects-list .structure-item')){
-      row.hidden=row.classList.contains('subject-archived')!==(scope.value==='past')||!SiteSearch.compile(match)(row.querySelector('.structure-item-title').textContent);
+      row.hidden=row.classList.contains('subject-archived')!==(scope.value==='past')||!matches(row.querySelector('.structure-item-title').textContent);
       if(!row.hidden)visible++;else row.querySelector('[data-pick]').checked=false;
     }
     $('#subjects-badge').textContent='Показано · '+visible;syncPicks();
-    $('#no-subject-match').hidden=visible>0||!subjects.length;
+    const empty=$('#no-subject-match');empty.hidden=visible>0||!subjects.length;
+    empty.textContent=match?'По вашему запросу нет предметов.':scope.value==='past'?'Архив пуст. Выберите «Текущие», чтобы увидеть активные предметы.':'Нет текущих предметов. Выберите «Архив», чтобы увидеть закрытые.';
+    $('#subjects-list').hidden=!visible&&subjects.length>0;
   };
   $('#find-subject').oninput=filterSubjects;
   const draw=()=>{
@@ -214,6 +221,7 @@
         $('#'+kind+'-btn-save').innerHTML=icon('plus')+' <span>Добавить '+'предмет'+'</span>';
         document.querySelectorAll('.structure-item.is-editing').forEach(el=>el.classList.remove('is-editing'));
         await base();
+        if(!id){scope.value='active';$('#find-subject').value='';}
         draw();
         toast('Сохранено');
       }catch(e){

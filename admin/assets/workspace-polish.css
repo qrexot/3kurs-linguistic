@@ -469,3 +469,168 @@ body.admin.quiet-admin #main [hidden]{display:none!important}
  body.admin.quiet-admin #main .page-head>.row{flex-wrap:wrap;max-width:100%}
  body.admin.quiet-admin #main .page-head>.row>.btn:not(.icon-btn){flex:1 1 120px}
 }
+
+/* Screenshot follow-up: remove nested frames and distribute desktop columns. */
+body.admin.quiet-admin[data-page="structure"] #main .structure-panel{
+ padding:0;background:transparent;border:0;border-radius:0;box-shadow:none
+}
+body.admin.quiet-admin[data-page="structure"] #main .structure-form{
+ padding:0 0 16px;margin:0 0 16px;background:transparent;border:0;
+ border-bottom:1px solid var(--line);border-radius:0;gap:12px
+}
+body.admin.quiet-admin[data-page="structure"] #main .structure-form input[name=name]{
+ min-height:46px
+}
+body.admin.quiet-admin[data-page="structure"] #main .structure-form-actions .btn{
+ min-height:46px
+}
+body.admin.quiet-admin[data-page="structure"] #main .subject-find{
+ margin:0 0 10px;grid-template-columns:minmax(0,1fr) auto;align-items:center
+}
+body.admin.quiet-admin[data-page="structure"] #main .subject-find label{
+ min-height:46px;gap:10px
+}
+body.admin.quiet-admin[data-page="structure"] #main #subjects-badge{
+ padding:0 4px;border:0;background:transparent;color:var(--muted);font-size:13px
+}
+body.admin.quiet-admin[data-page="structure"] #main .term-tools{
+ display:flex;align-items:center;gap:12px;flex-wrap:wrap;padding:0;margin:0 0 14px;border:0;background:transparent;border-radius:0
+}
+body.admin.quiet-admin[data-page="structure"] #main .term-tools select{
+ width:auto;min-width:180px;text-align:left
+}
+body.admin.quiet-admin[data-page="structure"] #main .term-tools label{
+ margin:0;min-height:44px;padding-inline:5px
+}
+body.admin.quiet-admin[data-page="structure"] #main #term-go{
+ margin-left:auto;width:auto;min-width:134px
+}
+body.admin.quiet-admin[data-page="structure"] #main #subjects-list:not([hidden]){
+ background:#222;border-color:#3b3937;border-radius:12px
+}
+body.admin.quiet-admin[data-page="structure"] #main #subjects-list[hidden]{display:none!important}
+body.admin.quiet-admin[data-page="structure"] #main #no-subject-match:not([hidden]){
+ margin:6px 0 0;padding:18px;border:1px dashed var(--line-strong);border-radius:10px;color:var(--muted);background:#202020;text-align:left
+}
+body.admin.quiet-admin[data-page="structure"] #main .structure-item-title{
+ font-size:15px;line-height:1.45
+}
+body.admin.quiet-admin[data-page="structure"] #main .subject-find #find-subject,
+body.admin.quiet-admin[data-page="structure"] #main .subject-find #find-subject:is(:hover,:focus,:focus-visible,:active){
+ background:transparent!important;border:0!important;border-radius:0!important;outline:0!important;box-shadow:none!important;min-height:0!important;padding:0;min-width:0
+}
+body.admin.quiet-admin[data-page="structure"] #main .subject-find label:focus-within{
+ border-color:var(--accent);box-shadow:0 0 0 1px var(--accent)
+}
+@media(max-width:760px){
+ body.admin.quiet-admin[data-page="structure"] #main .structure-form{grid-template-columns:minmax(0,1fr);padding:0 0 14px;gap:10px}
+ body.admin.quiet-admin[data-page="structure"] #main .term-tools select{min-width:0;flex:1 1 130px}
+ body.admin.quiet-admin[data-page="structure"] #main .term-tools label{flex:0 1 auto}
+ body.admin.quiet-admin[data-page="structure"] #main #term-go{width:100%;margin:0}
+ body.admin.quiet-admin[data-page="structure"] #main .subject-find{grid-template-columns:minmax(0,1fr) auto}
+}
+@media(max-width:390px){
+ body.admin.quiet-admin[data-page="structure"] #main .subject-find{grid-template-columns:minmax(0,1fr)}
+ body.admin.quiet-admin[data-page="structure"] #main #subjects-badge{justify-self:end}
+}
+
+/* One border, one focus indicator, no drawn field inside a field. */
+body.admin.quiet-admin[data-page="visitors"] #main #people-panel .people-toolbar>.people-search{
+ display:flex;align-items:center;gap:10px;box-sizing:border-box;width:100%;min-width:0;height:46px;min-height:46px;margin:0;padding:0 13px;
+ background:var(--control-bg);border:1px solid var(--line-strong);border-radius:9px;box-shadow:none;outline:none;cursor:text
+}
+body.admin.quiet-admin[data-page="visitors"] #main #people-panel .people-search>svg{
+ position:static;flex:0 0 18px;width:18px;height:18px;margin:0;color:var(--muted);pointer-events:none
+}
+body.admin.quiet-admin[data-page="visitors"] #main .people-search>#people-search,
+body.admin.quiet-admin[data-page="visitors"] #main .people-search>#people-search:is(:hover,:focus,:focus-visible,:active){
+ display:block;flex:1 1 0;width:0;min-width:0;max-width:100%;height:100%;min-height:0!important;box-sizing:border-box;margin:0;padding:0;
+ background:transparent!important;border:0!important;border-radius:0!important;outline:0!important;box-shadow:none!important;color:var(--text);caret-color:var(--accent);
+ -webkit-appearance:none;appearance:none
+}
+body.admin.quiet-admin[data-page="visitors"] #main #people-panel .people-search:focus-within{
+ border-color:var(--accent);outline:none;box-shadow:0 0 0 1px var(--accent)
+}
+body.admin.quiet-admin[data-page="visitors"] #main #people-panel .people-search:focus-within>svg{color:var(--accent)}
+body.admin.quiet-admin[data-page="visitors"] #main #people-panel .people-toolbar :is(.filter-trigger,#people-refresh){height:46px;min-height:46px}
+@media(forced-colors:active){
+ body.admin.quiet-admin[data-page="visitors"] #main #people-panel .people-search:focus-within{outline:2px solid Highlight;outline-offset:2px;box-shadow:none}
+}
+/* Materials: compact balanced desktop table and toolbar. */
+body.admin.quiet-admin[data-page="lectures"] #main .page-head{align-items:center;gap:14px;margin-bottom:16px;padding-bottom:16px}
+body.admin.quiet-admin[data-page="lectures"] #main .page-head>.row{gap:8px;align-items:center}
+body.admin.quiet-admin[data-page="lectures"] #main #desk-meta-summary{font-size:13px;color:var(--muted);line-height:1.5}
+body.admin.quiet-admin[data-page="lectures"] #main .desk-results{margin:12px 0 8px}
+body.admin.quiet-admin[data-page="lectures"] #main #desk-count{font-size:13px;color:var(--text-secondary);font-variant-numeric:tabular-nums}
+body.admin.quiet-admin[data-page="lectures"] #main .desk-filters{margin:0;background:var(--surface);border:1px solid var(--line);border-radius:11px;padding:10px;gap:8px}
+body.admin.quiet-admin[data-page="lectures"] #main .desk-filters .search{
+ display:flex;align-items:center;gap:10px;box-sizing:border-box;width:100%;min-width:0;max-width:none;height:44px;min-height:44px;
+ margin:0;padding:0 12px;background:var(--control-bg);border:1px solid var(--line-strong);border-radius:8px;box-shadow:none;cursor:text
+}
+body.admin.quiet-admin[data-page="lectures"] #main .desk-filters .search .icon{position:static;transform:none;flex:0 0 17px;width:17px;height:17px;margin:0;color:var(--muted);pointer-events:none}
+body.admin.quiet-admin[data-page="lectures"] #main .desk-filters .search>#admin-search,
+body.admin.quiet-admin[data-page="lectures"] #main .desk-filters .search>#admin-search:is(:hover,:focus,:focus-visible,:active){
+ display:block;flex:1 1 0;width:0;min-width:0;max-width:100%;height:100%;min-height:0!important;padding:0;margin:0;
+ background:transparent!important;border:0!important;border-radius:0!important;outline:0!important;box-shadow:none!important;color:var(--text);font-size:14px;
+ -webkit-appearance:none;appearance:none
+}
+body.admin.quiet-admin[data-page="lectures"] #main .desk-filters .search:focus-within{border-color:var(--accent);box-shadow:0 0 0 1px var(--accent)}
+body.admin.quiet-admin[data-page="lectures"] #main .desk-filter-controls .custom-select-wrap{min-width:0;width:100%}
+body.admin.quiet-admin[data-page="lectures"] #main .desk-filter-controls .filter-trigger{height:44px;min-height:44px;width:100%;min-width:0;padding:8px 11px;justify-content:space-between;border-radius:8px;font-size:13px;text-align:left}
+body.admin.quiet-admin[data-page="lectures"] #main .desk-filter-controls .filter-trigger>span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;min-width:0}
+body.admin.quiet-admin[data-page="lectures"] #main .desk-filter-controls .icon-btn{height:44px;width:44px;min-width:44px;padding:0;border-radius:8px}
+@media(min-width:1480px){
+ body.admin.quiet-admin[data-page="lectures"] #main .desk-filters.unified-filter-bar{display:grid;grid-template-columns:minmax(200px,1fr) minmax(0,2.28fr);align-items:center}
+ body.admin.quiet-admin[data-page="lectures"] #main .desk-filter-controls{display:grid;grid-template-columns:repeat(3,minmax(0,1fr)) 44px 44px;gap:8px;padding:0;border:0;background:none;align-items:center;min-width:0}
+ body.admin.quiet-admin[data-page="lectures"] #main .desk-filter-toggle{display:none}
+}
+@media(min-width:1281px){
+ body.admin.quiet-admin[data-page="lectures"] #main .modern-materials-table table{table-layout:fixed;width:100%;border-collapse:separate;border-spacing:0}
+ body.admin.quiet-admin[data-page="lectures"] #main .modern-materials-table :is(th,td){box-sizing:border-box;padding:11px 12px;vertical-align:middle;text-align:left}
+ body.admin.quiet-admin[data-page="lectures"] #main .modern-materials-table th{font-size:13px;line-height:1.35;font-weight:600;white-space:nowrap;letter-spacing:0;text-transform:none;background:var(--panel2);color:var(--text-secondary)}
+ body.admin.quiet-admin[data-page="lectures"] #main .modern-materials-table th:nth-child(1){width:48px!important;text-align:center;padding-inline:10px;border-top-left-radius:12px}
+ body.admin.quiet-admin[data-page="lectures"] #main .modern-materials-table th:nth-child(2){width:auto!important}
+ body.admin.quiet-admin[data-page="lectures"] #main .modern-materials-table th:nth-child(3){width:clamp(138px,12%,170px)!important}
+ body.admin.quiet-admin[data-page="lectures"] #main .modern-materials-table th:nth-child(4){width:clamp(210px,21%,280px)!important}
+ body.admin.quiet-admin[data-page="lectures"] #main .modern-materials-table th:nth-child(5){width:clamp(140px,13%,175px)!important}
+ body.admin.quiet-admin[data-page="lectures"] #main .modern-materials-table th:nth-child(6){width:clamp(164px,14%,188px)!important;text-align:left;padding-right:12px;border-top-right-radius:12px}
+ body.admin.quiet-admin[data-page="lectures"] #main .modern-materials-table th:first-child,body.admin.quiet-admin[data-page="lectures"] #main .modern-materials-table td:first-child{text-align:center;padding-inline:10px}
+ body.admin.quiet-admin[data-page="lectures"] #main .modern-materials-table td:last-child{padding-inline:12px}
+ body.admin.quiet-admin[data-page="lectures"] #main .modern-materials-table .desk-title{font-size:15px;line-height:1.48;font-weight:600;color:var(--text);overflow-wrap:anywhere;white-space:normal}
+ body.admin.quiet-admin[data-page="lectures"] #main .modern-materials-table .desk-subtitle{margin-top:5px;line-height:1.4}
+ body.admin.quiet-admin[data-page="lectures"] #main .modern-materials-table .subject-tag{font-size:12px;color:var(--text-secondary);border:1px solid var(--line);background:var(--panel2);padding:3px 8px;border-radius:6px;white-space:normal;overflow-wrap:anywhere}
+ body.admin.quiet-admin[data-page="lectures"] #main .modern-materials-table .desk-date{font-size:13px;line-height:1.45;font-weight:550;color:var(--text);font-variant-numeric:tabular-nums}
+ body.admin.quiet-admin[data-page="lectures"] #main .modern-materials-table .desk-time{font-size:12px;line-height:1.4;color:var(--muted);display:block;margin-top:4px}
+ body.admin.quiet-admin[data-page="lectures"] #main .completeness-badges{display:flex;align-items:center;gap:5px;flex-wrap:wrap}
+ body.admin.quiet-admin[data-page="lectures"] #main .comp-badge{font-size:12px;line-height:1.35;white-space:nowrap;padding:4px 7px;border-radius:6px}
+ body.admin.quiet-admin[data-page="lectures"] #main .desk-status{font-size:12px;padding:4px 8px;min-height:27px;white-space:nowrap;line-height:1.35}
+ body.admin.quiet-admin[data-page="lectures"] #main .desk-row-actions{display:flex;align-items:center;justify-content:flex-start;gap:7px;flex-wrap:nowrap;margin:0}
+ body.admin.quiet-admin[data-page="lectures"] #main .desk-row-actions>.btn{min-height:38px;min-width:0;padding:8px 11px;font-size:13px;justify-content:center;white-space:nowrap}
+ body.admin.quiet-admin[data-page="lectures"] #main .desk-row-actions .more-menu>summary{width:36px;height:38px;min-width:36px;min-height:38px;padding:0;display:grid;place-items:center;border-radius:8px;margin:0}
+ body.admin.quiet-admin[data-page="lectures"] #main .desk-row-actions .more-menu-popup{right:0;left:auto}
+ body.admin.quiet-admin[data-page="lectures"] #main .modern-materials-table tbody tr:last-child td{border-bottom:0}
+ body.admin.quiet-admin[data-page="lectures"] #main .modern-materials-table tbody tr:last-child td:first-child{border-bottom-left-radius:12px}
+ body.admin.quiet-admin[data-page="lectures"] #main .modern-materials-table tbody tr:last-child td:last-child{border-bottom-right-radius:12px}
+}
+@media(max-width:760px){
+ body.admin.quiet-admin[data-page="lectures"] #main .page-head{align-items:stretch;gap:10px}
+ body.admin.quiet-admin[data-page="lectures"] #main .desk-filters{padding:8px}
+ body.admin.quiet-admin[data-page="lectures"] #main .desk-filters .search{height:46px;min-height:46px}
+ body.admin.quiet-admin[data-page="lectures"] #main .desk-filters .search>#admin-search{font-size:16px!important}
+ body.admin.quiet-admin[data-page="lectures"] #main .desk-results{margin:10px 0 6px}
+}
+@media(forced-colors:active){
+ body.admin.quiet-admin[data-page="lectures"] #main .desk-filters .search:focus-within,
+ body.admin.quiet-admin[data-page="structure"] #main .subject-find label:focus-within{outline:2px solid Highlight;outline-offset:2px;box-shadow:none}
+}
+
+/* The term selector is enhanced by SearchUI after first render. */
+body.admin.quiet-admin[data-page=structure] #main .term-tools>.custom-select-wrap{
+ flex:0 1 212px;width:auto;min-width:180px;max-width:100%
+}
+body.admin.quiet-admin[data-page=structure] #main .term-tools>.custom-select-wrap .filter-trigger{
+ width:100%;min-height:44px;justify-content:space-between;text-align:left;white-space:normal
+}
+@media(max-width:760px){
+ body.admin.quiet-admin[data-page=structure] #main .term-tools>.custom-select-wrap{flex:1 1 140px;min-width:0;max-width:100%}
+}
