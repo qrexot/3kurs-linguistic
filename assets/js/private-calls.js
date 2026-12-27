@@ -19,7 +19,7 @@ window.PrivateCalls=(()=>{
  root.querySelectorAll('.chat-post.mine').forEach(p=>{let foot=p.querySelector('.chat-post-foot');if(!foot)return;let el=foot.querySelector('.pc-receipt');if(!el){el=document.createElement('span');el.className='pc-receipt';foot.append(el)}let read=Number(p.dataset.postId)<=Number(status.read_id||0);el.textContent=read?'Прочитано'+(Number(p.dataset.postId)===Number(status.read_id)&&status.read_at?' '+new Date(status.read_at).toLocaleTimeString('ru-RU',{hour:'2-digit',minute:'2-digit'}):''):'Отправлено';el.title=read&&Number(p.dataset.postId)===Number(status.read_id)&&status.read_at?'Прочитано '+new Date(status.read_at).toLocaleString('ru-RU'):'';el.classList.toggle('read',read)})}
  function bind(peer,state,root){binding=null;status={};typingAt=0;if(!peer||peer.startsWith('~'))return;binding={peer,state,root};let head=root.querySelector('.chat-threadhead'),small=head?.querySelector('h2+small');if(!head||!small)return;small.className='pc-status';small.textContent='Проверяем статус…';let btns=document.createElement('div');btns.className='pc-starts';for(let [video,name] of [[false,'Голосовой звонок'],[true,'Видеозвонок']]){let b=document.createElement('button');b.type='button';b.className='pc-start';b.disabled=true;b.setAttribute('aria-label',name);b.innerHTML=icon(video?'video':'phone');b.onclick=()=>start(video);btns.append(b)}const sound=document.createElement('button');sound.type='button';sound.className='vl-open';sound.title='Микрофон и запись';sound.setAttribute('aria-label',sound.title);sound.innerHTML='<svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"><path d="M3 10v4m4-8v12m5-15v18m5-14v10m4-7v4"/></svg>';sound.onclick=()=>VoiceLab.open();btns.prepend(sound);head.append(btns);root.querySelector('textarea')?.addEventListener('input',e=>{typingAt=e.target.value.trim()?Date.now():0;schedule(100)});schedule(0)}
  function unbind(){binding=null;status={}}
- function unlock(){try{ac||=new (window.AudioContext||window.webkitAudioContext)({latencyHint:'interactive',sampleRate:48000});if(ac.state==='suspended')ac.resume().catch(()=>{})}catch{}}
+ function unlock(){try{ac||=new (window.AudioContext||window.webkitAudioContext)({latencyHint:'interactive',sampleRate:48000});if(ac.state==='suspended'||ac.state==='interrupted')ac.resume().catch(()=>{})}catch{}}
  for(const ev of ['pointerdown','keydown'])document.addEventListener(ev,()=>{unlock();if(ringTimer&&ac)ac.resume().then(()=>{if(ringTimer)hint('')}).catch(()=>{})},{passive:true});
  function ring(){
    if(ringTimer)return;
@@ -464,7 +464,7 @@ let remoteScreen=false, previousTitle='', ringNodes=[];
      if(!t||t.readyState==='ended'||!mix){hint('Остановите показ и снова выберите источник со звуком в браузере.');return}
      t.enabled=!t.enabled;paintSound();hint('')
    };
-   voice.after(sound)
+   box.querySelector('.pc-controls').before(sound)
  }
  function paintSound(){
    const button=overlay?.querySelector('.pc-source-audio');if(!button)return;
