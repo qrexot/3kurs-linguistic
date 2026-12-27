@@ -652,7 +652,7 @@ async function editor(){
       toast(payload.published?'Лекция опубликована!':'Черновик сохранён!');
       if(!params.get('id')){
         params.set('id',id);
-        history.replaceState(null,'','editor.html?id='+encodeURIComponent(id));
+        {const route='editor.html?id='+encodeURIComponent(id);history.replaceState(null,'',window.AdminRelease?.url(route)||route);}
       }
     }catch(err){
       persistDraft();
@@ -680,7 +680,7 @@ async function editor(){
     clearTimeout(draftTimer);
     App.storage.del(draftKey);
     dirty=false;
-    location.href='index.html';
+    location.href=window.AdminRelease?.url('index.html')||'index.html';
   }));
 }
 

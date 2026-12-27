@@ -248,7 +248,7 @@ window.AdminDesk=(()=>{
     document.querySelectorAll('[data-preview]').forEach(b=>b.onclick=()=>AdminKit.preview(data.find(l=>l.id===b.dataset.preview),ctx.subjects));
     $('#desk-all')?.addEventListener('change',e=>{shown.forEach(l=>e.target.checked?selected.add(l.id):selected.delete(l.id));draw();});
     document.querySelectorAll('[data-pick]').forEach(b=>b.onchange=()=>{b.checked?selected.add(b.dataset.pick):selected.delete(b.dataset.pick);selection();});
-    document.querySelectorAll('[data-duplicate]').forEach(b=>b.onclick=async()=>{if(working)return;working=true;App.busy(b,true);try{const id=await DB.rpc('admin_duplicate_lecture',{p_id:b.dataset.duplicate});location.href='editor.html?id='+encodeURIComponent(id);}catch(e){toast(message(e));}finally{working=false;App.busy(b,false);}});
+    document.querySelectorAll('[data-duplicate]').forEach(b=>b.onclick=async()=>{if(working)return;working=true;App.busy(b,true);try{const id=await DB.rpc('admin_duplicate_lecture',{p_id:b.dataset.duplicate});const route='editor.html?id='+encodeURIComponent(id);location.href=window.AdminRelease?.url(route)||route;}catch(e){toast(message(e));}finally{working=false;App.busy(b,false);}});
     document.querySelectorAll('[data-history]').forEach(b=>b.onclick=()=>history(b.dataset.history,refresh));
     document.querySelectorAll('[data-restore]').forEach(b=>b.onclick=()=>action('restore',[b.dataset.restore]));
     document.querySelectorAll('[data-purge]').forEach(b=>b.onclick=()=>action('purge',[b.dataset.purge]));
