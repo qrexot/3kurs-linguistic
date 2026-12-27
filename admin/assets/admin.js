@@ -80,24 +80,24 @@
    const ids=new Set(rows.map(s=>s.id)),n=lectures.filter(l=>!l.deleted_at&&ids.has(l.subject_id)).length;
    const arrow='<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m14 6-6 6 6 6"/></svg>';
    dlg.innerHTML=`<form>
-    <div class="term-head"><h2 id="term-title">${one.archived_at?'Изменить семестр':'Перенос в архив'}</h2><button type="button" aria-label="Закрыть"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"><path d="M6 6l12 12M18 6 6 18"/></svg></button></div>
+    <div class="term-head"><span class="term-mark">${icon('archive')}</span><h2 id="term-title">${one.archived_at?'Изменить семестр':'Перенос в архив'}</h2><button type="button" aria-label="Закрыть"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"><path d="M6 6l12 12M18 6 6 18"/></svg></button></div>
     <details class="term-selection"><summary>${rows.length} ${plural(rows.length,'предмет','предмета','предметов')} · ${n} ${plural(n,'материал','материала','материалов')}${arrow}</summary>
     <div class="term-review">${rows.map(s=>'<div>'+esc(s.name)+'</div>').join('')}</div></details>
     <div class="term-year-label">Учебный год <button type="button" id="term-current">Текущий год</button></div>
     <div class="term-step"><button type="button" aria-label="Предыдущий учебный год">${arrow}</button><output aria-live="polite" id="term-year"></output><button type="button" aria-label="Следующий учебный год">${arrow}</button></div>
-    <fieldset><legend>Семестр</legend>${[1,2].map(t=>'<label><input type="radio" name="term" value="'+t+'" '+(t===(one.semester||((now.getMonth()>=1&&now.getMonth()<8)?2:1))?'checked':'')+'><span>'+t+'-й семестр</span><small></small></label>').join('')}</fieldset>
-    <p class="term-caption">${one.archived_at?'Все выбранные предметы будут перенесены в один семестр.':'Предметы исчезнут из текущего списка. Лекции останутся доступны в архиве.'}</p>
+    <fieldset><legend>Семестр</legend>${[1,2].map(t=>'<label><input type="radio" name="term" value="'+t+'" '+(t===(one.semester||((now.getMonth()<8)?2:1))?'checked':'')+'><span>'+t+'-й семестр</span><small></small><i aria-hidden="true"><svg width="14" height="14" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="m4 10 4 4 8-8"/></svg></i></label>').join('')}</fieldset>
+    <p class="term-caption">${one.archived_at?'Все выбранные предметы будут перенесены в один семестр.':'Предметы перейдут в архив. Лекции останутся доступны для чтения.'}</p>
     <div role="alert"></div><button class="btn primary" type="submit"></button></form>`;
    document.body.append(dlg);const f=dlg.querySelector('form'),submit=f.querySelector('[type=submit]'),cancel=f.querySelector('button'),error=f.querySelector('[role=alert]');
    const [prev,next]=f.querySelectorAll('.term-step button'),reset=f.querySelector('#term-current');
    function paintYear(value){
     year=Math.max(1900,Math.min(2199,value));
-    f.querySelector('#term-year').textContent=year+' — '+(year+1);
+    f.querySelector('#term-year').textContent=year+'–'+(year+1);
     prev.disabled=year===1900;next.disabled=year===2199;reset.disabled=year===currentYear;
     reset.textContent=reset.disabled?'Текущий':'Вернуть текущий';
-    const seasons=['Осень '+year,'Весна '+(year+1)];
+    const seasons=['Сентябрь — декабрь '+year,'Январь — май '+(year+1)];
     f.querySelectorAll('fieldset small').forEach((el,i)=>el.textContent=seasons[i]);
-    submit.textContent=(one.archived_at?'Сохранить':'В архив')+' · '+seasons[Number(f.elements.term.value)-1].toLowerCase();
+    submit.textContent=one.archived_at?'Сохранить изменения':'Перенести в архив';
     error.textContent=''
    }
    prev.onclick=()=>paintYear(year-1);next.onclick=()=>paintYear(year+1);reset.onclick=()=>paintYear(currentYear);
@@ -137,7 +137,7 @@
         <div class="term-info"><input type="checkbox" data-pick="${s.id}" aria-label="Выбрать ${esc(s.name)}"><div class="structure-item-info">
           <strong class="structure-item-title">${esc(s.name)}</strong>
           <span class="structure-item-count">${cnt} ${plural(cnt,'материал','материала','материалов')}</span>
-          ${s.archived_at?'<span class="structure-item-count">'+(s.academic_year?s.academic_year+' / '+(s.academic_year+1)+' · '+s.semester+'-й семестр':'Семестр не указан')+'</span>':''}
+          ${s.archived_at?'<span class="structure-item-count">'+(s.academic_year?s.semester+'-й семестр · '+(s.semester===1?'сентябрь — декабрь '+s.academic_year:'январь — май '+(s.academic_year+1)):'Семестр не указан')+'</span>':''}
         </div>
         </div><div class="structure-item-actions">
           <button class="btn ghost btn-sm" data-archive-sub="${s.id}" type="button">${icon(s.archived_at?'out':'lock')} <span>${s.archived_at?'Возобновить':'В архив'}</span></button>

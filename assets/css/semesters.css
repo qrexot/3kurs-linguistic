@@ -9,9 +9,12 @@
 .term-info .structure-item-info{min-width:0;overflow-wrap:anywhere}
 #subjects-list .structure-item[hidden]{display:none!important}
 #subjects-list .term-info input,.term-tools input{appearance:auto;accent-color:#e49873;flex:none;cursor:pointer;width:18px;height:18px;margin:0;padding:0}
-dialog.term-modal{width:min(440px,calc(100% - 24px));max-height:90dvh;overflow:auto;box-sizing:border-box;padding:24px;margin:auto;background:#232221;color:#faf5f1;border:1px solid #49433e;border-radius:20px;box-shadow:0 24px 80px #0007}
+dialog.term-modal{width:min(474px,calc(100% - 24px));max-height:90dvh;overflow:auto;box-sizing:border-box;padding:24px;margin:auto;background:#232221;color:#faf5f1;border:1px solid #49433e;border-radius:20px;box-shadow:0 24px 80px #0007}
 .term-modal::backdrop{background:#080807c4;backdrop-filter:blur(5px)}
-.term-head{justify-content:space-between}
+.term-head{justify-content:flex-start}
+.term-head button{margin-left:auto;flex:none}
+.term-mark{display:grid;place-items:center;background:#392b25;border:1px solid #634537;border-radius:12px;color:#efab89;width:42px;height:42px;flex:none}
+.term-mark svg{width:21px;height:21px}
 .term-head small{color:#e6a181;font-size:11px;font-weight:650;letter-spacing:.12em}
 .term-head button{width:34px;height:34px;border-radius:10px;border:1px solid #443e39;background:#2c2927;color:#eee;font-size:20px;cursor:pointer}
 .term-modal h2,.term-empty h2{font:600 clamp(22px,5vw,28px)/1.3 Literata,Georgia,serif;letter-spacing:-.035em;margin:10px 0}
@@ -24,8 +27,8 @@ dialog.term-modal{width:min(440px,calc(100% - 24px));max-height:90dvh;overflow:a
 .term-modal .term-head h2{margin:0;font-size:clamp(21px,5vw,26px)}
 .term-modal button[type=button]{display:grid;place-items:center;cursor:pointer;padding:0;color:#e6ddd7}
 .term-modal button:disabled{cursor:default}
-.term-selection{margin:16px 0 22px;border-bottom:1px solid #403c39;padding-bottom:16px}
-.term-selection summary{display:flex;align-items:center;gap:6px;cursor:pointer;font-size:14px;color:#dfaa91;list-style:none;width:fit-content}
+.term-selection{margin:14px 0 16px;border-bottom:1px solid #403c39;padding-bottom:16px}
+.term-selection summary{display:flex;align-items:center;gap:6px;cursor:pointer;font-size:13px;color:#dfaa91;list-style:none;width:fit-content}
 .term-selection summary::-webkit-details-marker{display:none}
 .term-selection summary svg{transform:rotate(-90deg)}
 .term-selection[open] summary svg{transform:rotate(90deg)}
@@ -39,19 +42,20 @@ dialog.term-modal{width:min(440px,calc(100% - 24px));max-height:90dvh;overflow:a
 .term-step button{width:42px;height:42px;border-radius:10px;background:#2d2b29;border:1px solid #413d39}
 .term-step button:last-child svg{transform:rotate(180deg)}
 .term-step button:disabled{opacity:.4}
-.term-modal fieldset{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;border:0;margin:20px 0;padding:0;min-width:0}
+.term-modal fieldset{display:grid;grid-template-columns:minmax(0,1fr);gap:10px;border:0;margin:20px 0;padding:0;min-width:0}
 .term-modal legend{padding:0;margin-bottom:10px}
-.term-modal fieldset label{display:grid;gap:6px;position:relative;padding:16px 12px;cursor:pointer;border:1px solid #45413f;border-radius:14px;background:#1d1c1b;font-size:14px}
-.term-modal fieldset small{font-size:13px;font-weight:400;color:#bfb9b3}
+.term-modal fieldset label{position:relative;display:grid;grid-template-columns:minmax(0,1fr) 22px;gap:4px 12px;align-items:center;padding:15px 17px;background:#1c1b1a;border:1px solid #45413e;border-radius:14px;cursor:pointer;transition:background .16s,border-color .16s}
+.term-modal fieldset label span{font-size:15px;font-weight:600}
+.term-modal fieldset label input[type=radio]{position:absolute!important;opacity:0!important;width:1px!important;height:1px!important;min-height:0!important;margin:0!important;padding:0!important}
+.term-modal fieldset label i{grid-column:2;grid-row:1/3;display:grid;place-items:center;width:20px;height:20px;box-sizing:border-box;border-radius:50%;border:1px solid #655e59;color:transparent}
+.term-modal fieldset label:has(:checked) i{background:#efa37c;border-color:#efa37c;color:#291b14}
+.term-modal fieldset small{grid-column:1;font-size:13px;font-weight:400;color:#bfb9b3}
 .term-modal fieldset label:has(:checked){background:#382b25;border-color:#cc8868;color:#ffceba}
 .term-modal fieldset label:has(:checked) small{color:#e7ac91}
-.term-modal fieldset input[type=radio]{appearance:none;position:absolute;right:12px;top:17px;width:15px;height:15px;border-radius:50%;border:1px solid #706963;padding:0;margin:0;background:transparent}
-.term-modal fieldset input[type=radio]:checked{background:#efa27f;border-color:#efa27f;box-shadow:inset 0 0 0 3px #382b25}
 .term-modal :is(button,summary):focus-visible,.term-modal fieldset label:has(:focus-visible){outline:2px solid #edaa89;outline-offset:3px}
 .term-modal .term-caption{font-size:13px;line-height:1.55;color:#b9b3af}
 .term-modal .btn.primary{border-radius:12px;min-height:48px}
 @media(hover:hover){.term-step button:enabled:hover,.term-modal fieldset label:hover{border-color:#bd805f}}
-@media(max-width:390px){.term-modal fieldset label{font-size:13px;padding:14px 8px}.term-modal fieldset input[type=radio]{top:15px;right:7px;width:12px;height:12px}.term-step output{font-size:16px}}
 .term-modal [role=alert]{font-size:13px;color:#ffb6a2}
 .term-index{display:grid;gap:12px;margin:0 0 24px}
 .term-group,.term-empty{border:1px solid #3e3935;background:#232221;border-radius:18px;overflow:hidden}
@@ -60,7 +64,12 @@ dialog.term-modal{width:min(440px,calc(100% - 24px));max-height:90dvh;overflow:a
 .term-group summary>span,.term-empty>span{display:grid;place-items:center;color:#e59b77;background:#372b25;border-radius:12px;width:42px;height:42px;flex:none}
 .term-group strong{font-size:17px;letter-spacing:-.025em}
 .term-group small{display:block;margin-top:5px;color:#bcb5b0;font-size:13px}
-.term-group summary>svg{margin-left:auto;color:#c0b5ad}
+.term-cycle{display:flex;align-items:baseline;gap:9px;font:600 23px/1.35 Literata,Georgia,serif;letter-spacing:-.035em;margin:14px 0 2px}
+.term-cycle span{font:500 13px/1.4 var(--font-ui,system-ui);letter-spacing:0;color:#aaa4a0}
+.term-group[open]{border-color:#584337}
+.term-group .term-num{font:600 19px/1 Literata,Georgia,serif;border:1px solid #593f33;border-radius:13px}
+.term-group summary .term-totals{margin:0 0 0 auto;font-size:13px;font-variant-numeric:tabular-nums}
+.term-group summary>svg{color:#c0b5ad}
 .term-group[open] summary>svg{transform:rotate(180deg)}
 .term-cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(255px,100%),1fr));gap:8px;padding:0 18px}
 .term-cards a{justify-content:space-between;background:#1c1b1a;padding:12px 14px;border:1px solid #393633;border-radius:11px;font-size:14px;color:#eeeae6;text-decoration:none;overflow-wrap:anywhere}
@@ -80,7 +89,16 @@ dialog.term-modal{width:min(440px,calc(100% - 24px));max-height:90dvh;overflow:a
 #subjects-list .term-info{flex-basis:100%;gap:12px}
 .term-group summary{padding:15px 13px;gap:10px}
 .term-group strong{font-size:15px}
+.term-group summary{display:grid;grid-template-columns:42px 1fr 18px;gap:5px 12px}
+.term-group .term-num{grid-row:1/3}
+.term-group summary .term-totals{grid-column:2;grid-row:2;margin:0;font-size:12px;color:#dda385}
+.term-group summary>svg{grid-column:3;grid-row:1/3}
+.term-modal .term-head h2{font-size:20px}
+.term-modal .term-head{gap:9px}
+.term-modal fieldset label{padding:12px}
+.term-group small{font-size:12px}
 .term-cards{padding:0 12px}
-dialog.term-modal{padding:18px}
+dialog.term-modal{padding:17px}
 }
-@media(max-width:350px){.term-modal fieldset{grid-template-columns:1fr}.term-modal fieldset label{display:flex;gap:12px;align-items:center}}
+
+@media(max-width:365px){.term-mark{display:none}.term-step output{font-size:16px}.term-cycle{font-size:20px}.term-modal fieldset small{font-size:12px}}
