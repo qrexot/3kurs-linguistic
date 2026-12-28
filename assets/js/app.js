@@ -1,6 +1,5 @@
 'use strict';
 (async()=>{
- if(window.localRoutePending)return;
  const {$,esc,icon,date,number,toast,errorText,storage,empty}=App;
  const sectionNames={"library":"Все лекции","subjects":"Предметы","archive":"Архив","chats":"Чаты","saved":"Избранное","vault":"Пароли и ключи","docs":"Документы","transfer":"Передача","together":"Вместе","privacy":"О сайте"};
  let switches=null, pendingSwitches, lastCheck=0;
@@ -135,7 +134,7 @@
    button.disabled=true;
    const visible=()=>button.isConnected&&pdfSubject()?.id===subject.id;
    try{
-    pdfModule??=await import('./subject-pdf.js?v=20261218-subject-only');
+    pdfModule??=await import('./subject-pdf.js?v=20261228-path1');
     if(visible())pdfModule.openSubjectPdf({subject,trigger:button,allowed:()=>visible()&&!copyDisabled,visible});
    }catch{
     if(visible())toast('Не удалось открыть выгрузку PDF. Попробуй ещё раз.');

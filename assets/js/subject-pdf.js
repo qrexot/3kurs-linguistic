@@ -157,10 +157,12 @@ export async function renderSubjectPdf(title,rows,progress=()=>{},isCurrent=()=>
   }
  }
  const pages=doc.getNumberOfPages();
+ const site=new URL('./',location.href);
+ const footer=site.protocol==='https:'?'AGU Notes · '+site.host+site.pathname.slice(0,-1):'AGU Notes';
  for(let i=1;i<=pages;i++){
   doc.setPage(i);rule(281);
   style(8,'normal',tones.muted);
-  doc.text('AGU Notes · agunotes.ru',left,286.5);
+  doc.text(footer,left,286.5);
   doc.text(i+' / '+pages,right,286.5,{align:'right'});
  }
  return doc.output('blob');

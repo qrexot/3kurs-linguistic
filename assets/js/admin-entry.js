@@ -1,6 +1,5 @@
 'use strict';
 (()=>{
- if(window.localRoutePending)return;
  const callback=new URLSearchParams(location.hash.slice(1));
  let recoveryToken=callback.get('type')==='recovery'?callback.get('access_token'):null;
  const recoveryError=callback.get('error_code')==='otp_expired';
@@ -212,7 +211,7 @@
  recoverForm.onsubmit=event=>{
   event.preventDefault();
   runRecovery(recoverForm,async(signal,status)=>{
-   const redirect=encodeURIComponent('https://agunotes.ru/');
+   const redirect=encodeURIComponent(new URL('./',location.href).href);
    await request('/auth/v1/recover?redirect_to='+redirect,{method:'POST',body:JSON.stringify({email:recoverForm.elements.email.value.trim()})},signal);
    status.textContent='Если для этой почты доступно восстановление, придёт письмо со ссылкой. Проверь и папку «Спам».';
   });
