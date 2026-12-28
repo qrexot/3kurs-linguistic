@@ -107,7 +107,7 @@
  }
  const initResolved=resolvePage();
  let page=initResolved.page,params=initResolved.params;let routePath=location.pathname+location.search;
- let subjects=[],weeks=[],lectures=[],profile=null,deviceId=null,currentIp='',selected=params.get('subject')||'',search='',current=null,mode='lecture',poll=null,tracking=null,accessExpiry=null,activity=Date.now(),hiddenAt=0,locked=false,accessReady=false;
+ let subjects=[],subjectById=new Map(),lectures=[],profile=null,deviceId=null,currentIp='',selected=params.get('subject')||'',search='',current=null,mode='lecture',poll=null,tracking=null,accessExpiry=null,activity=Date.now(),hiddenAt=0,locked=false,accessReady=false;
  let copyDisabled=false;
  let pdfModule=null;
  const pdfSubject=()=>!closed(page)&&accessReady&&!locked&&((page==='library')||(page==='archive'))&&selected
@@ -177,9 +177,9 @@
   }).catch(()=>false).finally(()=>{favoriteRequest=null});
   return favoriteRequest
  }
- const subjectArchived=id=>!!subjects.find(s=>s.id===id)?.archived_at;
- const belongsToSection=l=>page==='archive'?subjectArchived(l.subject_id)&&(!termFilter()||termKey(subjects.find(s=>s.id===l.subject_id))===termFilter()):page!=='library'||!subjectArchived(l.subject_id);
- const sub=id=>subjects.find(s=>s.id===id)?.name||'Предмет';
+ const subjectArchived=id=>!!subjectById.get(id)?.archived_at;
+ const belongsToSection=l=>page==='archive'?subjectArchived(l.subject_id)&&(!termFilter()||termKey(subjectById.get(l.subject_id))===termFilter()):page!=='library'||!subjectArchived(l.subject_id);
+ const sub=id=>subjectById.get(id)?.name||'Предмет';
  const mobilePrimary=['library','subjects','chats'];
  const moreIcon='<svg class="icon" aria-hidden="true" viewBox="0 0 24 24" fill="currentColor" stroke="none"><circle cx="5" cy="12" r="1.7"/><circle cx="12" cy="12" r="1.7"/><circle cx="19" cy="12" r="1.7"/></svg>';
  const closeIcon='<svg class="icon" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round"><path d="M6 6l12 12M18 6 6 18"/></svg>';
@@ -237,13 +237,12 @@
  async function fetchCatalog(){
   const loaded=await Promise.all([
    closed('subjects')?DB.rpc('section_labels_v2'):DB.select('subjects','select=*&order=sort_order.asc,name.asc'),
-   DB.select('weeks','select=*&order=sort_order.desc,starts_on.desc'),
    pagedPublished('lecture_catalog_compact','*'),loadFavorites()
   ]);
   if(locked)return;
-  const [newSubs,newWks,newLecs]=loaded;
+  const [newSubs,newLecs]=loaded;
   newLecs.sort((a,b)=>(b.lecture_date+(b.starts_at||'')).localeCompare(a.lecture_date+(a.starts_at||'')));
-  subjects=newSubs;weeks=newWks;lectures=newLecs;
+  subjects=newSubs;subjectById=new Map(subjects.map(s=>[s.id,s]));lectures=newLecs;
   catalogLoaded=true;
  }
  async function pagedPublished(table,columns){
@@ -356,7 +355,7 @@
    if(request!==navigationId||locked)return;
    const animate=mobileRouteMotion(main,nextPage),offset=Math.sign(swipe)*9;
    // Fetch first. The outgoing page stays visible while a destination is waiting on the network.
-   if(animate){
+   if(animate&&offset){
     const currentOpacity=getComputedStyle(main).opacity;
     outgoing=paintRouteMotion(main,[{opacity:currentOpacity,transform:'translateX(0px)'},{opacity:.38,transform:'translateX('+offset+'px)'}],{duration:86,easing:'ease-in',fill:'forwards'});
     await outgoing.finished.catch(()=>{});
@@ -399,7 +398,10 @@
    if($('#list')&&!closed(page)&&(page==='library'||page==='saved'||page==='archive'))UI.restoreList(true);
    else if(page!=='reader')window.scrollTo({top:0,behavior:'instant'});
    if(animate){
-    const incoming=paintRouteMotion(main,[{opacity:.38,transform:'translateX('+(-offset)+'px)'},{opacity:1,transform:'translateX(0px)'}],{duration:190,easing:'cubic-bezier(.22,.65,.28,1)'});
+    const frames=offset
+     ?[{opacity:.38,transform:'translateX('+(-offset)+'px)'},{opacity:1,transform:'translateX(0px)'}]
+     :[{opacity:.7},{opacity:1}];
+    const incoming=paintRouteMotion(main,frames,{duration:offset?190:165,easing:'cubic-bezier(.22,.65,.28,1)'});
     incoming.finished.then(()=>{if(routeMotion===incoming)routeMotion=null},()=>{});
    }else UI.ready();
   }catch(err){
@@ -414,7 +416,7 @@
  function endSession(title,detail,action=''){
   locked=true;accessReady=false;++navigationId;
   clearInterval(poll);clearInterval(tracking);clearTimeout(accessExpiry);
-  subjects=[];weeks=[];lectures=[];current=null;favoriteIds=[];
+  subjects=[];subjectById.clear();lectures=[];current=null;favoriteIds=[];
   try{sessionStorage.removeItem(CATALOG_CACHE)}catch{}
   document.body.classList.add('awaiting-access');
   try{
@@ -434,22 +436,20 @@
  function meta(l){const values=[l.lecture_date?fullLectureDate.format(new Date(l.lecture_date+'T12:00:00')):'Без даты',l.pair_number?`${l.pair_number}-я пара`:'',l.starts_at?l.starts_at.slice(0,5):''].filter(Boolean);return `<div class="lecture-meta" aria-label="Дата и время занятия">${values.map(value=>`<span>${esc(value)}</span>`).join('<span class="sep" aria-hidden="true">·</span>')}</div>`}
  const normalizeSearch=t=>String(t||'').toLocaleLowerCase('ru').replace(/ё/g,'е');
  const searchKey=value=>normalizeSearch(value).trim().slice(0,160).trimEnd();
- function card(l,savedIds,q){
+ function card(l,savedIds,match){
   const saved=savedIds.has(l.id);
   let snippetHtml='';
   let badgeHtml='';
-  if(q){
-   const inTitle=SiteSearch.compile(q)(l.title);
-   const inSummary=SiteSearch.compile(q)(l.summary);
-   const inSubject=SiteSearch.compile(q)(sub(l.subject_id));
-   if(l._matchText){
+  if(match){
+   const snippet=searchData.rows.get(l.id)?.snippet;
+   if(snippet){
     badgeHtml=`<span class="search-match-badge">${icon('search')} найдено в тексте</span>`;
-    snippetHtml=`<div class="search-snippet">${l._matchText}</div>`;
-   }else if(inTitle){
+    snippetHtml=`<div class="search-snippet">${SiteSearch.highlight(snippet,searchData.q,esc)}</div>`;
+   }else if(match(l.title)){
     badgeHtml=`<span class="search-match-badge">в заголовке</span>`;
-   }else if(inSummary){
+   }else if(match(l.summary)){
     badgeHtml=`<span class="search-match-badge">в описании</span>`;
-   }else if(inSubject){
+   }else if(match(sub(l.subject_id))){
     badgeHtml=`<span class="search-match-badge">по предмету</span>`;
    }
   }
@@ -500,7 +500,7 @@
   })
  }
 
- function dateGroups(list,savedIds,q){
+ function dateGroups(list,savedIds,match){
   const groups=new Map();
   for(const l of list){const day=l.lecture_date||'';if(!groups.has(day))groups.set(day,[]);groups.get(day).push(l)}
   const ascending=$('#sort')?.value==='old';
@@ -517,7 +517,7 @@
    const monthHead=month!==lastMonth?`<h2 class="month-heading">${esc(monthLabel)}</h2>`:'';lastMonth=month;
    const dayDate=valid?lectureDay.format(d):'—';
    const weekday=valid?lectureWeekday.format(d):'';
-   return `${monthHead}<details open class="date-group" data-date="${esc(day)}" aria-label="${esc(valid?fullLectureDate.format(d):'Без даты')}"><summary class="date-label"><div class="date-label-content"><span class="date-title">${esc(dayDate)}</span><span class="date-dot">·</span><span class="date-sub">${esc(weekday)}</span></div><span class="day-count">${number(items.length,['занятие','занятия','занятий'])}</span>${icon('chevron','day-chevron')}</summary><div class="lecture-list">${items.map(l=>card(l,savedIds,q)).join('')}</div></details>`;
+   return `${monthHead}<details open class="date-group" data-date="${esc(day)}" aria-label="${esc(valid?fullLectureDate.format(d):'Без даты')}"><summary class="date-label"><div class="date-label-content"><span class="date-title">${esc(dayDate)}</span><span class="date-dot">·</span><span class="date-sub">${esc(weekday)}</span></div><span class="day-count">${number(items.length,['занятие','занятия','занятий'])}</span>${icon('chevron','day-chevron')}</summary><div class="lecture-list">${items.map(l=>card(l,savedIds,match)).join('')}</div></details>`;
   }).join('');
  }
  function resumeCard(){
@@ -531,14 +531,19 @@
  function initSubjectScroll(){
   const rail=$('.chips'),previous=$('.chip-scroll-prev'),next=$('.chip-scroll-next');
   if(!rail||!previous||!next)return;
-  const update=()=>{const max=rail.scrollWidth-rail.clientWidth;previous.disabled=rail.scrollLeft<=1;next.disabled=rail.scrollLeft>=max-1;previous.hidden=next.hidden=max<=1};
+  const update=()=>{
+   const max=rail.scrollWidth-rail.clientWidth,left=rail.scrollLeft;
+   if(previous.disabled!==(left<=1))previous.disabled=left<=1;
+   if(next.disabled!==(left>=max-1))next.disabled=left>=max-1;
+   if(previous.hidden!==(max<=1))previous.hidden=next.hidden=max<=1;
+  };
   previous.onclick=()=>rail.scrollBy({left:-Math.max(180,rail.clientWidth*.7),behavior:'smooth'});
   next.onclick=()=>rail.scrollBy({left:Math.max(180,rail.clientWidth*.7),behavior:'smooth'});
   rail.addEventListener('scroll',update,{passive:true});
   rail.addEventListener('wheel',e=>{if(Math.abs(e.deltaY)<=Math.abs(e.deltaX))return;const before=rail.scrollLeft;rail.scrollLeft+=e.deltaY;if(rail.scrollLeft!==before)e.preventDefault()},{passive:false});
   let drag=null,suppress=false;
   rail.addEventListener('pointerdown',e=>{if(e.pointerType!=='mouse'||e.button!==0)return;drag={x:e.clientX,left:rail.scrollLeft,moved:false}});
-  rail.addEventListener('pointermove',e=>{if(!drag)return;if(Math.abs(e.clientX-drag.x)>5){drag.moved=true;rail.classList.add('is-dragging');rail.setPointerCapture(e.pointerId)}if(drag.moved)rail.scrollLeft=drag.left-(e.clientX-drag.x)});
+  rail.addEventListener('pointermove',e=>{if(!drag)return;if(!drag.moved&&Math.abs(e.clientX-drag.x)>5){drag.moved=true;rail.classList.add('is-dragging');rail.setPointerCapture(e.pointerId)}if(drag.moved)rail.scrollLeft=drag.left-(e.clientX-drag.x)});
   const finish=()=>{if(!drag)return;suppress=drag.moved;drag=null;rail.classList.remove('is-dragging');if(suppress)setTimeout(()=>{suppress=false},0)};
   rail.addEventListener('pointerup',finish);rail.addEventListener('pointercancel',finish);
   rail.addEventListener('click',e=>{if(suppress){e.preventDefault();e.stopImmediatePropagation();suppress=false}},{capture:true});
@@ -616,11 +621,11 @@
     <div class="ar-subjects">${tile('',groups.length>1?'Весь семестр':'Все предметы',total)}${items.map(s=>tile(s.id,esc(s.name),totals.get(s.id)||0)).join('')}</div></details>`
    }).join('')+'</section>'
  }
- function byTerm(list,savedIds,q){
-  const ids=new Map(subjects.map(s=>[s.id,s])),buckets=new Map();
+ function byTerm(list,savedIds,match){
+  const ids=subjectById,buckets=new Map();
   for(const l of list){const s=ids.get(l.subject_id),key=termKey(s);if(!buckets.has(key))buckets.set(key,[]);buckets.get(key).push(l)}
-  if(buckets.size<2)return dateGroups(list,savedIds,q);
-  return [...buckets.values()].map(items=>'<h2 class="term-divider">'+termTitle(ids.get(items[0].subject_id))+'</h2>'+dateGroups(items,savedIds,q)).join('')
+  if(buckets.size<2)return dateGroups(list,savedIds,match);
+  return [...buckets.values()].map(items=>'<h2 class="term-divider">'+termTitle(ids.get(items[0].subject_id))+'</h2>'+dateGroups(items,savedIds,match)).join('')
  }
  function noCurrent(title){
   selected='';syncPdfExport();document.title=title+' — Материалы занятий';
@@ -706,18 +711,18 @@ function library(){
    if(page==='saved'&&!savedIds.has(l.id))return false;
    if(tasksOnly&&!hasTask(l))return false;
    if(selected&&l.subject_id!==selected)return false;
-   delete l._matchText;
    if(!q)return true;
    const hit=searchData?.q===q?searchData.rows.get(l.id):null;
    if(!hit)return false;
-   l._matchText=hit.snippet?SiteSearch.highlight(hit.snippet,q,esc):'';
    return true;
   });
-  if($('#sort')?.value==='old')list=list.slice().reverse();
+  const oldest=$('#sort')?.value==='old';
+  if(oldest)list.reverse();
   if(page==='archive'){
-   const order=new Map(archiveTerms().flatMap(([,items],i)=>items.map(s=>[s.id,i])));
-   list.sort((a,b)=>(order.get(a.subject_id)-order.get(b.subject_id))*($('#sort')?.value==='old'?-1:1));
-   const key=termFilter(),single=archiveTerms().length===1;
+   const terms=archiveTerms();
+   const order=new Map(terms.flatMap(([,items],i)=>items.map(s=>[s.id,i])));
+   list.sort((a,b)=>(order.get(a.subject_id)-order.get(b.subject_id))*(oldest?-1:1));
+   const key=termFilter(),single=terms.length===1;
    document.querySelectorAll('.ar-subjects a').forEach(a=>a.setAttribute('aria-current',String(a.dataset.arId===selected&&(!!selected||single||key===a.dataset.arKey))));
    $('#search').placeholder=selected?'Поиск по предмету':key?'Поиск по семестру':'Поиск в архиве';
    $('#list-caption').textContent='Лекции'
@@ -727,9 +732,11 @@ function library(){
   const mobileSubject=$('#mobile-subject');if(mobileSubject)mobileSubject.value=selected;
   const filterTotal=$('#filter-total'),activeFilters=Number(!!selected)+Number(tasksOnly)+Number($('#sort')?.value==='old');if(filterTotal){filterTotal.hidden=!activeFilters;filterTotal.textContent=activeFilters;}
   $('#result-count').textContent=number(list.length,page==='archive'?['лекция','лекции','лекций']:['занятие','занятия','занятий']);
-  $('#list').innerHTML=list.length?[0,1].map(n=>{
-   const rows=list.slice(0,visibleLimit).filter(l=>(q?misses(l):0)===n);
-   return rows.length? (n?'<h2 class="term-divider">Без одного слова</h2>':'')+(page==='archive'?byTerm:dateGroups)(rows,savedIds,q):'';
+  const shown=list.slice(0,visibleLimit);
+  const match=q?SiteSearch.compile(q):null;
+  $('#list').innerHTML=list.length?(q?[0,1]:[0]).map(n=>{
+   const rows=q?shown.filter(l=>misses(l)===n):shown;
+   return rows.length? (n?'<h2 class="term-divider">Без одного слова</h2>':'')+(page==='archive'?byTerm:dateGroups)(rows,savedIds,match):'';
   }).join(''):page==='archive'&&!lectures.some(belongsToSection)?empty(archiveTerms().length?'Пока нет опубликованных лекций':'Архив пока пуст','Здесь появятся материалы завершённых предметов.','<a class="btn" href="index.html">Все лекции</a>'):empty(page==='saved'&&!favorites().length?'Пока ничего не сохранено':'Лекции не найдены',page==='saved'&&!favorites().length?'Нажмите на звёздочку рядом с лекцией.':lectures.length?'Попробуйте другой запрос или выберите все предметы.':'Когда владелец опубликует материалы, они появятся здесь.');
   $('#load-more-wrap').hidden=list.length<=visibleLimit;$('#shown-count').textContent=`Показано ${Math.min(visibleLimit,list.length)} из ${list.length}`;$('#list').dataset.visibleLimit=visibleLimit;
   bindSave();UI.listRendered();if(animate===true)UI.searchResults();
@@ -758,7 +765,7 @@ function library(){
   if(closed(archived?'archive':'library'))return blockedScreen(archived?'archive':'library');
   updateChrome('reader');paintSwitches();
   document.title=l.title+' — материалы занятий';
-  $('#main').innerHTML=`<a class="back-link" href="${archived?'index.html?view=archive&amp;term='+termKey(subjects.find(s=>s.id===l.subject_id))+'&amp;subject='+l.subject_id:'index.html'}">${icon('back')} ${archived?'В архив':'Все лекции'}</a><div class="read-layout"><article><header class="reader-head"><span class="badge">${esc(sub(l.subject_id))}</span>${archived?'<span class="badge archived-reader-badge">'+termTitle(subjects.find(s=>s.id===l.subject_id))+'</span>':''}<h1>${esc(l.title)}</h1>${meta(l)}</header><div class="reader-controls"><div class="tabs" role="tablist" aria-label="Версия транскрипции"><button role="tab" id="tab-lecture" aria-controls="reading-text" aria-selected="true" data-mode="lecture" class="active">Лекция</button>${singleLecture(l)?'':`<button role="tab" id="tab-full" aria-controls="reading-text" aria-selected="false" data-mode="full">Полная транскрипция</button><button role="tab" id="tab-assignment" aria-controls="reading-text" aria-selected="false" data-mode="assignment">Задание</button><button role="tab" id="tab-extra" aria-controls="reading-text" aria-selected="false" data-mode="extra">Доп. материал</button>`}</div><div class="reader-tools"><button class="icon-btn" id="font-down" aria-label="Уменьшить текст">A-</button><button class="icon-btn" id="font-up" aria-label="Увеличить текст">A+</button><button class="icon-btn save-reader ${favorites().includes(l.id)?'saved':''}" data-save="${esc(l.id)}" aria-label="В избранное">${icon('star')}</button></div></div><div class="copy-text-bar"><span id="copy-version-label">Текст лекции</span><button class="btn" id="copy-reading" type="button"><svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="8" y="8" width="12" height="12" rx="2"/><path d="M5 16H4V6a2 2 0 0 1 2-2h10v1"/></svg><span>Скопировать текст</span></button><span id="copy-status" class="sr-only" role="status" aria-live="polite"></span></div><div class="prose" id="reading-text" role="tabpanel" aria-labelledby="tab-lecture" tabindex="0"></div><div class="reading-end spread"><span>Конец материала</span><button class="btn ghost" id="scroll-top">Наверх</button></div></article><aside class="toc"><details open><summary>В этой лекции</summary><nav id="toc-links" aria-label="Оглавление"></nav></details></aside></div><div class="related-lectures" id="related-lectures" aria-label="Другие лекции по предмету"></div><div class="progress" id="reading-progress"></div>`;
+  $('#main').innerHTML=`<a class="back-link" href="${archived?'index.html?view=archive&amp;term='+termKey(subjectById.get(l.subject_id))+'&amp;subject='+l.subject_id:'index.html'}">${icon('back')} ${archived?'В архив':'Все лекции'}</a><div class="read-layout"><article><header class="reader-head"><span class="badge">${esc(sub(l.subject_id))}</span>${archived?'<span class="badge archived-reader-badge">'+termTitle(subjectById.get(l.subject_id))+'</span>':''}<h1>${esc(l.title)}</h1>${meta(l)}</header><div class="reader-controls"><div class="tabs" role="tablist" aria-label="Версия транскрипции"><button role="tab" id="tab-lecture" aria-controls="reading-text" aria-selected="true" data-mode="lecture" class="active">Лекция</button>${singleLecture(l)?'':`<button role="tab" id="tab-full" aria-controls="reading-text" aria-selected="false" data-mode="full">Полная транскрипция</button><button role="tab" id="tab-assignment" aria-controls="reading-text" aria-selected="false" data-mode="assignment">Задание</button><button role="tab" id="tab-extra" aria-controls="reading-text" aria-selected="false" data-mode="extra">Доп. материал</button>`}</div><div class="reader-tools"><button class="icon-btn" id="font-down" aria-label="Уменьшить текст">A-</button><button class="icon-btn" id="font-up" aria-label="Увеличить текст">A+</button><button class="icon-btn save-reader ${favorites().includes(l.id)?'saved':''}" data-save="${esc(l.id)}" aria-label="В избранное">${icon('star')}</button></div></div><div class="copy-text-bar"><span id="copy-version-label">Текст лекции</span><button class="btn" id="copy-reading" type="button"><svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="8" y="8" width="12" height="12" rx="2"/><path d="M5 16H4V6a2 2 0 0 1 2-2h10v1"/></svg><span>Скопировать текст</span></button><span id="copy-status" class="sr-only" role="status" aria-live="polite"></span></div><div class="prose" id="reading-text" role="tabpanel" aria-labelledby="tab-lecture" tabindex="0"></div><div class="reading-end spread"><span>Конец материала</span><button class="btn ghost" id="scroll-top">Наверх</button></div></article><aside class="toc"><details open><summary>В этой лекции</summary><nav id="toc-links" aria-label="Оглавление"></nav></details></aside></div><div class="related-lectures" id="related-lectures" aria-label="Другие лекции по предмету"></div><div class="progress" id="reading-progress"></div>`;
   const related=lectures.filter(x=>x.subject_id===l.subject_id&&x.id!==l.id).slice(0,2);
   $('#related-lectures').innerHTML=related.length?`<h2>Ещё по этому предмету</h2><div>${related.map(x=>`<a href="${lectureHref(x)}"><span>${date(x.lecture_date,true)}</span><strong>${esc(x.title)}</strong>${icon('arrow')}</a>`).join('')}</div>`:'';
   const reading=$('#reading-text'),copyButton=$('#copy-reading');
@@ -796,7 +803,17 @@ function library(){
   updateReaderUrl();
   drawText();
  }
- function drawText(){if(!current||locked)return;const text=mode==='extra'?current.extra_text:mode==='assignment'?current.assignment_text:mode==='lecture'?current.lecture_text:current.full_text;syncCopyButton();$('#copy-version-label').textContent=mode==='extra'?'Доп. материал':mode==='assignment'?'Задание':mode==='lecture'?'Текст лекции':'Полная транскрипция';$('#reading-text').innerHTML=text?.trim()?Markdown.render(text):(mode==='assignment'?'<p class="muted">Задание пока не добавлено.</p>':'<p class="muted">Эта версия пока не добавлена.</p>');if(singleLecture(current)){const host=$('#reading-text');host.innerHTML=(text?.trim()?'<div class="single-lecture-text">'+Markdown.render(text)+'</div>':'')+'<div id="lecture-photo-gallery"></div>';Extras.gallery($('#lecture-photo-gallery'),current.extra_images);if(!text?.trim()&&!Extras.normalize(current.extra_images).length)host.innerHTML='<p class="muted">Материал пока не добавлен.</p>';}if(mode==='extra'){const host=$('#reading-text');host.innerHTML='<div class="extra-copy">'+(text?.trim()?Markdown.render(text):'')+'</div><div id="extra-gallery"></div>';Extras.gallery($('#extra-gallery'),current.extra_images);if(!text?.trim()&&!Extras.normalize(current.extra_images).length)host.innerHTML='<p class="muted">Дополнительные материалы пока не добавлены.</p>';}$('#reading-text').setAttribute('aria-labelledby','tab-'+mode);const words=$('#reading-text').innerText.trim().split(/\s+/).filter(Boolean).length;$('#copy-version-label').textContent=(mode==='extra'?'Доп. материал':mode==='assignment'?'Задание':mode==='lecture'?'Лекция':'Полная транскрипция')+(text?.trim()&&mode!=='assignment'?' · ≈ '+Math.max(1,Math.ceil(words/180))+' мин чтения':'');document.querySelectorAll('[data-mode]').forEach(b=>{const active=b.dataset.mode===mode;b.classList.toggle('active',active);b.setAttribute('aria-selected',String(active));b.tabIndex=active?0:-1});const headings=Array.from($('#reading-text').querySelectorAll('h2,h3'));headings.forEach((h,i)=>h.id='reading-section-'+i);$('#toc-links').innerHTML=headings.map(h=>`<a class="${h.tagName==='H3'?'toc-subheading':''}" href="#${h.id}">${esc(h.textContent)}</a>`).join('')||'<span class="small muted">Нет разделов</span>';UI.readerRendered(current.id,mode);if(deviceId)DB.rpc('log_lecture_view',{p_device_id:deviceId,p_lecture_id:current.id,p_mode:mode,p_ip:currentIp}).catch(()=>{})}
+ function drawText(){if(!current||locked)return;const text=mode==='extra'?current.extra_text:mode==='assignment'?current.assignment_text:mode==='lecture'?current.lecture_text:current.full_text;syncCopyButton();
+  const host=$('#reading-text'),hasText=!!text?.trim();
+  const html=hasText?Markdown.render(text):'';
+  if(singleLecture(current)||mode==='extra'){
+   const extra=mode==='extra',gallery=extra?'extra-gallery':'lecture-photo-gallery';
+   const copy=extra?'<div class="extra-copy">'+html+'</div>':hasText?'<div class="single-lecture-text">'+html+'</div>':'';
+   host.innerHTML=copy+'<div id="'+gallery+'"></div>';
+   Extras.gallery($('#'+gallery),current.extra_images);
+   if(!hasText&&!Extras.normalize(current.extra_images).length)host.innerHTML=extra?'<p class="muted">Дополнительные материалы пока не добавлены.</p>':'<p class="muted">Материал пока не добавлен.</p>';
+  }else host.innerHTML=hasText?html:(mode==='assignment'?'<p class="muted">Задание пока не добавлено.</p>':'<p class="muted">Эта версия пока не добавлена.</p>');
+  $('#reading-text').setAttribute('aria-labelledby','tab-'+mode);const words=$('#reading-text').innerText.trim().split(/\s+/).filter(Boolean).length;$('#copy-version-label').textContent=(mode==='extra'?'Доп. материал':mode==='assignment'?'Задание':mode==='lecture'?'Лекция':'Полная транскрипция')+(text?.trim()&&mode!=='assignment'?' · ≈ '+Math.max(1,Math.ceil(words/180))+' мин чтения':'');document.querySelectorAll('[data-mode]').forEach(b=>{const active=b.dataset.mode===mode;b.classList.toggle('active',active);b.setAttribute('aria-selected',String(active));b.tabIndex=active?0:-1});const headings=Array.from($('#reading-text').querySelectorAll('h2,h3'));headings.forEach((h,i)=>h.id='reading-section-'+i);$('#toc-links').innerHTML=headings.map(h=>`<a class="${h.tagName==='H3'?'toc-subheading':''}" href="#${h.id}">${esc(h.textContent)}</a>`).join('')||'<span class="small muted">Нет разделов</span>';UI.readerRendered(current.id,mode,headings);if(deviceId)DB.rpc('log_lecture_view',{p_device_id:deviceId,p_lecture_id:current.id,p_mode:mode,p_ip:currentIp}).catch(()=>{})}
  let aboutDataCache=null;
  async function loadAbout(){
   if(aboutDataCache)return aboutDataCache;
@@ -996,9 +1013,11 @@ function library(){
   profile=await DB.profile();
   if(locked)return;
   if(profile.blocked){lock();return}
-  try{await track()}catch(e){if(/blocked|access_denied/.test(e.message)){lock();return}toast('Связь со статистикой временно недоступна.')}
-  if(locked)return;
-  await refreshSwitches();
+  // Both checks must finish before loading any materials.
+  await Promise.all([
+   track().catch(e=>{if(/blocked|access_denied/.test(e.message)){lock();return}toast('Связь со статистикой временно недоступна.')}),
+   refreshSwitches()
+  ]);
   if(locked)return;
   accessReady=true;
   const pollSections=()=>{if(!locked&&(!document.hidden||['transfer','together','chats'].includes(page)))refreshSwitches().catch(()=>{})};
@@ -1058,17 +1077,6 @@ function library(){
    UI.ready();
   }
  }catch(e){if(!cached&&!locked)fail(e)}
-
- let readingBarFrame=0;
- window.addEventListener('scroll',()=>{
-  if(page!=='reader'||readingBarFrame)return;
-  readingBarFrame=requestAnimationFrame(()=>{
-   readingBarFrame=0;
-   const denom=document.documentElement.scrollHeight-innerHeight;
-   const p=$('#reading-progress');
-   if(p)p.style.transform='scaleX('+(denom>0?Math.max(0,Math.min(1,scrollY/denom)):1)+')';
-  });
- },{passive:true});
 
  document.addEventListener('click',ev=>{
   if(ev.defaultPrevented||ev.button!==0||ev.metaKey||ev.ctrlKey||ev.shiftKey||ev.altKey)return;

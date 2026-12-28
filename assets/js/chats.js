@@ -463,11 +463,16 @@ window.Chats = (() => {
         <form class="chat-compose"><button type="button" hidden class="cx-bottom" aria-label="К последним сообщениям"><span></span>↓</button><p class="chat-feedback" role="status"></p><div class="chat-restriction" role="status" hidden></div><div class="chat-reply-draft" hidden><div class="chat-quote"></div><button type="button" aria-label="Убрать цитату" title="Убрать цитату">${icon('close')}</button></div><div class="chat-inputrow" hidden><textarea disabled rows="1" maxlength="2000" aria-label="Сообщение" placeholder="${group ? 'Сообщение в группу' : peer ? 'Сообщение для @' + esc(peer) : 'Сообщение в глобальный чат'}"></textarea><button type="submit" aria-label="Отправить сообщение" title="Отправить сообщение">${icon('arrow')}</button></div></form>`;
       const log=$('.chat-log'),down=$('.cx-bottom');
       state.unseen=0;
+      const count=down.querySelector('span');
+      let lastUnseen;
       state.position=()=>{
         const near=log.scrollHeight-log.scrollTop-log.clientHeight<75;
         if(near)state.unseen=0;
-        down.hidden=near||!state.loaded;
-        down.querySelector('span').textContent=state.unseen?String(state.unseen):'';
+        const hidden=near||!state.loaded;
+        if(down.hidden!==hidden)down.hidden=hidden;
+        if(lastUnseen===state.unseen)return;
+        lastUnseen=state.unseen;
+        count.textContent=state.unseen?String(state.unseen):'';
         down.setAttribute('aria-label',state.unseen?'Новых сообщений — '+state.unseen:'К последним сообщениям')
       };
       log.addEventListener('scroll',state.position,{passive:true});
@@ -608,10 +613,11 @@ window.Chats = (() => {
       posts.onpointercancel = event => finish(event,false);
     }
 
-    function draw(state) {
-      let day = '';
-      const expanded = new Set(Array.from(root.querySelectorAll(".call-event[open]"),n=>n.dataset.event));
-      const html = state.posts.map((p,i) => {
+    function draw(state, start = 0) {
+      const posts = $('.chat-posts');
+      let day = start ? calendar.format(new Date(state.posts[start-1].sent_at)) : '';
+      const html = state.posts.slice(start).map((p,index) => {
+        const i = start + index;
         const time = new Date(p.sent_at), date = calendar.format(time);
         const divider = day !== date ? `<div class="chat-day">${esc(date)}</div>` : '';
         day = date;
@@ -622,8 +628,14 @@ window.Chats = (() => {
         const author = (!state.peer || isGroup(state.peer)) && !mine ? `<button type="button" data-author="${esc(p.sender)}">@${esc(p.sender)}</button>` : '';
         return `${divider}<article class="chat-post ${mine ? 'mine' : ''} ${joined?'cx-joined':''} ${direct?'cx-direct':''}" data-post-id="${esc(p.id)}"><span class="chat-swipe-reply" aria-hidden="true">${replyIcon}</span><div class="post-sender">${avatar(p.sender)}${author || `<small>${mine?'Вы':'@'+esc(p.sender)}</small>`}</div>${p.reply_id ? `<button type="button" class="chat-quote" data-quote-id="${esc(p.reply_id)}">${quote(p.reply_sender,p.reply_body,me)}</button>` : ''}<p>${esc(p.body)}</p><div class="chat-post-foot"><div class="cx-actions" role="group" aria-label="Действия с сообщением"><button type="button" class="cx-star" data-forward="${esc(p.id)}" title="Переслать текст" aria-label="Переслать текст"><svg width="16" height="16" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round" fill="none" aria-hidden="true"><path d="M14 4l8 7-8 7v-4c-5 0-9 1-12 6 0-8 4-12 12-12z"/></svg></button><button class="cx-star" type="button" data-save="${esc(p.id)}" aria-pressed="${state.tools.has(p.id)}" title="${state.tools.has(p.id)?'Убрать закладку':'В закладки'}" aria-label="${state.tools.has(p.id)?'Убрать закладку':'В закладки'}">${starSvg}</button><button type="button" data-reply-action aria-label="Ответить на сообщение" title="Ответить">${replyIcon}</button></div>${state.tools.has(p.id)?`<span class="cx-saved-mark" aria-hidden="true">${starSvg}</span>`:''}<time datetime="${esc(p.sent_at)}">${clock.format(time)}</time></div></article>`;
       }).join('');
-      $('.chat-posts').innerHTML = html || `<div class="chat-empty"><div class="chat-art" aria-hidden="true"><span class="chat-art-back"></span><span class="chat-art-front"><i></i><i></i><i></i></span></div><h3>${state.peer ? 'Начните переписку' : 'Начните обсуждение'}</h3><p>${isGroup(state.peer) ? 'Отправьте первое сообщение участникам группы.' : state.peer ? 'Отправьте первое сообщение @' + esc(state.peer) + '.' : 'Задайте вопрос или поделитесь новостью с курсом.'}</p></div>`;
-      root.querySelectorAll('.call-event').forEach(n=>{if(expanded.has(n.dataset.event))n.open=true});
+      if (start) {
+        // Preserve existing messages, selections and expanded call cards.
+        posts.insertAdjacentHTML('beforeend',html);
+      } else {
+        const expanded = new Set(Array.from(posts.querySelectorAll(".call-event[open]"),n=>n.dataset.event));
+        posts.innerHTML = html || `<div class="chat-empty"><div class="chat-art" aria-hidden="true"><span class="chat-art-back"></span><span class="chat-art-front"><i></i><i></i><i></i></span></div><h3>${state.peer ? 'Начните переписку' : 'Начните обсуждение'}</h3><p>${isGroup(state.peer) ? 'Отправьте первое сообщение участникам группы.' : state.peer ? 'Отправьте первое сообщение @' + esc(state.peer) + '.' : 'Задайте вопрос или поделитесь новостью с курсом.'}</p></div>`;
+        posts.querySelectorAll('.call-event').forEach(n=>{if(expanded.has(n.dataset.event))n.open=true});
+      }
       $('.chat-older').hidden = !state.older;state.tools.refresh();
       window.PrivateCalls?.paint();
     }
@@ -635,7 +647,7 @@ window.Chats = (() => {
       if (first) { state.posts = [...rows].reverse(); state.older = rows.length === 50; }
       else state.posts.push(...rows);
       state.loaded = true;
-      if (first || rows.length) draw(state);
+      if (first || rows.length) draw(state, first ? 0 : state.posts.length - rows.length);
       if (stick) log.scrollTop = log.scrollHeight;
       else state.unseen+=rows.filter(p=>p.sender!==me).length;
       state.position();
