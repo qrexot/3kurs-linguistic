@@ -1,7 +1,6 @@
 'use strict';
 window.AdminDesk=(()=>{
  const {$,esc,icon,toast}=App;
- const normalize=s=>String(s||'').toLowerCase().replace(/ё/g,'е');
  const message=e=>({content_conflict:'Материалы изменены в другой вкладке. Обновите список и повторите.',empty_lecture_text:'Добавьте текст или фотографии в формате «Только лекция».',invalid_lecture_week:'Дата лекции не входит в выбранную неделю.',restore_from_trash_first:'Сначала восстановите лекцию из корзины.',invalid_material_state:'Статус материала изменился. Обновите список.'}[e.message]||App.errorText(e));
  const jsonBlob=data=>new Blob([JSON.stringify(data,null,2)],{type:'application/json'});
  const saveFile=(name,data)=>{const u=URL.createObjectURL(data instanceof Blob?data:jsonBlob(data));const a=document.createElement('a');a.href=u;a.download=name;a.click();setTimeout(()=>URL.revokeObjectURL(u),5000)};
@@ -32,7 +31,16 @@ window.AdminDesk=(()=>{
  function dialog(title){const d=document.createElement('dialog');d.className='desk-dialog';d.innerHTML=`<header><h2>${esc(title)}</h2><button type="button" class="icon-btn" aria-label="Закрыть">${icon('close')}</button></header><div class="desk-dialog-body"></div>`;document.body.append(d);d.querySelector('header button').onclick=()=>d.close();d.addEventListener('close',()=>d.remove());d.showModal();return d}
  async function materials(ctx){
   let data=ctx.lectures,index=0,shown=[],filtered=[],working=false;const selected=new Set(),trash=ctx.trash;
-  const subject=id=>ctx.subjects.find(x=>x.id===id)?.name||'Без предмета';
+  const names=new Map(ctx.subjects.map(x=>[x.id,x.name]));
+  const subject=id=>names.get(id)||'Без предмета';
+  let duplicateIds;
+  function updateTotals(){
+    duplicateIds=null;
+    const live=data.filter(l=>!l.deleted_at),published=live.filter(l=>l.published).length;
+    $('#desk-meta-summary').textContent=trash
+      ?'В корзине: '+(data.length-live.length)+' · Доступно восстановление'
+      :'Всего: '+live.length+' · Опубликовано: '+published+' · Черновики: '+(live.length-published);
+  }
 
   $('#main').innerHTML=`<div class="page-head spread">
     <div>
@@ -72,6 +80,9 @@ window.AdminDesk=(()=>{
           <option value="draft">Черновики</option>
           <option value="assignment">С заданием</option>
           <option value="no-assignment">Без задания</option>
+          <option value="no-lecture">Без текста лекции</option>
+          <option value="no-full">Без транскрипции</option>
+          <option value="duplicates">Совпадающие материалы</option>
           <option value="issues">Требуют внимания</option>
         </select>
         ${icon('chevron')}
@@ -110,6 +121,7 @@ window.AdminDesk=(()=>{
     <button class="btn btn-sm" id="desk-next">Далее →</button>
   </nav>`;
 
+  updateTotals();
   const filters=$('.desk-filters'),toggle=$('.desk-filter-toggle');
   toggle.onclick=()=>{const open=toggle.getAttribute('aria-expanded')!=='true';toggle.setAttribute('aria-expanded',String(open));filters.classList.toggle('filters-expanded',open)};
   const filterIds=['admin-search','desk-subject','desk-week','pub-filter','desk-sort','desk-from','desk-to','desk-page-size'];
@@ -143,6 +155,10 @@ window.AdminDesk=(()=>{
     }catch{}
   }
 
+  function syncSelection(){
+    document.querySelectorAll('#materials-list [data-pick]').forEach(b=>{b.checked=selected.has(b.dataset.pick)});
+    selection();
+  }
   function selection(){
     const n=selected.size;
     $('#desk-selection').hidden=!n;
@@ -158,25 +174,18 @@ window.AdminDesk=(()=>{
     SearchUI.sync();
     const total=Number(!!$('#desk-subject').value)+Number($('#pub-filter').value!=='all')+Number($('#desk-sort').value!=='date');
     $('#desk-filter-total').hidden=!total;$('#desk-filter-total').textContent=total;
-    const live=data.filter(l=>!l.deleted_at);
-    const summary=$('#desk-meta-summary');
-    if(summary){
-      summary.textContent=trash
-        ?'В корзине: '+(data.length-live.length)+' · Доступно восстановление'
-        :'Всего: '+live.length+' · Опубликовано: '+live.filter(l=>l.published).length+' · Черновики: '+live.filter(l=>!l.published).length;
-    }
-
-    const duplicateIds=AdminKit.duplicates(data);
-    const words=normalize($('#admin-search').value).trim().split(/\s+/).filter(Boolean);
-    const status=$('#pub-filter').value;
-
-    let rows=data.filter(l=>!!l.deleted_at===!!trash).filter(l=>{
-      if($('#desk-subject').value&&l.subject_id!==$('#desk-subject').value)return false;
+    const query=$('#admin-search').value.trim().replace(/\s+/g,' ');
+    const match=query?SiteSearch.compile(query):null;
+    const status=$('#pub-filter').value,subjectId=$('#desk-subject').value;
+    if(status==='issues'||status==='duplicates')duplicateIds??=AdminKit.duplicates(data);
+    const rows=data.filter(l=>{
+      if(!!l.deleted_at!==trash||subjectId&&l.subject_id!==subjectId)return false;
       if(status==='published'&&!l.published||status==='draft'&&l.published)return false;
       if(status==='assignment'&&!l.assignment_text?.trim()||status==='no-assignment'&&l.assignment_text?.trim())return false;
+      if(status==='no-lecture'&&l.lecture_text?.trim()||status==='no-full'&&l.full_text?.trim())return false;
+      if(status==='duplicates'&&!duplicateIds.has(l.id))return false;
       if(status==='issues'&&!AdminKit.issues(l,ctx.subjects,ctx.weeks,duplicateIds).length)return false;
-      const text=normalize([l.title,subject(l.subject_id),l.summary,l.lecture_text,l.full_text,l.assignment_text].join(' '));
-      return SiteSearch.compile(words.join(' '))(text);
+      return !match||match([l.title,subject(l.subject_id),l.summary,l.lecture_text,l.full_text,l.assignment_text].join(' '));
     });
 
     const sort=$('#desk-sort').value;
@@ -231,7 +240,7 @@ window.AdminDesk=(()=>{
               <div class="desk-row-actions">
                 ${trash?`<button class="btn primary btn-sm" data-restore="${l.id}">Восстановить</button>`:`<a class="btn btn-sm" href="editor.html?id=${l.id}">Изменить</a>`}
                 <details class="more-menu">
-                  <summary class="btn ghost icon-btn btn-sm" title="Действия">···</summary>
+                  <summary class="btn ghost icon-btn btn-sm" title="Действия" aria-label="Действия с материалом «${esc(l.title)}»">···</summary>
                   <div class="more-menu-popup">
                     ${!trash?`<button type="button" class="menu-item" data-preview="${l.id}">Посмотреть</button><button type="button" class="menu-item" data-duplicate="${l.id}">Создать копию</button>`:''}
                     <button type="button" class="menu-item" data-history="${l.id}">История изменений</button>
@@ -246,7 +255,7 @@ window.AdminDesk=(()=>{
     </div>`:App.empty(trash?'Корзина пуста':'Материалы не найдены','Измените фильтры или добавьте новую лекцию.');
 
     document.querySelectorAll('[data-preview]').forEach(b=>b.onclick=()=>AdminKit.preview(data.find(l=>l.id===b.dataset.preview),ctx.subjects));
-    $('#desk-all')?.addEventListener('change',e=>{shown.forEach(l=>e.target.checked?selected.add(l.id):selected.delete(l.id));draw();});
+    $('#desk-all')?.addEventListener('change',e=>{shown.forEach(l=>e.target.checked?selected.add(l.id):selected.delete(l.id));syncSelection();});
     document.querySelectorAll('[data-pick]').forEach(b=>b.onchange=()=>{b.checked?selected.add(b.dataset.pick):selected.delete(b.dataset.pick);selection();});
     document.querySelectorAll('[data-duplicate]').forEach(b=>b.onclick=async()=>{if(working)return;working=true;App.busy(b,true);try{const id=await DB.rpc('admin_duplicate_lecture',{p_id:b.dataset.duplicate});const route='editor.html?id='+encodeURIComponent(id);location.href=window.AdminRelease?.url(route)||route;}catch(e){toast(message(e));}finally{working=false;App.busy(b,false);}});
     document.querySelectorAll('[data-history]').forEach(b=>b.onclick=()=>history(b.dataset.history,refresh));
@@ -256,7 +265,7 @@ window.AdminDesk=(()=>{
     selection();
   }
 
-  async function refresh(){data=await ctx.reload();selected.clear();draw();}
+  async function refresh(){data=await ctx.reload();selected.clear();updateTotals();draw();}
   async function action(kind,ids=[...selected]){
     if(working||!ids.length)return;
     if(ids.length>100){toast('Выберите не больше 100 материалов за раз.');return;}
@@ -293,7 +302,7 @@ window.AdminDesk=(()=>{
   };
   $('#desk-prev').onclick=()=>{index--;draw();};
   $('#desk-next').onclick=()=>{index++;draw();};
-  $('#desk-unselect').onclick=()=>{selected.clear();draw();};
+  $('#desk-unselect').onclick=()=>{selected.clear();syncSelection();};
   document.querySelectorAll('[data-bulk]').forEach(b=>b.onclick=()=>action(b.dataset.bulk));
 
   $('#desk-refresh').onclick=async e=>{
@@ -349,6 +358,14 @@ async function history(id,onRestore){
  }
  let filterIndex=0;
  function enhance(){const ids=[];document.querySelectorAll('#main select:not([data-enhanced]),.desk-dialog select:not([data-enhanced])').forEach(s=>{if(!s.id)s.id='admin-choice-'+(++filterIndex);if(!s.parentElement.classList.contains('custom-select-wrap')){const wrap=document.createElement('div');wrap.className='custom-select-wrap';s.before(wrap);wrap.append(s)}ids.push(s.id)});if(ids.length)SearchUI.init(ids)}
- new MutationObserver(enhance).observe(document.body,{childList:true,subtree:true});
+ // Ignore text, selection, preview and toolbar updates without new selects.
+ new MutationObserver(records=>{
+  for(const r of records)for(const node of r.addedNodes){
+   if(node.nodeType===1&&(node.matches('select:not([data-enhanced])')||node.querySelector('select:not([data-enhanced])'))){
+    enhance();return;
+   }
+  }
+ }).observe(document.body,{childList:true,subtree:true});
+ enhance();
  return {materials,history,message};
 })();

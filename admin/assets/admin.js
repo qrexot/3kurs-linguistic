@@ -24,7 +24,10 @@
       if(rows.length<1000)return result;
     }
   }
-  [lectures,subjects,weeks]=await Promise.all([readLectures(),DB.select('subjects','select=*&order=sort_order.asc,name.asc'),DB.select('weeks','select=*&order=sort_order.desc,starts_on.desc')]);
+  [lectures,subjects,weeks]=await Promise.all([
+    readLectures(),DB.select('subjects','select=*&order=sort_order.asc,name.asc'),
+    page==='structure'?[]:DB.select('weeks','select=*&order=sort_order.desc,starts_on.desc')
+  ]);
   if(lectures.length&&!Object.hasOwn(lectures[0],'deleted_at'))throw new Error('Установите обновление 05_admin_workspace.sql из ADMIN_UPDATE.html. Данные сохранятся.');
  }
  async function materials(){await AdminDesk.materials({lectures,subjects,weeks,trash:page==='trash',reload:async()=>{await base();return lectures}})}
@@ -433,6 +436,7 @@ async function editor(){
     $('#assignment-help').hidden=textMode!=='assignment_text';
     $('#extra-editor').hidden=!single()&&textMode!=='extra_text';
     source.setAttribute('aria-label',textMode==='assignment_text'?'Задание к следующей паре':'Текст выбранной версии');
+    clearTimeout(timer);
     $('#preview-text').innerHTML=Markdown.render(source.value);
     if((single()||textMode==='extra_text')&&photos){
       const gallery=document.createElement('div');
@@ -732,8 +736,8 @@ async function editor(){
           <strong class="stats-metric-val">${Number(data.views||0).toLocaleString('ru-RU')}</strong>
         </div>
         <div class="stats-metric-card">
-          <span class="stats-metric-label">Время в видимых вкладках</span>
-          <strong class="stats-metric-val">${formatVisitTime(data.seconds)}</strong>
+          <span class="stats-metric-label">Активное время</span>
+          <strong class="stats-metric-val stats-duration">${formatVisitTime(data.seconds).replace(/(\d) /g,'$1 ')}</strong>
         </div>
       </div>
 
@@ -996,7 +1000,7 @@ function quickJump(){
 function mountSections(){
  const names={"library":"Все лекции","subjects":"Предметы","archive":"Архив","chats":"Чаты","saved":"Избранное","vault":"Пароли и ключи","docs":"Документы","transfer":"Передача","together":"Вместе","privacy":"О сайте"};
  const panel=document.createElement('details');panel.id='section-controls';
- panel.innerHTML=`<summary>Доступ к разделам <small>Настроить</small></summary><div class="sc-body"><p>Закрытый раздел останется в меню. Причину увидят при наведении или касании. Закрытие лекций или архива отключит и прямые ссылки на соответствующие материалы.</p><div class="sc-list"></div><p role="status" class="sc-msg"></p></div>`;
+ panel.innerHTML=`<summary>${icon('settings')} Доступ к разделам <small>Проверяем…</small></summary><div class="sc-body"><p>Закрытый раздел останется в меню. Причину увидят при наведении или касании. Закрытие лекций или архива отключит и прямые ссылки на соответствующие материалы.</p><div class="sc-list"></div><p role="status" class="sc-msg"></p></div>`;
  const css=document.createElement('style');
  css.textContent=`
  #section-controls{background:#222120;border:1px solid #3a3836;border-radius:16px;margin:0 0 22px;color:#f6f3ef;min-width:0}
@@ -1021,11 +1025,12 @@ function mountSections(){
  #section-controls button.sc-submit{background:#e39570;color:#211915;font-weight:600}
  #section-controls .sc-msg{color:#edaa8a;margin:8px 0}
  `;document.head.append(css);
- const main=document.getElementById('main');main.prepend(panel);
+ const main=document.getElementById('main');main.querySelector('.kit-overview-metrics').after(panel);
  const list=panel.querySelector('.sc-list'),msg=panel.querySelector('.sc-msg');
  let data,busy=false;
  function render(){
   const count=Object.values(data).filter(v=>v.reason).length;
+  panel.querySelector('small').classList.toggle('limited',count>0);
   panel.querySelector('small').textContent=count?'Закрыто · '+count:'Все открыты';
   list.replaceChildren();
   for(const [k,name] of Object.entries(names)){
@@ -1073,7 +1078,7 @@ function mountSections(){
  panel.ontoggle=()=>{if(panel.open)refresh()};
  refresh()
 }
-async function start(){shell();if(!DB.session){if(page==='help'){help();AdminStudio.enhance();return}loginScreen();return}try{profile=await DB.profile();if(profile.is_admin!==true||profile.blocked!==false){await DB.logout();loginScreen('У этого аккаунта нет прав администратора.');return}document.body.classList.remove('admin-logged-out');quickJump();document.querySelectorAll('.account-chip').forEach(x=>x.textContent=profile.display_name||'Администратор');if(['schedule','overview','lectures','trash','structure','editor'].includes(page))await base();await ({schedule:()=>AdminSchedule.planner({lectures,subjects,weeks}),overview:()=>AdminKit.overview({lectures,subjects,weeks}),lectures:materials,trash:materials,structure,editor,visitors,stats,help,about,'chat-moderation':()=>AdminModeration.open()}[page]||materials)();AdminStudio.enhance();if(page==='overview')mountSections();SiteControl.summary()}catch(e){$('#main').innerHTML=empty('Не удалось загрузить',(/extra_text|extra_images|lecture-extras/.test(e.message)?'Выполните SQL 07 из EXTRAS_UPDATE.html. Старые данные сохранятся.':/assignment_text/.test(e.message)?'Выполните SQL 06 из TASKS_UPDATE.html. Старые данные сохранятся.':/deleted_at|lecture_revisions|admin_material|schema cache/.test(e.message)?'Примените 05_admin_workspace.sql из ADMIN_UPDATE.html. Не запускайте заново 01_setup.sql.':errorText(e)),' <button class="btn" id="reload">Повторить</button>');$('#reload').onclick=()=>location.reload()}}
+async function start(){shell();if(!DB.session){if(page==='help'){help();AdminStudio.enhance();return}loginScreen();return}try{profile=await DB.profile();if(profile.is_admin!==true||profile.blocked!==false){await DB.logout();loginScreen('У этого аккаунта нет прав администратора.');return}document.body.classList.remove('admin-logged-out');quickJump();document.querySelectorAll('.account-chip').forEach(x=>x.textContent=profile.display_name||'Администратор');if(['schedule','overview','lectures','trash','structure','editor'].includes(page))await base();const initial=await ({schedule:()=>AdminSchedule.planner({lectures,subjects,weeks}),overview:()=>AdminKit.overview({lectures,subjects,weeks}),lectures:materials,trash:materials,structure,editor,visitors,stats,help,about,'chat-moderation':()=>AdminModeration.open()}[page]||materials)();AdminStudio.enhance();if(page==='overview')mountSections();SiteControl.summary(page==='overview'?initial:null)}catch(e){$('#main').innerHTML=empty('Не удалось загрузить',(/extra_text|extra_images|lecture-extras/.test(e.message)?'Выполните SQL 07 из EXTRAS_UPDATE.html. Старые данные сохранятся.':/assignment_text/.test(e.message)?'Выполните SQL 06 из TASKS_UPDATE.html. Старые данные сохранятся.':/deleted_at|lecture_revisions|admin_material|schema cache/.test(e.message)?'Примените 05_admin_workspace.sql из ADMIN_UPDATE.html. Не запускайте заново 01_setup.sql.':errorText(e)),' <button class="btn" id="reload">Повторить</button>');$('#reload').onclick=()=>location.reload()}}
 
  document.querySelectorAll('[data-admin-logout]').forEach(b=>b.onclick=guard(async()=>{if(dirty&&!await confirmAction('Выйти без сохранения?','Несохранённые изменения будут потеряны.'))return;dirty=false;await DB.logout();loginScreen()}));
  window.addEventListener('session-lost',()=>{window.dispatchEvent(new Event('save-draft-now'));dirty=false;loginScreen('Сессия завершена. Войдите снова.')});

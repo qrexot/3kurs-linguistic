@@ -51,7 +51,18 @@ window.AdminStudio=(()=>{
   document.addEventListener('click',ev=>document.querySelectorAll('.quiet-more[open], .more-menu[open]').forEach(d=>{if(!d.contains(ev.target))d.open=false}));
   document.addEventListener('keydown',ev=>{if(ev.key==='Escape')document.querySelectorAll('.quiet-more[open], .more-menu[open]').forEach(d=>{if(d.contains(document.activeElement))d.querySelector('summary')?.focus();d.open=false})});
  }
- function overview(){}
+ function overview(){
+  const paths=[
+   'M6 3h8l4 4v14H6z M13 3v5h5 M9 12h6 M9 16h4',
+   'M8 12l3 3 5-6 M21 12a9 9 0 1 1-18 0 9 9 0 1 1 18 0',
+   'M4 16 16 4a2.8 2.8 0 0 1 4 4L8 20l-5 1z M14 6l4 4',
+   'M12 8v5m0 3v.2M21 12a9 9 0 1 1-18 0 9 9 0 1 1 18 0'
+  ];
+  document.querySelectorAll('.kit-metric-card').forEach((card,i)=>{
+   const glyph=make('span','metric-symbol','<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.7"><path d="'+paths[i]+'"/></svg>');
+   glyph.setAttribute('aria-hidden','true');card.append(glyph)
+  });
+ }
  function materials(){const head=$('#main .page-head');if(head)head.querySelector('h1').textContent=document.body.dataset.page==='trash'?'Корзина':'Материалы';}
  function editor(){document.addEventListener('keydown',ev=>{if((ev.ctrlKey||ev.metaKey)&&ev.key==='s'){ev.preventDefault();document.querySelector('#btn-save-draft')?.click();}});}
  function structure(){}

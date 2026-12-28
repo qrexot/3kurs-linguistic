@@ -12,8 +12,13 @@ window.VisitorAdmin=(()=>{
  function renderPeople(rows){return `<div class="people-grid">${rows.map(r=>{const d=r.devices?.[0]||{},snap=d.snapshot||{},ip=d.ip_list?.[0]?.ip;return `<article class="person-card">${tab!=='signed'&&activityFlags.has(r.id)?`<p class="access-caption">⚑ Частые действия: ${Number(activityFlags.get(r.id))} за 10 минут</p>`:'' }<div class="person-heading"><button type="button" class="person-name" data-detail="${esc(r.id)}">${esc(r.display_name)}</button><span class="access-badge ${r.blocked||r.accounts?.every(a=>!a.active)?'rejected':r.accounts?.length?'approved':'legacy'}">${r.blocked?'Заблокирован':r.accounts?.length?(r.accounts.some(a=>a.active)?'Вход выполнен':'Доступ закрыт'):'Без входа'}</span></div><p class="person-submitted">${r.accounts?.length?'Логин · '+esc(r.accounts.map(a=>a.login).join(', ')):(r.submitted_names||[]).length?esc(r.submitted_names.join(', ')):'Гостевой визит'}</p><div class="person-network"><code>${esc(ip||'IP неизвестен')}</code><span>${esc([snap.browser,snap.os].filter(Boolean).join(' ')||'Нет сведений об устройстве')}</span></div>${r.shared_ips?.length?`<div class="shared-network">Общий IP с другими карточками: ${esc(r.shared_ips.join(', '))}</div>`:''}<div class="person-metrics"><span><b>${r.device_count}</b> браузеров</span><span><b>${r.visit_count}</b> визитов</span><span><b>${duration(r.active_seconds)}</b></span></div><div class="person-foot"><span>${date(r.last_seen)}${r.archived?' · В архиве':''}</span><button class="btn ghost" data-detail="${esc(r.id)}">Подробнее ${icon('arrow')}</button></div></article>`}).join('')}</div>`}
  async function load(){
   const id=++run;$('#people-error').textContent='';$('#people-list').setAttribute('aria-busy','true');$('#people-refresh').disabled=true;
-  try{const r=await DB.rpc(visitsRpc(),query());if(id!==run)return;
-   {try{const flags=await DB.rpc('admin_unusual_activity');if(id!==run)return;activityFlags=new Map(flags.map(x=>[x.id,x.events]))}catch{activityFlags=new Map()}}
+  try{
+   const [r,flags]=await Promise.all([
+    DB.rpc(visitsRpc(),query()),
+    tab==='signed'?[]:DB.rpc('admin_unusual_activity').catch(()=>[])
+   ]);
+   if(id!==run)return;
+   activityFlags=new Map(Array.isArray(flags)?flags.map(x=>[x.id,x.events]):[]);
    total=Number(r.total)||0;if(offset&&offset>=total){offset=Math.max(0,Math.floor((total-1)/limit)*limit);return await load()}
    pageRows=r.rows||[];
    if(r.summary)$('#people-summary').innerHTML=[['Карточек',r.summary.groups],['Сессий браузеров',r.summary.devices],['Заблокировано',r.summary.blocked]].map(([k,v])=>`<div><span>${k}</span><b>${Number(v)||0}</b></div>`).join('');

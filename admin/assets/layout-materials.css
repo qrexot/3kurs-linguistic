@@ -1,0 +1,136 @@
+/* Materials and Trash – preserve content-completeness badges at tablet widths. */
+body.admin.quiet-admin:is([data-page="lectures"],[data-page="trash"]) #main .modern-materials-table{border-radius:13px;background:var(--surface);border-color:var(--line);overflow:visible}
+body.admin.quiet-admin:is([data-page="lectures"],[data-page="trash"]) #main .modern-materials-table th{font-size:12px;color:var(--text-secondary)}
+body.admin.quiet-admin:is([data-page="lectures"],[data-page="trash"]) #main .modern-materials-table .desk-title{font-size:14px;line-height:1.5;white-space:normal;color:var(--text)}
+body.admin.quiet-admin:is([data-page="lectures"],[data-page="trash"]) #main .completeness-badges{display:flex;gap:5px;align-items:center;flex-wrap:wrap}
+body.admin.quiet-admin:is([data-page="lectures"],[data-page="trash"]) #main .comp-badge{border-radius:6px;line-height:1.4;padding:3px 7px;font-size:11px;white-space:normal}
+body.admin.quiet-admin:is([data-page="lectures"],[data-page="trash"]) #main .comp-badge.present{background:#25312a;color:var(--success);border:1px solid #425b49}
+body.admin.quiet-admin:is([data-page="lectures"],[data-page="trash"]) #main .comp-badge.absent{background:var(--field);border:1px dashed var(--line-strong);color:var(--muted)}
+body.admin.quiet-admin:is([data-page="lectures"],[data-page="trash"]) #main .desk-results{font-size:13px;color:var(--muted)}
+body.admin.quiet-admin:is([data-page="lectures"],[data-page="trash"]) #main .desk-row-actions{gap:7px}
+body.admin.quiet-admin:is([data-page="lectures"],[data-page="trash"]) #main .desk-pagination{display:grid;grid-template-columns:minmax(0,1fr) auto minmax(0,1fr);max-width:360px;margin:18px auto 0}
+body.admin.quiet-admin:is([data-page="lectures"],[data-page="trash"]) #main .desk-pagination .btn{min-height:44px;white-space:normal}
+body.admin.quiet-admin[data-page="trash"] #main .desk-row-actions>[data-restore]:not(:disabled){background:#263229;border-color:#455a49;color:#b9dbbf}
+body.admin.quiet-admin[data-page="trash"] #main .desk-row-actions>[data-restore]:not(:disabled):hover{background:#324538;border-color:#728d76}
+body.admin.quiet-admin[data-page="trash"] #main #desk-selection{background:#302821;border-color:#76503d;color:var(--text)}
+body.admin.quiet-admin[data-page="trash"] #main [data-bulk=purge]:not(:disabled){background:#342525;border-color:#66413d;color:#ffb7ae}
+@media(min-width:1281px){body.admin.quiet-admin:is([data-page="lectures"],[data-page="trash"]) #main .modern-materials-table th:first-child{border-top-left-radius:12px}body.admin.quiet-admin:is([data-page="lectures"],[data-page="trash"]) #main .modern-materials-table th:last-child{border-top-right-radius:12px}body.admin.quiet-admin:is([data-page="lectures"],[data-page="trash"]) #main .modern-materials-table tbody tr:has([data-pick]:checked) td{background:#302722}}
+@media(max-width:1280px){
+ body.admin.quiet-admin:is([data-page="lectures"],[data-page="trash"]) #main :is(.modern-materials-table,.modern-materials-table table,.modern-materials-table tbody){display:block;width:100%;min-width:0;background:transparent;border:0;overflow:visible}
+ body.admin.quiet-admin:is([data-page="lectures"],[data-page="trash"]) #main .modern-materials-table thead{display:block;margin:0 0 8px}
+ body.admin.quiet-admin:is([data-page="lectures"],[data-page="trash"]) #main .modern-materials-table thead tr{display:flex;padding:0;border:0;background:none}
+ body.admin.quiet-admin:is([data-page="lectures"],[data-page="trash"]) #main .modern-materials-table thead th{display:none}
+ body.admin.quiet-admin:is([data-page="lectures"],[data-page="trash"]) #main .modern-materials-table thead th:first-child{display:flex;align-items:center;gap:8px;min-height:44px;width:auto!important;background:transparent;border:0;padding:0 10px}
+ body.admin.quiet-admin:is([data-page="lectures"],[data-page="trash"]) #main .modern-materials-table thead th:first-child::after{content:'Выбрать всё на странице';font-size:12px;letter-spacing:0;text-transform:none}
+ body.admin.quiet-admin:is([data-page="lectures"],[data-page="trash"]) #main .modern-materials-table tbody{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+ body.admin.quiet-admin:is([data-page="lectures"],[data-page="trash"]) #main .modern-materials-table tbody tr{display:grid;grid-template-columns:24px minmax(0,1fr);gap:9px 10px;min-width:0;margin:0;padding:14px;border:1px solid var(--line);border-radius:12px;background:var(--surface);align-content:start}
+ body.admin.quiet-admin:is([data-page="lectures"],[data-page="trash"]) #main .modern-materials-table tbody tr:has([data-pick]:checked){background:#332923;border-color:#8b5641}
+ body.admin.quiet-admin:is([data-page="lectures"],[data-page="trash"]) #main .modern-materials-table tbody td{display:block;width:auto!important;min-width:0;white-space:normal;padding:0;border:0;background:transparent!important;text-align:left;overflow-wrap:anywhere}
+ body.admin.quiet-admin:is([data-page="lectures"],[data-page="trash"]) #main .modern-materials-table td::before{display:none}
+ body.admin.quiet-admin:is([data-page="lectures"],[data-page="trash"]) #main .modern-materials-table td:nth-child(1){grid-column:1;grid-row:1}
+ body.admin.quiet-admin:is([data-page="lectures"],[data-page="trash"]) #main .modern-materials-table td:nth-child(2){grid-column:2;grid-row:1}
+ body.admin.quiet-admin:is([data-page="lectures"],[data-page="trash"]) #main .modern-materials-table td:nth-child(n+3){grid-column:2}
+ body.admin.quiet-admin:is([data-page="lectures"],[data-page="trash"]) #main .modern-materials-table td:nth-child(4){display:block}
+ body.admin.quiet-admin:is([data-page="lectures"],[data-page="trash"]) #main .modern-materials-table td:last-child{grid-column:1/-1;border-top:1px solid var(--line);padding:10px 0 0;margin-top:2px}
+ body.admin.quiet-admin:is([data-page="lectures"],[data-page="trash"]) #main .modern-materials-table input[type=checkbox]{width:20px;height:20px;margin:2px 0}
+ body.admin.quiet-admin:is([data-page="lectures"],[data-page="trash"]) #main .desk-row-actions{width:100%;justify-content:flex-start}
+ body.admin.quiet-admin:is([data-page="lectures"],[data-page="trash"]) #main .desk-row-actions>.btn{flex:1;min-height:44px}
+ body.admin.quiet-admin:is([data-page="lectures"],[data-page="trash"]) #main .desk-row-actions .more-menu>summary{min-height:44px;min-width:44px}
+}
+@media(max-width:760px){body.admin.quiet-admin:is([data-page="lectures"],[data-page="trash"]) #main .modern-materials-table tbody{grid-template-columns:minmax(0,1fr)}body.admin.quiet-admin:is([data-page="lectures"],[data-page="trash"]) #main .modern-materials-table tbody tr{padding:12px}}
+/* Materials: compact balanced desktop table and toolbar. */
+body.admin.quiet-admin[data-page="lectures"] #main .page-head{align-items:center;gap:14px;margin-bottom:16px;padding-bottom:16px}
+body.admin.quiet-admin[data-page="lectures"] #main .page-head>.row{gap:8px;align-items:center}
+body.admin.quiet-admin[data-page="lectures"] #main #desk-meta-summary{font-size:13px;color:var(--muted);line-height:1.5}
+body.admin.quiet-admin[data-page="lectures"] #main .desk-results{margin:12px 0 8px}
+body.admin.quiet-admin[data-page="lectures"] #main #desk-count{font-size:13px;color:var(--text-secondary);font-variant-numeric:tabular-nums}
+body.admin.quiet-admin[data-page="lectures"] #main .desk-filters{margin:0;background:var(--surface);border:1px solid var(--line);border-radius:11px;padding:10px;gap:8px}
+body.admin.quiet-admin[data-page="lectures"] #main .desk-filters .search{
+ display:flex;align-items:center;gap:10px;box-sizing:border-box;width:100%;min-width:0;max-width:none;height:44px;min-height:44px;
+ margin:0;padding:0 12px;background:var(--control-bg);border:1px solid var(--line-strong);border-radius:8px;box-shadow:none;cursor:text
+}
+body.admin.quiet-admin[data-page="lectures"] #main .desk-filters .search .icon{position:static;transform:none;flex:0 0 17px;width:17px;height:17px;margin:0;color:var(--muted);pointer-events:none}
+body.admin.quiet-admin[data-page="lectures"] #main .desk-filters .search>#admin-search,
+body.admin.quiet-admin[data-page="lectures"] #main .desk-filters .search>#admin-search:is(:hover,:focus,:focus-visible,:active){
+ display:block;flex:1 1 0;width:0;min-width:0;max-width:100%;height:100%;min-height:0!important;padding:0;margin:0;
+ background:transparent!important;border:0!important;border-radius:0!important;outline:0!important;box-shadow:none!important;color:var(--text);font-size:14px;
+ -webkit-appearance:none;appearance:none
+}
+body.admin.quiet-admin[data-page="lectures"] #main .desk-filters .search:focus-within{border-color:var(--accent);box-shadow:0 0 0 1px var(--accent)}
+body.admin.quiet-admin[data-page="lectures"] #main .desk-filter-controls .custom-select-wrap{min-width:0;width:100%}
+body.admin.quiet-admin[data-page="lectures"] #main .desk-filter-controls .filter-trigger{height:44px;min-height:44px;width:100%;min-width:0;padding:8px 11px;justify-content:space-between;border-radius:8px;font-size:13px;text-align:left}
+body.admin.quiet-admin[data-page="lectures"] #main .desk-filter-controls .filter-trigger>span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;min-width:0}
+body.admin.quiet-admin[data-page="lectures"] #main .desk-filter-controls .icon-btn{height:44px;width:44px;min-width:44px;padding:0;border-radius:8px}
+@media(min-width:1480px){
+ body.admin.quiet-admin[data-page="lectures"] #main .desk-filters.unified-filter-bar{display:grid;grid-template-columns:minmax(200px,1fr) minmax(0,2.28fr);align-items:center}
+ body.admin.quiet-admin[data-page="lectures"] #main .desk-filter-controls{display:grid;grid-template-columns:repeat(3,minmax(0,1fr)) 44px 44px;gap:8px;padding:0;border:0;background:none;align-items:center;min-width:0}
+ body.admin.quiet-admin[data-page="lectures"] #main .desk-filter-toggle{display:none}
+}
+@media(min-width:1281px){
+ body.admin.quiet-admin[data-page="lectures"] #main .modern-materials-table table{table-layout:fixed;width:100%;border-collapse:separate;border-spacing:0}
+ body.admin.quiet-admin[data-page="lectures"] #main .modern-materials-table :is(th,td){box-sizing:border-box;padding:11px 12px;vertical-align:middle;text-align:left}
+ body.admin.quiet-admin[data-page="lectures"] #main .modern-materials-table th{font-size:13px;line-height:1.35;font-weight:600;white-space:nowrap;letter-spacing:0;text-transform:none;background:var(--panel2);color:var(--text-secondary)}
+ body.admin.quiet-admin[data-page="lectures"] #main .modern-materials-table th:nth-child(1){width:48px!important;text-align:center;padding-inline:10px;border-top-left-radius:12px}
+ body.admin.quiet-admin[data-page="lectures"] #main .modern-materials-table th:nth-child(2){width:auto!important}
+ body.admin.quiet-admin[data-page="lectures"] #main .modern-materials-table th:nth-child(3){width:clamp(138px,12%,170px)!important}
+ body.admin.quiet-admin[data-page="lectures"] #main .modern-materials-table th:nth-child(4){width:clamp(210px,21%,280px)!important}
+ body.admin.quiet-admin[data-page="lectures"] #main .modern-materials-table th:nth-child(5){width:clamp(140px,13%,175px)!important}
+ body.admin.quiet-admin[data-page="lectures"] #main .modern-materials-table th:nth-child(6){width:clamp(164px,14%,188px)!important;text-align:left;padding-right:12px;border-top-right-radius:12px}
+ body.admin.quiet-admin[data-page="lectures"] #main .modern-materials-table th:first-child,body.admin.quiet-admin[data-page="lectures"] #main .modern-materials-table td:first-child{text-align:center;padding-inline:10px}
+ body.admin.quiet-admin[data-page="lectures"] #main .modern-materials-table td:last-child{padding-inline:12px}
+ body.admin.quiet-admin[data-page="lectures"] #main .modern-materials-table .desk-title{font-size:15px;line-height:1.48;font-weight:600;color:var(--text);overflow-wrap:anywhere;white-space:normal}
+ body.admin.quiet-admin[data-page="lectures"] #main .modern-materials-table .desk-subtitle{margin-top:5px;line-height:1.4}
+ body.admin.quiet-admin[data-page="lectures"] #main .modern-materials-table .subject-tag{font-size:12px;color:var(--text-secondary);border:1px solid var(--line);background:var(--panel2);padding:3px 8px;border-radius:6px;white-space:normal;overflow-wrap:anywhere}
+ body.admin.quiet-admin[data-page="lectures"] #main .modern-materials-table .desk-date{font-size:13px;line-height:1.45;font-weight:550;color:var(--text);font-variant-numeric:tabular-nums}
+ body.admin.quiet-admin[data-page="lectures"] #main .modern-materials-table .desk-time{font-size:12px;line-height:1.4;color:var(--muted);display:block;margin-top:4px}
+ body.admin.quiet-admin[data-page="lectures"] #main .completeness-badges{display:flex;align-items:center;gap:5px;flex-wrap:wrap}
+ body.admin.quiet-admin[data-page="lectures"] #main .comp-badge{font-size:12px;line-height:1.35;white-space:nowrap;padding:4px 7px;border-radius:6px}
+ body.admin.quiet-admin[data-page="lectures"] #main .desk-status{font-size:12px;padding:4px 8px;min-height:27px;white-space:nowrap;line-height:1.35}
+ body.admin.quiet-admin[data-page="lectures"] #main .desk-row-actions{display:flex;align-items:center;justify-content:flex-start;gap:7px;flex-wrap:nowrap;margin:0}
+ body.admin.quiet-admin[data-page="lectures"] #main .desk-row-actions>.btn{min-height:38px;min-width:0;padding:8px 11px;font-size:13px;justify-content:center;white-space:nowrap}
+ body.admin.quiet-admin[data-page="lectures"] #main .desk-row-actions .more-menu>summary{width:36px;height:38px;min-width:36px;min-height:38px;padding:0;display:grid;place-items:center;border-radius:8px;margin:0}
+ body.admin.quiet-admin[data-page="lectures"] #main .desk-row-actions .more-menu-popup{right:0;left:auto}
+ body.admin.quiet-admin[data-page="lectures"] #main .modern-materials-table tbody tr:last-child td{border-bottom:0}
+ body.admin.quiet-admin[data-page="lectures"] #main .modern-materials-table tbody tr:last-child td:first-child{border-bottom-left-radius:12px}
+ body.admin.quiet-admin[data-page="lectures"] #main .modern-materials-table tbody tr:last-child td:last-child{border-bottom-right-radius:12px}
+}
+@media(max-width:760px){
+ body.admin.quiet-admin[data-page="lectures"] #main .page-head{align-items:stretch;gap:10px}
+ body.admin.quiet-admin[data-page="lectures"] #main .desk-filters{padding:8px}
+ body.admin.quiet-admin[data-page="lectures"] #main .desk-filters .search{height:46px;min-height:46px}
+ body.admin.quiet-admin[data-page="lectures"] #main .desk-filters .search>#admin-search{font-size:16px!important}
+ body.admin.quiet-admin[data-page="lectures"] #main .desk-results{margin:10px 0 6px}
+}
+/* Selection strip: one separated, quieter bar; never obscure a hidden bar. */
+body.admin.quiet-admin:is([data-page=lectures],[data-page=trash]) #main #desk-selection.floating-bulk-bar{
+ position:sticky;top:12px;bottom:auto;left:auto;transform:none;box-sizing:border-box;width:100%;max-width:none;min-width:0;
+ display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:10px 14px;padding:11px 12px;
+ margin:14px 0 12px!important;border:1px solid #434343;border-radius:10px;background:var(--panel2);color:#e5e5e5;
+ box-shadow:none;animation:none
+}
+body.admin.quiet-admin #main #desk-selection[hidden]{display:none!important}
+body.admin.quiet-admin #main #desk-selection #desk-selected-count{
+ margin:0;display:inline-flex;align-items:center;min-height:34px;padding:5px 10px;
+ border-radius:7px;background:var(--control-hover);border:1px solid #4b4b4b;font-size:13px;font-weight:600;color:#e1e1e1;white-space:nowrap;font-variant-numeric:tabular-nums
+}
+body.admin.quiet-admin #main #desk-selection>.row{margin:0;gap:7px;display:flex;flex-wrap:wrap;justify-content:flex-end;align-items:center;min-width:0}
+body.admin.quiet-admin #main #desk-selection .btn{font-size:13px;font-weight:500;min-height:38px;padding:7px 11px;border-radius:8px;white-space:normal;line-height:1.4}
+body.admin.quiet-admin #main #desk-selection :is(.danger,.text-danger):not(:disabled){background:#302727;border-color:#664644;color:#e5b2a9}
+body.admin.quiet-admin #main #desk-selection #desk-unselect:not(:disabled){background:transparent;border-color:transparent;color:#bcbcbc}
+body.admin.quiet-admin:is([data-page=lectures],[data-page=trash]) #main .modern-materials-table tbody tr:has([data-pick]:checked){background:var(--panel2);border-color:#585858}
+body.admin.quiet-admin:is([data-page=lectures],[data-page=trash]) #main .modern-materials-table tbody tr:has([data-pick]:checked) td{background:var(--panel2)}
+body.admin.quiet-admin:is([data-page=lectures],[data-page=trash]) #main .modern-materials-table tbody tr:has([data-pick]:checked) td:first-child{box-shadow:none}
+body.admin.quiet-admin[data-page=lectures] #main :is(.desk-filters,.desk-filter-controls,.desk-filters .search){background:var(--surface);border-color:var(--line-strong)}
+body.admin.quiet-admin[data-page=lectures] #main .desk-filter-controls{background:none;border:0}
+body.admin.quiet-admin[data-page=lectures] #main .desk-filters .search{background:var(--panel2)}
+body.admin.quiet-admin[data-page=lectures] #main .desk-filters .search:focus-within{border-color:#a9a9a9;box-shadow:0 0 0 1px #a9a9a9}
+body.admin.quiet-admin[data-page=lectures] #main #desk-reset,body.admin.quiet-admin[data-page=lectures] #main #desk-refresh{background:var(--panel2);border:1px solid var(--line-strong);border-radius:8px}
+body.admin.quiet-admin[data-page=lectures] #main :is(.comp-badge.present,.subject-tag){background:#2b2b2b;border-color:var(--line-strong);color:#d3d3d3}
+body.admin.quiet-admin[data-page=lectures] #main .comp-badge.absent{background:var(--surface);border-color:var(--line-strong);color:#a2a2a2}
+body.admin.quiet-admin[data-page=lectures] #main .desk-status.published{background:var(--panel2);border-color:#434343;color:var(--text-secondary)}
+@media(max-width:760px){
+ body.admin.quiet-admin:is([data-page=lectures],[data-page=trash]) #main #desk-selection.floating-bulk-bar{position:static;max-height:none;overflow:visible;padding:10px;gap:8px;margin:12px 0 10px!important;align-items:stretch;box-shadow:none}
+ body.admin.quiet-admin #main #desk-selection>.row{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));width:100%;gap:7px}
+ body.admin.quiet-admin #main #desk-selection .btn{min-height:44px;min-width:0;padding-inline:7px}
+ body.admin.quiet-admin #main #desk-selection #desk-unselect{grid-column:1/-1}
+}

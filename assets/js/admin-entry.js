@@ -316,7 +316,7 @@
    resetPassword();
    submit.dataset.state='success';
    submit.querySelector('.owner-submit-label').textContent='Вход выполнен';
-   const adminTarget=new URL('admin/overview.html',location.href);adminTarget.searchParams.set('build','20261228-geo5');location.assign(adminTarget.href);
+   const adminTarget=new URL('admin/overview.html',location.href);adminTarget.searchParams.set('build','20261228-studio6');location.assign(adminTarget.href);
   }catch(error){
    if(controller===activeController&&modal.open&&!closing){
     message.textContent=signal.aborted?'Проверка заняла слишком много времени. Попробуйте снова.':

@@ -1,7 +1,7 @@
 'use strict';
 /* Admin release navigation; never clear cookies/session/storage or discard editor input. */
 (()=>{
- const embedded=document.querySelector('meta[name="agu-admin-build"]')?.content||'20261228-geo5';
+ const embedded=document.querySelector('meta[name="agu-admin-build"]')?.content||'20261228-studio6';
  const scope=new URL('.',location.href).pathname;
  const paths=new Set(['index.html','overview.html','structure.html','schedule.html','editor.html','trash.html','visitors.html','stats.html','about.html','help.html','chat-moderation.html']);
  let current=embedded,interacted=false;

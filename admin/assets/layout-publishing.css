@@ -1,0 +1,87 @@
+/* Site settings / text formatting guide. */
+body.admin.quiet-admin[data-page="about"] #main .site-control{padding:0;overflow:hidden;margin-bottom:22px}
+body.admin.quiet-admin[data-page="about"] #main :is(.site-control,.about-editor-grid>.panel),body.admin.quiet-admin[data-page="help"] #main :is(.format-prompt,.format-example){background:var(--surface);border:1px solid var(--line);border-radius:13px;box-shadow:none;min-width:0;color:var(--text)}
+body.admin.quiet-admin[data-page="about"] #main :is(.access-heading,.access-mode-action,.access-special-link,.access-editor-grid,.access-ips){padding:clamp(16px,2.5vw,26px);gap:clamp(12px,2vw,22px)}
+body.admin.quiet-admin[data-page="about"] #main :is(.access-mode-action,.access-special-link){align-items:center;background:#292725;border-color:var(--line)}
+body.admin.quiet-admin[data-page="about"] #main :is(.access-heading p,.access-mode-action p,.access-special-link p,.access-preview p,.access-message-editor p,.access-message-meta,.about-savebar>span,#about-hint,#about-count){color:var(--muted);line-height:1.65}
+body.admin.quiet-admin[data-page="about"] #main .access-heading h2{font-size:clamp(20px,2vw,25px)!important}
+body.admin.quiet-admin[data-page="about"] #main .access-state{border-color:#465448;background:#252d27;color:var(--success);padding:8px 12px;max-width:100%;white-space:normal}
+body.admin.quiet-admin[data-page="about"] #main .access-state[data-closed=true]{background:#342a25;border-color:#674439;color:#f0b49e}
+body.admin.quiet-admin[data-page="about"] #main .access-facts{margin:0 clamp(16px,2.5vw,26px) 20px;background:var(--field);border-color:var(--line)}
+body.admin.quiet-admin[data-page="about"] #main .access-facts>div{padding:14px 16px;border-color:var(--line)}
+body.admin.quiet-admin[data-page="about"] #main .access-facts span{color:var(--muted);font-size:12px}
+body.admin.quiet-admin[data-page="about"] #main .access-facts strong{color:var(--text);font-size:13px}
+body.admin.quiet-admin[data-page="about"] #main .access-editor-grid{grid-template-columns:minmax(0,1fr) minmax(0,.9fr);align-items:start}
+body.admin.quiet-admin[data-page="about"] #main .access-preview{background:var(--field);border-color:var(--line-strong);padding:clamp(16px,2.5vw,22px);border-radius:12px;overflow-wrap:anywhere}
+body.admin.quiet-admin[data-page="about"] #main .access-preview h3{font-size:clamp(20px,2.4vw,27px);line-height:1.3}
+body.admin.quiet-admin[data-page="about"] #main :is(.access-preview-label,.access-preview-links){color:var(--accent-hover)}
+body.admin.quiet-admin[data-page="about"] #main .access-message-meta{gap:10px;flex-wrap:wrap;margin-bottom:16px}
+body.admin.quiet-admin[data-page="about"] #main .about-editor-grid{grid-template-columns:minmax(0,1.1fr) minmax(0,1fr);gap:18px}
+body.admin.quiet-admin[data-page="about"] #main .about-editor-grid>.panel{padding:var(--inset)}
+body.admin.quiet-admin[data-page="about"] #main .about-preview{overflow-wrap:anywhere}
+body.admin.quiet-admin[data-page="about"] #main .about-savebar{margin-top:14px;padding:14px 16px;border:1px solid var(--line);border-radius:11px;background:var(--surface);gap:12px}
+body.admin.quiet-admin[data-page="about"] #main .about-savebar .btn{min-height:44px;flex-shrink:0}
+body.admin.quiet-admin[data-page="help"] #main .format-prompt{display:grid;grid-template-columns:minmax(0,1fr);gap:16px;padding:var(--inset);margin-bottom:22px}
+body.admin.quiet-admin[data-page="help"] #main .format-eyebrow{color:var(--accent-hover);line-height:1.45}
+body.admin.quiet-admin[data-page="help"] #main :is(.format-prompt-head,.format-example-head)>div{min-width:0}
+body.admin.quiet-admin[data-page="help"] #main :is(.format-prompt h2,.format-example-head h2){font-size:clamp(18px,2vw,22px);line-height:1.35;margin:6px 0 8px;color:var(--text)}
+body.admin.quiet-admin[data-page="help"] #main :is(.format-prompt p,.format-example-head p,.format-search>span){color:var(--muted);line-height:1.65}
+body.admin.quiet-admin[data-page="help"] #main .format-prompt-actions{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin:0}
+body.admin.quiet-admin[data-page="help"] #main .format-prompt-actions>.btn{width:100%;min-width:0;min-height:44px;white-space:normal}
+body.admin.quiet-admin[data-page="help"] #main .format-prompt-details{border-top:1px solid var(--line);margin:0;padding-top:12px}
+body.admin.quiet-admin[data-page="help"] #main .format-prompt-details summary{color:var(--accent-hover);padding:8px 0;min-height:40px}
+body.admin.quiet-admin[data-page="help"] #main :is(.format-prompt-text,.format-example-grid .help-code){background:var(--field);border:1px solid var(--line-strong);border-radius:10px;color:var(--text-secondary);overflow-wrap:anywhere;white-space:pre-wrap}
+body.admin.quiet-admin[data-page="help"] #main .format-search input{min-height:46px}
+body.admin.quiet-admin[data-page="help"] #main .format-categories{gap:8px}
+body.admin.quiet-admin[data-page="help"] #main .format-categories button{min-height:40px;background:#292725;border-color:var(--line-strong);color:var(--text-secondary);border-radius:9px}
+body.admin.quiet-admin[data-page="help"] #main .format-categories button[aria-pressed=true]{background:#50352c;border-color:var(--accent);color:#f5c2ae;box-shadow:none}
+body.admin.quiet-admin[data-page="help"] #main .format-categories button:not([aria-pressed=true]):hover{background:#34302e;border-color:#62534b;color:var(--text)}
+body.admin.quiet-admin[data-page="help"] #main .format-example{padding:var(--inset);margin-top:14px}
+body.admin.quiet-admin[data-page="help"] #main .format-example-head{align-items:center;gap:12px}
+body.admin.quiet-admin[data-page="help"] #main .format-example-grid{gap:16px;align-items:stretch}
+body.admin.quiet-admin[data-page="help"] #main .format-example-grid .prose{padding:14px;border:1px solid var(--line);border-radius:10px;min-width:0;overflow-wrap:anywhere;background:var(--surface)}
+body.admin.quiet-admin[data-page="help"] #main .format-example-grid .prose table,body.admin.quiet-admin[data-page="about"] #main .about-preview .prose table{display:block;max-width:100%;overflow:auto}
+@media(max-width:1100px){body.admin.quiet-admin[data-page="about"] #main :is(.access-editor-grid,.about-editor-grid){grid-template-columns:minmax(0,1fr)}body.admin.quiet-admin[data-page="about"] #main .about-preview{position:static;max-height:none}body.admin.quiet-admin[data-page="about"] #main :is(.access-mode-action,.access-special-link){align-items:flex-start}}
+@media(max-width:760px){body.admin.quiet-admin[data-page="about"] #main .access-facts{grid-template-columns:minmax(0,1fr)}body.admin.quiet-admin[data-page="about"] #main :is(.access-heading,.about-savebar){align-items:stretch;flex-direction:column}body.admin.quiet-admin[data-page="about"] #main :is(.pause-admin-actions,.access-mode-action,.access-special-link) .btn{white-space:normal;max-width:100%;min-height:44px}body.admin.quiet-admin[data-page="help"] #main .format-example-grid{grid-template-columns:minmax(0,1fr)}body.admin.quiet-admin[data-page="help"] #main .format-categories button{min-height:44px}}
+@media(max-width:480px){body.admin.quiet-admin[data-page="help"] #main .format-prompt-actions{grid-template-columns:minmax(0,1fr)}body.admin.quiet-admin[data-page="help"] #main .format-example-head{align-items:stretch;flex-direction:column}body.admin.quiet-admin[data-page="help"] #main .format-example-head .btn{min-height:44px;width:100%}}
+
+/* Lecture editor – preserve the editor/prose preview and fixed-footer behavior. */
+body.admin.quiet-admin[data-page="editor"] #main #lecture-title-input{font-size:clamp(23px,2.25vw,32px)!important;line-height:1.35!important;background:transparent;border-bottom-color:#433d38!important;margin-bottom:16px!important}
+body.admin.quiet-admin[data-page="editor"] #main #lecture-title-input:focus{border-bottom-color:var(--accent)!important}
+body.admin.quiet-admin[data-page="editor"] #main #editor-form .editor-properties{background:var(--surface);border-color:var(--line);color:var(--text)}
+body.admin.quiet-admin[data-page="editor"] #main #editor-form .editor-properties:hover{background:#2d2b29}
+body.admin.quiet-admin[data-page="editor"] #main #lesson-properties .property-strip{background:var(--surface);border-color:var(--line);gap:12px}
+body.admin.quiet-admin[data-page="editor"] #main #lesson-properties .property-drawer{background:#1f1e1d;border-color:var(--line);padding:16px}
+body.admin.quiet-admin[data-page="editor"] #main #lesson-properties .prop-label{font-size:12px;color:var(--text-secondary)}
+body.admin.quiet-admin[data-page="editor"] #main #lesson-properties .property-strip :is(select,input[type=date]){background:var(--field)!important;border-color:var(--line-strong)!important;color:var(--text);min-height:42px!important}
+body.admin.quiet-admin[data-page="editor"] #main #lesson-properties #btn-toggle-extra{border-color:#49423d!important;min-height:42px!important;background:#2b2826!important;color:var(--text-secondary)!important}
+body.admin.quiet-admin[data-page="editor"] #main .modern-editor-tabs{background:var(--field);border-color:var(--line);padding:4px;gap:4px;border-radius:11px}
+body.admin.quiet-admin[data-page="editor"] #main .modern-editor-tabs button:not(.active):hover{background:#302c29;color:var(--text)}
+body.admin.quiet-admin[data-page="editor"] #main .modern-editor-tabs button.active{background:#3b2c25;border-color:#6b4b3d;color:#ffd7c7}
+body.admin.quiet-admin[data-page="editor"] #main .tab-indicator.active-dot{box-shadow:none;background:var(--accent-hover)}
+body.admin.quiet-admin[data-page="editor"] #main .editor-topline-right .upload-label{border:1px solid var(--line);border-radius:9px;background:var(--control-bg);color:var(--text-secondary);min-height:42px;padding:9px 12px;justify-content:center}
+body.admin.quiet-admin[data-page="editor"] #main .editor-topline-right .upload-label:hover{background:var(--control-hover);color:var(--text)}
+body.admin.quiet-admin[data-page="editor"] #main :is(.assignment-help,.draft-recovery){border-color:#59463c;background:#28231f;border-radius:11px;padding:14px}
+body.admin.quiet-admin[data-page="editor"] #main .format-toolbar{background:#252321;border-color:var(--line);border-radius:10px}
+body.admin.quiet-admin[data-page="editor"] #main .format-toolbar button{border-radius:7px;color:var(--text-secondary)}
+body.admin.quiet-admin[data-page="editor"] #main .format-toolbar button:hover{background:#39332f;color:var(--text)}
+body.admin.quiet-admin[data-page="editor"] #main #source-text{background:var(--field);border-color:var(--line-strong);color:var(--text);line-height:1.72;min-width:0}
+body.admin.quiet-admin[data-page="editor"] #main .editor-meta-bar{color:var(--muted);padding-block:9px;line-height:1.4;gap:8px}
+body.admin.quiet-admin[data-page="editor"] #main #editor-layout .preview-pane{border:1px solid var(--line);border-radius:12px;background:var(--surface);min-width:0}
+body.admin.quiet-admin[data-page="editor"] #main #editor-layout .preview-pane .editor-topline{min-height:46px;padding:10px 15px;margin:0;border-bottom:1px solid var(--line);color:var(--text-secondary);align-items:center}
+body.admin.quiet-admin[data-page="editor"] #main .preview-pane .editor-preview{background:var(--field);border:0;border-radius:0 0 12px 12px;margin:0;padding:clamp(15px,2vw,25px)}
+body.admin.quiet-admin[data-page="editor"] #main .editor-bottom.clean-footer{background:var(--surface);border-color:#49413c;box-shadow:0 5px 24px #0004;gap:10px}
+body.admin.quiet-admin[data-page="editor"] #main .save-status-pill{color:var(--muted);line-height:1.45;min-width:0;overflow-wrap:anywhere}
+body.admin.quiet-admin[data-page="editor"] #main .save-status-pill .status-dot{flex:none;background:var(--warning)}
+body.admin.quiet-admin[data-page="editor"] #main .save-status-pill.saved-ok .status-dot{background:#88c9a2}
+body.admin.quiet-admin[data-page="editor"] #main #btn-save-draft:not(:disabled){background:#302d2a!important;border-color:#48403b!important;color:var(--text)!important}
+body.admin.quiet-admin[data-page="editor"] #main .lecture-status-badge.draft{color:var(--warning);border-color:#58483a;background:#322a22}
+body.admin.quiet-admin[data-page="editor"] #main .lecture-status-badge.published{background:#26332a;color:var(--success);border-color:#455d48}
+@media(max-width:760px){
+ body.admin.quiet-admin[data-page="editor"] #main #lesson-properties .property-strip{gap:8px}
+ body.admin.quiet-admin[data-page="editor"] #main #lesson-properties .property-strip :is(select,input[type=date]){min-height:46px!important;font-size:16px!important}
+ body.admin.quiet-admin[data-page="editor"] #main .editor-topline-right .upload-label{min-height:44px}
+ body.admin.quiet-admin[data-page="editor"] #main #source-text{font-size:16px;padding:14px;scroll-margin-block:80px 180px}
+ body.admin.quiet-admin[data-page="editor"] #main .editor-bottom.clean-footer{gap:7px}
+ body.admin.quiet-admin[data-page="editor"] #main .save-status-pill{font-size:12px}
+}

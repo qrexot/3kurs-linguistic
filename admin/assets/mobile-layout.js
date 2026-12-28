@@ -29,8 +29,10 @@
     }
   }
   const main=document.querySelector('#main');
-  if(main)new MutationObserver(enhance).observe(main,{childList:true,subtree:true});
-  enhance();
+  if(main&&document.body.dataset.page==='editor'){
+    new MutationObserver(enhance).observe(main,{childList:true});
+    enhance();
+  }
   // Release fixed bars while the on-screen keyboard occupies the viewport.
   const viewport=window.visualViewport;
   if(viewport){

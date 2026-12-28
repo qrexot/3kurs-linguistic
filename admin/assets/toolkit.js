@@ -14,6 +14,14 @@ window.AdminKit=(()=>{
  function filterLink(status,subject=''){return 'index.html?status='+encodeURIComponent(status)+'&subject='+encodeURIComponent(subject)}
  async function overview(ctx){
   const live=ctx.lectures.filter(l=>!l.deleted_at),published=live.filter(l=>l.published),drafts=live.filter(l=>!l.published),dups=duplicates(live),needs=live.filter(l=>issues(l,ctx.subjects,ctx.weeks,dups).length),today=dateStamp();
+  const missingLecture=live.filter(l=>!l.lecture_text?.trim()).length;
+  const missingFull=live.filter(l=>!l.full_text?.trim()).length;
+  const bySubject=new Map();
+  for(const l of live){
+   const stat=bySubject.get(l.subject_id)||{count:0,published:0};
+   stat.count++;if(l.published)stat.published++;
+   bySubject.set(l.subject_id,stat);
+  }
   const future=live.filter(l=>l.lecture_date>=today).sort((a,b)=>a.lecture_date.localeCompare(b.lecture_date)).slice(0,5),recent=[...live].sort((a,b)=>String(b.updated_at||'').localeCompare(String(a.updated_at||''))).slice(0,6);
 
   document.querySelector('#main').innerHTML=`<div class="page-head spread kit-overview-head">
@@ -27,22 +35,18 @@ window.AdminKit=(()=>{
     <a class="kit-metric-card" href="${filterLink('all')}">
       <span class="kit-metric-label">Материалов</span>
       <strong class="kit-metric-val">${live.length}</strong>
-      <span class="kit-metric-arrow" aria-hidden="true">${App.icon("arrow")}</span>
     </a>
     <a class="kit-metric-card" href="${filterLink('published')}">
       <span class="kit-metric-label">Опубликовано</span>
       <strong class="kit-metric-val">${published.length}</strong>
-      <span class="kit-metric-arrow" aria-hidden="true">${App.icon("arrow")}</span>
     </a>
     <a class="kit-metric-card" href="${filterLink('draft')}">
       <span class="kit-metric-label">Черновиков</span>
       <strong class="kit-metric-val">${drafts.length}</strong>
-      <span class="kit-metric-arrow" aria-hidden="true">${App.icon("arrow")}</span>
     </a>
     <a class="kit-metric-card ${needs.length ? 'has-issues' : ''}" href="${filterLink('issues')}">
       <span class="kit-metric-label">Требуют внимания</span>
       <strong class="kit-metric-val">${needs.length}</strong>
-      <span class="kit-metric-arrow" aria-hidden="true">${App.icon("arrow")}</span>
     </a>
   </div>
   <div class="kit-overview-columns">
@@ -65,7 +69,7 @@ window.AdminKit=(()=>{
                 </div>
               </div>
               <div class="kit-recent-actions">
-                <button class="btn ghost btn-sm" data-kit-preview="${e(l.id)}" type="button">Смотреть</button>
+                <button class="btn ghost btn-sm" data-kit-preview="${e(l.id)}" type="button" title="Смотреть" aria-label="Смотреть материал «${e(l.title)}»"><svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true"><path d="M2 12Q12-4 22 12Q12 28 2 12Z"/><circle cx="12" cy="12" r="3"/></svg></button>
                 <a class="btn ghost btn-sm" href="editor.html?id=${encodeURIComponent(l.id)}">Изменить</a>
               </div>
             </div>
@@ -76,11 +80,11 @@ window.AdminKit=(()=>{
         <header><h2>Распределение по предметам</h2></header>
         <div class="kit-subject-grid">
           ${ctx.subjects.map(s=>{
-            const rows=live.filter(l=>l.subject_id===s.id),n=rows.filter(l=>l.published).length,p=rows.length?Math.round(n/rows.length*100):0;
+            const {count,published:n}=bySubject.get(s.id)||{count:0,published:0},p=count?Math.round(n/count*100):0;
             return `<a class="kit-subject-card" href="${filterLink('all',s.id)}">
               <div class="kit-subject-top">
                 <strong>${e(s.name)}</strong>
-                <span class="kit-subject-stat">${n} из ${rows.length}</span>
+                <span class="kit-subject-stat">${n} из ${count}</span>
               </div>
               <div class="kit-track"><i style="width:${p}%"></i></div>
             </a>`;
@@ -120,7 +124,7 @@ window.AdminKit=(()=>{
         <a class="kit-request-card" href="visitors.html">
           <div class="kit-request-info">
             <span>Посетители</span>
-            <small>Карточки посетителей</small>
+
           </div>
           <b id="kit-pending" class="kit-pending-badge">…</b>
         </a>
@@ -128,7 +132,7 @@ window.AdminKit=(()=>{
           <span class="kit-shortcuts-label">Быстрые ссылки</span>
           <div class="kit-shortcuts-links">
             <a href="help.html" class="kit-shortcut-pill">${App.icon('book')} <span>Оформление</span></a>
-            <a href="structure.html" class="kit-shortcut-pill">${App.icon('grid')} <span>Структура</span></a>
+            <a href="structure.html" class="kit-shortcut-pill">${App.icon('grid')} <span>Предметы</span></a>
             <a href="trash.html" class="kit-shortcut-pill">${App.icon('close')} <span>Корзина</span></a>
           </div>
         </div>
@@ -141,11 +145,11 @@ window.AdminKit=(()=>{
         <div class="kit-health-clean">
           <a class="kit-health-row" href="${filterLink('no-lecture')}">
             <span>Без текста лекции</span>
-            <b class="count-pill ${live.filter(l=>!l.lecture_text?.trim()).length?'warn':''}">${live.filter(l=>!l.lecture_text?.trim()).length}</b>
+            <b class="count-pill ${missingLecture?'warn':''}">${missingLecture}</b>
           </a>
           <a class="kit-health-row" href="${filterLink('no-full')}">
             <span>Без транскрипции</span>
-            <b class="count-pill ${live.filter(l=>!l.full_text?.trim()).length?'warn':''}">${live.filter(l=>!l.full_text?.trim()).length}</b>
+            <b class="count-pill ${missingFull?'warn':''}">${missingFull}</b>
           </a>
           <a class="kit-health-row" href="${filterLink('duplicates')}">
             <span>Совпадающие материалы</span>
@@ -161,11 +165,13 @@ window.AdminKit=(()=>{
   document.querySelectorAll('[data-kit-preview]').forEach(b=>b.onclick=()=>preview(live.find(l=>l.id===b.dataset.kitPreview),ctx.subjects));
   const result=await Promise.allSettled([DB.rpc('site_status',{}),DB.rpc('admin_visitors_v2',{p_status:'active',p_search:'',p_limit:1,p_offset:0})]);
   const status=document.querySelector('#kit-site-status');
+  if(!status)return;
   if(result[0].status==='fulfilled'&&typeof result[0].value?.paused==='boolean'){
     const paused=result[0].value.paused;
     status.innerHTML='<div class="kit-site-indicator '+(paused?'paused':'')+'"><i></i><div><strong data-access-status>'+(paused?AccessPresentation.closedTitle:AccessPresentation.openTitle)+'</strong><span data-access-summary>'+(paused?'Сайт отключён для читателей.':'Для чтения нужен аккаунт.')+'</span></div></div>';
   }else status.textContent='Не удалось проверить состояние. Откройте настройки сайта.';
   document.querySelector('#kit-pending').textContent=result[1].status==='fulfilled'?String(result[1].value?.summary?.groups??result[1].value?.total??'—'):'—';
+  return result[0].value;
 }
  return {csv,exportSelected,duplicates,issues,preview,audit,overview};
 })();

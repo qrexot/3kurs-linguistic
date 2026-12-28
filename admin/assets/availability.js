@@ -71,10 +71,13 @@ window.SiteControl=(()=>{
 
   document.getElementById('about-form').before(section);state=null;dirty=false;stale=false;await load(true);
  }
- function summary(){
+ function summary(initial){
   if(!document.querySelector('.admin-access-link')){const a=document.createElement('a');a.href='about.html#access';a.className='admin-access-link';a.dataset.accessStatus='';a.textContent='Проверяем доступ…';document.querySelector('.topbar .top-right')?.prepend(a)}
   if(document.body.dataset.page==='overview'&&!document.querySelector('.access-overview')){const card=document.createElement('section');card.className='access-overview';card.innerHTML='<div><span class="eyebrow">Доступ к сайту</span><h2 data-access-status>Проверяем статус…</h2><p data-access-summary>Получаем текущие настройки.</p></div><a class="btn" href="about.html#access">Доступ '+App.icon('arrow')+'</a>';document.querySelector('#main .page-head')?.after(card)}
-  load();clearInterval(timer);timer=setInterval(()=>{if(!document.hidden&&!document.body.classList.contains('admin-logged-out'))load()},15000);
+  if(initial?.revision!=null&&typeof initial.paused==='boolean')updateSummary(initial);
+  else if(section?.isConnected&&state)updateSummary(state);
+  else load();
+  clearInterval(timer);timer=setInterval(()=>{if(!document.hidden&&!document.body.classList.contains('admin-logged-out'))load()},15000);
  }
  window.addEventListener('beforeunload',e=>{if(dirty){e.preventDefault();e.returnValue=''}});
  window.addEventListener('session-lost',()=>{clearInterval(timer);dirty=false});

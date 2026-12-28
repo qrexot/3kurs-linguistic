@@ -1,0 +1,27 @@
+/* Chat moderation – preserve permissions and all action states. */
+body.admin.quiet-admin[data-page="chat-moderation"] #main .mod{max-width:none;width:100%;min-width:0;container:admin-mod / inline-size;color:var(--text)}
+body.admin.quiet-admin[data-page="chat-moderation"] #main .mod-heading{margin:0 0 24px}
+body.admin.quiet-admin[data-page="chat-moderation"] #main .mod-heading h1{font-family:Literata,Georgia,serif;font-size:clamp(26px,2.6vw,36px);font-weight:500;line-height:1.24;margin:0 0 7px}
+body.admin.quiet-admin[data-page="chat-moderation"] #main .mod-heading p{color:var(--muted);line-height:1.6}
+body.admin.quiet-admin[data-page="chat-moderation"] #main :is(.mod-toolbar,.mod-panel){padding:var(--inset);border:1px solid var(--line);background:var(--surface)}
+body.admin.quiet-admin[data-page="chat-moderation"] #main .mod-toolbar{grid-template-columns:minmax(0,1fr) auto auto;align-items:end;gap:12px}
+body.admin.quiet-admin[data-page="chat-moderation"] #main .mod-layout{grid-template-columns:minmax(0,1fr) minmax(270px,32%);gap:var(--space);margin-block-start:var(--space)}
+body.admin.quiet-admin[data-page="chat-moderation"] #main .mod-panel h2{font-size:18px;font-weight:600;line-height:1.35;margin:0 0 16px}
+body.admin.quiet-admin[data-page="chat-moderation"] #main #mod-form h2{margin:0 0 2px}
+body.admin.quiet-admin[data-page="chat-moderation"] #main .mod label{font-size:13px;font-weight:550;gap:8px;color:var(--text-secondary)}
+body.admin.quiet-admin[data-page="chat-moderation"] #main .mod :is(input,select,textarea){min-height:44px;min-width:0;max-width:100%;padding:11px 13px}
+body.admin.quiet-admin[data-page="chat-moderation"] #main .mod-members .btn{background:var(--control-bg);border-color:var(--line);text-align:left;justify-items:start}
+body.admin.quiet-admin[data-page="chat-moderation"] #main .mod-members small{color:#d5ad9e}
+body.admin.quiet-admin[data-page="chat-moderation"] #main .mod-post{padding:16px 0;gap:8px 12px;border-color:var(--line)}
+body.admin.quiet-admin[data-page="chat-moderation"] #main .mod-post-meta button{font-weight:600;text-align:left;color:var(--accent-hover);line-height:1.45;min-height:32px}
+body.admin.quiet-admin[data-page="chat-moderation"] #main .mod-post time{color:var(--muted);font-size:12px;line-height:1.45;font-variant-numeric:tabular-nums}
+body.admin.quiet-admin[data-page="chat-moderation"] #main .mod-post p{font-size:14px;line-height:1.65;white-space:pre-wrap;overflow-wrap:anywhere;word-break:normal}
+body.admin.quiet-admin[data-page="chat-moderation"] #main .mod-danger:not(:disabled){color:var(--danger);border:1px solid #68433d;background:#302422}
+body.admin.quiet-admin[data-page="chat-moderation"] #main .mod-danger:hover:not(:disabled){background:#3d2926;border-color:#a5675b}
+body.admin.quiet-admin[data-page="chat-moderation"] #main .mod-post>.btn{min-height:40px;align-self:start}
+body.admin.quiet-admin[data-page="chat-moderation"] #main #mod-older{width:100%;min-height:44px}
+body.admin.quiet-admin[data-page="chat-moderation"] #main .mod-status{color:var(--accent-hover);line-height:1.5;font-size:13px}
+body.admin.quiet-admin[data-page="chat-moderation"] #main .mod-empty{padding:18px 0;border-block-start:1px solid var(--line)}
+body.admin.quiet-admin[data-page="chat-moderation"] #main #mod-confirm{background:var(--surface);border-color:var(--line);border-radius:var(--radius);color:var(--text);max-height:calc(100dvh - 32px);overflow:auto;padding:24px}
+@container admin-mod (max-width:760px){body.admin.quiet-admin[data-page="chat-moderation"] #main .mod-layout{grid-template-columns:minmax(0,1fr)}}
+@container admin-mod (max-width:480px){body.admin.quiet-admin[data-page="chat-moderation"] #main .mod-toolbar{grid-template-columns:repeat(2,minmax(0,1fr));padding:14px;gap:10px}body.admin.quiet-admin[data-page="chat-moderation"] #main .mod-toolbar label{grid-column:1/-1}body.admin.quiet-admin[data-page="chat-moderation"] #main .mod-toolbar .btn{min-width:0;white-space:normal}body.admin.quiet-admin[data-page="chat-moderation"] #main .mod-panel{padding:15px}body.admin.quiet-admin[data-page="chat-moderation"] #main .mod-post{grid-template-columns:minmax(0,1fr)}body.admin.quiet-admin[data-page="chat-moderation"] #main .mod-post>.btn{grid-column:1;grid-row:auto;justify-self:start;min-height:44px}}

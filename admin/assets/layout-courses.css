@@ -1,0 +1,192 @@
+/* Subjects / semester archive and timetable */
+body.admin.quiet-admin[data-page="structure"] #main .structure-subjects-only{width:100%;max-width:none;grid-template-columns:minmax(0,1fr)}
+body.admin.quiet-admin[data-page="structure"] #main .structure-panel{padding:var(--inset)}
+body.admin.quiet-admin[data-page="structure"] #main .structure-form{grid-template-columns:minmax(0,1fr) auto;gap:12px;padding:16px;margin:0 0 18px;background:var(--field);border:1px solid var(--edge);border-radius:11px;align-items:end}
+body.admin.quiet-admin[data-page="structure"] #main .structure-form .form-field{margin:0;min-width:0;display:grid;gap:6px}
+body.admin.quiet-admin[data-page="structure"] #main .structure-form input:not([type=hidden]){min-height:44px;width:100%}
+body.admin.quiet-admin[data-page="structure"] #main .structure-form-actions{display:flex;gap:8px;margin:0;align-items:stretch;flex-wrap:wrap}
+body.admin.quiet-admin[data-page="structure"] #main .subject-find{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:10px;align-items:center}
+body.admin.quiet-admin[data-page="structure"] #main .subject-find label{max-width:none;min-height:44px;background:var(--field);border:1px solid var(--line-strong)}
+body.admin.quiet-admin[data-page="structure"] #main #find-subject{background:transparent;border:0;box-shadow:none}
+body.admin.quiet-admin[data-page="structure"] #main #subjects-badge{padding:9px 12px;border:1px solid var(--line);border-radius:8px;background:var(--panel2);color:var(--text-secondary);font-variant-numeric:tabular-nums;font-size:12px}
+body.admin.quiet-admin[data-page="structure"] #main .term-tools{display:grid;grid-template-columns:minmax(0,190px) minmax(0,1fr) auto;align-items:center;gap:10px;padding:12px;margin:0 0 14px;border:1px solid var(--line);background:var(--field);border-radius:11px}
+body.admin.quiet-admin[data-page="structure"] #main .term-tools :is(select,.btn){min-width:0;max-width:none;width:100%;min-height:44px;margin:0;white-space:normal;text-align:center}
+body.admin.quiet-admin[data-page="structure"] #main .term-tools label{white-space:normal;line-height:1.4;gap:10px;min-width:0;color:var(--text-secondary)}
+body.admin.quiet-admin[data-page="structure"] #main #subjects-list{display:grid;gap:0;border:1px solid var(--line);background:var(--field);border-radius:11px;overflow:hidden}
+body.admin.quiet-admin[data-page="structure"] #main #subjects-list .structure-item{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:14px;min-height:74px;padding:13px 16px;margin:0;border:0;border-radius:0;background:transparent;align-items:center}
+body.admin.quiet-admin[data-page="structure"] #main #subjects-list .structure-item:not([hidden])~.structure-item:not([hidden]){border-top:1px solid var(--line)}
+body.admin.quiet-admin[data-page="structure"] #main #subjects-list .structure-item[hidden]{display:none!important}
+body.admin.quiet-admin[data-page="structure"] #main #subjects-list .structure-item:has([data-pick]:checked),body.admin.quiet-admin[data-page="structure"] #main #subjects-list .structure-item.is-editing{background:#322821;box-shadow:inset 3px 0 var(--accent)}
+body.admin.quiet-admin[data-page="structure"] #main .term-info{display:flex;align-items:center;min-width:0;gap:12px;flex-basis:auto}
+body.admin.quiet-admin[data-page="structure"] #main :is(.term-info,.term-tools) input[type=checkbox]{width:20px;height:20px;min-height:0;margin:0;flex:none}
+body.admin.quiet-admin[data-page="structure"] #main .structure-item-info{min-width:0;display:grid;gap:4px}
+body.admin.quiet-admin[data-page="structure"] #main .structure-item-title{font-size:14px;line-height:1.45;white-space:normal;color:var(--text);overflow-wrap:anywhere}
+body.admin.quiet-admin[data-page="structure"] #main .structure-item-count{font-size:12px;line-height:1.45;color:var(--muted);margin:0}
+body.admin.quiet-admin[data-page="structure"] #main .subject-archived .structure-item-title{text-decoration:line-through;color:var(--muted)}
+body.admin.quiet-admin[data-page="structure"] #main .subject-archived .structure-item-count:last-child{background:#302722;color:#e4b9a6;border-color:#674b3d;border-radius:7px;padding:4px 8px}
+body.admin.quiet-admin[data-page="structure"] #main .structure-item-actions{display:flex;flex-wrap:nowrap;gap:6px;width:auto;justify-content:flex-end;align-items:center}
+body.admin.quiet-admin[data-page="structure"] #main .structure-item-actions .btn{min-height:42px;min-width:0;padding:8px 11px;line-height:1.35;white-space:normal;text-align:center}
+body.admin.quiet-admin[data-page="structure"] #main [data-del-sub]:not(:disabled){background:#302424;color:var(--danger);border-color:#65423f}
+body.admin.quiet-admin[data-page="structure"] #main #no-subject-match:not([hidden]){padding:20px;text-align:center;color:var(--muted)}
+body.admin.quiet-admin[data-page=structure] .term-modal :is(.term-review,.term-step,fieldset label){background:var(--field);border-color:var(--line-strong)}
+body.admin.quiet-admin[data-page=structure] .term-modal fieldset label:has(:checked){background:#352922;border-color:var(--accent);color:#ffd2bc}
+body.admin.quiet-admin[data-page=structure] .term-modal .term-step{grid-template-columns:44px minmax(0,1fr) 44px}
+body.admin.quiet-admin[data-page="schedule"] #main .planner-navigation{display:grid;grid-template-columns:minmax(220px,1fr) auto auto;gap:10px;align-items:center;margin:0 0 16px}
+body.admin.quiet-admin[data-page="schedule"] #main .planner-nav-arrows{display:grid;grid-template-columns:44px minmax(0,1fr) 44px;align-items:stretch;gap:8px;min-width:0;max-width:380px;width:100%}
+body.admin.quiet-admin[data-page="schedule"] #main .planner-nav-arrows .btn{width:44px;height:44px;min-height:44px;padding:0;margin:0}
+body.admin.quiet-admin[data-page="schedule"] #main .planner-date-field{width:100%;max-width:none;min-width:0}
+body.admin.quiet-admin[data-page="schedule"] #main .planner-date-field input{width:100%;min-height:44px;color-scheme:dark;font-variant-numeric:tabular-nums}
+body.admin.quiet-admin[data-page="schedule"] #main .planner-nav-spacer{display:none}
+body.admin.quiet-admin[data-page="schedule"] #main :is(#planner-new,#planner-today,#planner-config){min-height:44px;margin:0;justify-content:center;white-space:normal}
+body.admin.quiet-admin[data-page="schedule"] #main .schedule-hint-bar{display:flex;flex-wrap:wrap;gap:6px 10px;padding:12px 14px;margin-bottom:14px;color:var(--text-secondary);border:1px solid var(--line);background:var(--field);border-radius:10px;line-height:1.5}
+body.admin.quiet-admin[data-page="schedule"] #main .suggested-slot b{color:var(--accent-hover)}
+body.admin.quiet-admin[data-page="schedule"] #main .planner-items-list{display:grid;gap:9px}
+body.admin.quiet-admin[data-page="schedule"] #main .planner-item{display:grid;grid-template-columns:94px minmax(0,1fr) auto;gap:14px;align-items:center;min-height:76px;padding:13px 16px;background:var(--field);border:1px solid var(--line);border-radius:11px}
+body.admin.quiet-admin[data-page="schedule"] #main .planner-time-box{display:grid;gap:5px;text-align:left;min-width:0;padding-right:12px;border-right:1px solid var(--line)}
+body.admin.quiet-admin[data-page="schedule"] #main .planner-time-box time{font-size:20px;font-weight:650;color:var(--accent-hover);line-height:1.15}
+body.admin.quiet-admin[data-page="schedule"] #main .planner-item :is(.planner-slot-pill,.subject-chip-sm,.lecture-status-pill,.planner-open-btn,.dot-sep){margin:0;line-height:1.4}
+body.admin.quiet-admin[data-page="schedule"] #main .planner-slot-pill{font-size:12px;color:var(--muted)}
+body.admin.quiet-admin[data-page="schedule"] #main .planner-item-title{white-space:normal;overflow:visible;text-overflow:clip;font-size:14px;line-height:1.45}
+body.admin.quiet-admin[data-page="schedule"] #main .planner-item-meta{gap:6px;flex-wrap:wrap;align-items:center;margin-top:6px}
+body.admin.quiet-admin[data-page="schedule"] #main .planner-item-meta .dot-sep{display:none}
+body.admin.quiet-admin[data-page="schedule"] #main .planner-item-meta .subject-chip-sm{display:inline-block;max-width:100%;white-space:normal;overflow-wrap:anywhere;background:#2a2927;border:1px solid var(--line);color:var(--text-secondary);padding:3px 7px;border-radius:6px}
+body.admin.quiet-admin[data-page="schedule"] #main .lecture-status-pill.published{display:inline-block;background:#24332a;color:var(--success);border-color:#425f4a}
+body.admin.quiet-admin[data-page="schedule"] #main .lecture-status-pill.draft{display:inline-block;background:#392e24;color:var(--warning);border-color:#695039}
+body.admin.quiet-admin[data-page="schedule"] #main .planner-open-btn{display:inline-flex;align-items:center;justify-content:center;gap:6px;color:var(--text-secondary);background:var(--panel2);border:1px solid var(--line);border-radius:9px;padding:8px 11px;min-height:36px;white-space:nowrap}
+body.admin.quiet-admin[data-page="schedule"] #main .planner-subject-grid{grid-template-columns:repeat(auto-fit,minmax(min(100%,260px),1fr));gap:10px}
+body.admin.quiet-admin[data-page="schedule"] #main .planner-subject-card{display:flex;flex-direction:column;min-width:0;min-height:116px;gap:12px;padding:16px;background:var(--field);border-color:var(--line);border-radius:11px}
+body.admin.quiet-admin[data-page="schedule"] #main .planner-subject-head{align-items:flex-start;gap:8px;flex-wrap:wrap}
+body.admin.quiet-admin[data-page="schedule"] #main .planner-subject-name{display:block;flex:1 1 120px;margin:0;min-width:0;white-space:normal;overflow:visible;text-overflow:clip;overflow-wrap:anywhere}
+body.admin.quiet-admin[data-page="schedule"] #main .planner-next-badge{white-space:normal;overflow-wrap:anywhere;background:#342822;border:1px solid #674b3e;color:#eeb8a3;padding:4px 8px;border-radius:7px}
+body.admin.quiet-admin[data-page="schedule"] #main .planner-subject-foot{margin-top:auto;padding-top:12px;gap:8px;flex-wrap:wrap;border-color:var(--line)}
+body.admin.quiet-admin[data-page="schedule"] #main :is(.planner-item,.planner-subject-card):hover{background:#292522;border-color:#765443}
+body.admin.quiet-admin[data-page=schedule] .schedule-dialog .bells-grid{grid-template-columns:repeat(3,minmax(0,1fr));gap:12px}
+body.admin.quiet-admin[data-page=schedule] .schedule-dialog .bells-grid :is(label,input){width:100%;min-width:0}
+body.admin.quiet-admin[data-page=schedule] .schedule-dialog .schedule-dialog-actions{display:flex;justify-content:flex-end;flex-wrap:wrap;gap:8px}
+@media(max-width:760px){
+ body.admin.quiet-admin[data-page="structure"] #main .structure-form{grid-template-columns:minmax(0,1fr);padding:12px;gap:10px}
+ body.admin.quiet-admin[data-page="structure"] #main .structure-form-actions{width:100%}
+ body.admin.quiet-admin[data-page="structure"] #main #subject-btn-save{flex:1}
+ body.admin.quiet-admin[data-page="structure"] #main .term-tools{grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;padding:10px}
+ body.admin.quiet-admin[data-page="structure"] #main .term-tools #term-go{grid-column:1/-1}
+ body.admin.quiet-admin[data-page="structure"] #main #subjects-list .structure-item:not([hidden]){display:grid;grid-template-columns:minmax(0,1fr);padding:12px;gap:10px}
+ body.admin.quiet-admin[data-page="structure"] #main .structure-item-actions{display:grid;grid-template-columns:minmax(0,1fr) 44px 44px;width:100%;gap:6px}
+ body.admin.quiet-admin[data-page="structure"] #main .structure-item-actions .btn{min-height:44px;width:100%;padding:6px}
+ body.admin.quiet-admin[data-page="schedule"] #main .planner-navigation{grid-template-columns:minmax(0,1fr) minmax(0,1.35fr);gap:8px}
+ body.admin.quiet-admin[data-page="schedule"] #main .planner-nav-arrows{grid-column:1/-1;max-width:none}
+ body.admin.quiet-admin[data-page="schedule"] #main :is(#planner-new,#planner-today){width:100%;min-width:0;padding:8px;min-height:46px}
+ body.admin.quiet-admin[data-page="schedule"] #main .planner-item{grid-template-columns:64px minmax(0,1fr);padding:12px;gap:10px}
+ body.admin.quiet-admin[data-page="schedule"] #main .planner-time-box{padding-right:8px}
+ body.admin.quiet-admin[data-page="schedule"] #main .planner-time-box time{font-size:17px}
+ body.admin.quiet-admin[data-page="schedule"] #main .planner-open-btn{grid-column:2;min-height:40px;justify-self:stretch}
+ body.admin.quiet-admin[data-page=schedule] .schedule-dialog .bells-grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+}
+@media(max-width:390px){body.admin.quiet-admin[data-page="structure"] #main .subject-find{grid-template-columns:1fr}body.admin.quiet-admin[data-page="structure"] #main #subjects-badge{justify-self:start;padding:5px 8px}body.admin.quiet-admin[data-page="structure"] #main .term-tools label{font-size:12px;line-height:1.4}}
+
+/* Subject list and controls. */
+body.admin.quiet-admin[data-page="structure"] #main .structure-panel{
+ padding:0;background:transparent;border:0;border-radius:0;box-shadow:none
+}
+body.admin.quiet-admin[data-page="structure"] #main .structure-form{
+ padding:0 0 16px;margin:0 0 16px;background:transparent;border:0;
+ border-bottom:1px solid var(--line);border-radius:0;gap:12px
+}
+body.admin.quiet-admin[data-page="structure"] #main .structure-form input[name=name]{
+ min-height:46px
+}
+body.admin.quiet-admin[data-page="structure"] #main .structure-form-actions .btn{
+ min-height:46px
+}
+body.admin.quiet-admin[data-page="structure"] #main .subject-find{
+ margin:0 0 10px;grid-template-columns:minmax(0,1fr) auto;align-items:center
+}
+body.admin.quiet-admin[data-page="structure"] #main .subject-find label{
+ min-height:46px;gap:10px
+}
+body.admin.quiet-admin[data-page="structure"] #main #subjects-badge{
+ padding:0 4px;border:0;background:transparent;color:var(--muted);font-size:13px
+}
+body.admin.quiet-admin[data-page="structure"] #main .term-tools{
+ display:flex;align-items:center;gap:12px;flex-wrap:wrap;padding:0;margin:0 0 14px;border:0;background:transparent;border-radius:0
+}
+body.admin.quiet-admin[data-page="structure"] #main .term-tools select{
+ width:auto;min-width:180px;text-align:left
+}
+body.admin.quiet-admin[data-page="structure"] #main .term-tools label{
+ margin:0;min-height:44px;padding-inline:5px
+}
+body.admin.quiet-admin[data-page="structure"] #main #term-go{
+ margin-left:auto;width:auto;min-width:134px
+}
+body.admin.quiet-admin[data-page="structure"] #main #subjects-list:not([hidden]){
+ background:var(--surface);border-color:var(--line);border-radius:12px
+}
+body.admin.quiet-admin[data-page="structure"] #main #subjects-list[hidden]{display:none!important}
+body.admin.quiet-admin[data-page="structure"] #main #no-subject-match:not([hidden]){
+ margin:6px 0 0;padding:18px;border:1px dashed var(--line-strong);border-radius:10px;color:var(--muted);background:var(--surface);text-align:left
+}
+body.admin.quiet-admin[data-page="structure"] #main .structure-item-title{
+ font-size:15px;line-height:1.45
+}
+body.admin.quiet-admin[data-page="structure"] #main .subject-find #find-subject,
+body.admin.quiet-admin[data-page="structure"] #main .subject-find #find-subject:is(:hover,:focus,:focus-visible,:active){
+ background:transparent!important;border:0!important;border-radius:0!important;outline:0!important;box-shadow:none!important;min-height:0!important;padding:0;min-width:0
+}
+body.admin.quiet-admin[data-page="structure"] #main .subject-find label:focus-within{
+ border-color:var(--accent);box-shadow:0 0 0 1px var(--accent)
+}
+@media(max-width:760px){
+ body.admin.quiet-admin[data-page="structure"] #main .structure-form{grid-template-columns:minmax(0,1fr);padding:0 0 14px;gap:10px}
+ body.admin.quiet-admin[data-page="structure"] #main .term-tools select{min-width:0;flex:1 1 130px}
+ body.admin.quiet-admin[data-page="structure"] #main .term-tools label{flex:0 1 auto}
+ body.admin.quiet-admin[data-page="structure"] #main #term-go{width:100%;margin:0}
+ body.admin.quiet-admin[data-page="structure"] #main .subject-find{grid-template-columns:minmax(0,1fr) auto}
+}
+@media(max-width:390px){
+ body.admin.quiet-admin[data-page="structure"] #main .subject-find{grid-template-columns:minmax(0,1fr)}
+ body.admin.quiet-admin[data-page="structure"] #main #subjects-badge{justify-self:end}
+}
+
+/* The term selector is enhanced by SearchUI after first render. */
+body.admin.quiet-admin[data-page=structure] #main .term-tools>.custom-select-wrap{
+ flex:0 1 212px;width:auto;min-width:180px;max-width:100%
+}
+body.admin.quiet-admin[data-page=structure] #main .term-tools>.custom-select-wrap .filter-trigger{
+ width:100%;min-height:44px;justify-content:space-between;text-align:left;white-space:normal
+}
+@media(max-width:760px){
+ body.admin.quiet-admin[data-page=structure] #main .term-tools>.custom-select-wrap{flex:1 1 140px;min-width:0;max-width:100%}
+}
+
+
+/* Subjects: no framing inside framing, with genuinely separate controls. */
+body.admin.quiet-admin[data-page=structure] #main .structure-panel{padding:0;background:none;border:0;border-radius:0;box-shadow:none}
+body.admin.quiet-admin[data-page=structure] #main .structure-form{
+ display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:end;gap:12px;padding:0 0 16px;margin:0 0 16px;background:none;border:0;border-bottom:1px solid var(--line);border-radius:0;box-shadow:none
+}
+body.admin.quiet-admin[data-page=structure] #main .structure-form input[name=name]{background:var(--surface);border-color:var(--line-strong);min-height:46px}
+body.admin.quiet-admin[data-page=structure] #main .subject-find{gap:12px;margin:0 0 12px}
+body.admin.quiet-admin[data-page=structure] #main .subject-find label{min-height:46px;background:var(--surface);border:1px solid var(--line-strong);border-radius:8px;padding:0 13px}
+body.admin.quiet-admin[data-page=structure] #main .subject-find #find-subject{
+ flex:1 1 0;width:0;min-width:0;height:44px;min-height:0!important;padding:0!important;background:none!important;border:0!important;outline:0!important;box-shadow:none!important
+}
+body.admin.quiet-admin[data-page=structure] #main .subject-find label:focus-within{border-color:var(--muted);box-shadow:0 0 0 1px var(--muted)}
+body.admin.quiet-admin[data-page=structure] #main #subjects-badge{border:0;background:none;color:var(--muted);font-size:13px;padding:0;white-space:nowrap}
+body.admin.quiet-admin[data-page=structure] #main .term-tools{display:flex;flex-wrap:wrap;align-items:center;gap:12px;padding:0;margin:0 0 14px;background:none;border:0;border-radius:0;box-shadow:none}
+body.admin.quiet-admin[data-page=structure] #main .term-tools>.custom-select-wrap{flex:0 1 220px;min-width:174px;max-width:100%}
+body.admin.quiet-admin[data-page=structure] #main :is(.term-tools .filter-trigger,.term-tools label){min-height:44px;text-align:left;gap:10px}
+body.admin.quiet-admin[data-page=structure] #main #term-go{margin-left:auto;width:auto;min-width:132px}
+body.admin.quiet-admin[data-page=structure] #main #subjects-list:not([hidden]){background:var(--surface);border:1px solid var(--line);border-radius:10px;overflow:hidden}
+body.admin.quiet-admin[data-page=structure] #main #subjects-list[hidden]{display:none!important}
+body.admin.quiet-admin[data-page=structure] #main #subjects-list .structure-item{background:transparent;min-height:68px;padding:12px 14px;gap:12px}
+body.admin.quiet-admin[data-page=structure] #main #subjects-list .structure-item:has([data-pick]:checked),
+body.admin.quiet-admin[data-page=structure] #main #subjects-list .structure-item.is-editing{background:var(--panel2);box-shadow:inset 2px 0 var(--muted)}
+body.admin.quiet-admin[data-page=structure] #main .subject-archived .structure-item-count:last-child{background:var(--panel2);border-color:var(--line-strong);color:var(--text-secondary)}
+body.admin.quiet-admin[data-page=structure] #main .subject-archived [data-archive-sub]{background:var(--panel2);color:var(--text-secondary);border-color:var(--line-strong)}
+body.admin.quiet-admin[data-page=structure] #main #no-subject-match:not([hidden]){padding:16px 0;margin:0;color:var(--muted);background:none;border:0;border-top:1px solid var(--line);border-radius:0;text-align:left;font-size:13px;line-height:1.55}
+@media(max-width:760px){
+ body.admin.quiet-admin[data-page=structure] #main .structure-form{grid-template-columns:minmax(0,1fr)}
+ body.admin.quiet-admin[data-page=structure] #main .term-tools>.custom-select-wrap{flex:1 1 140px;min-width:0}
+ body.admin.quiet-admin[data-page=structure] #main #term-go{width:100%;margin:0}
+ body.admin.quiet-admin[data-page=structure] #main #subjects-list .structure-item:not([hidden]){grid-template-columns:minmax(0,1fr);gap:10px}
+}

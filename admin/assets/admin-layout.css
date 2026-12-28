@@ -578,3 +578,73 @@ body.admin.quiet-admin #main .format-toolbar button svg {pointer-events:none}
 @media(max-width:359px){
  body.admin.quiet-admin #lesson-properties .property-strip {grid-template-columns:minmax(144px,1fr) minmax(0,.75fr)}
 }
+
+/* Admin palette. Surfaces progress from the canvas to cards to interactive controls. */
+body.admin.quiet-admin,
+body.admin.quiet-admin #main,
+body.admin.quiet-admin :is(.topbar,dialog){
+ --bg:#141619;--surface:#1d2025;--panel:var(--surface);--panel2:#252930;--field:#181b20;
+ --edge:#323740;--line:var(--edge);--line-subtle:#2c3038;--line-strong:#424954;
+ --control-bg:#252930;--control-hover:#303641;--text:#f4f5f7;--ink:var(--text);
+ --text-secondary:#d2d7e0;--muted:#abb3c0;--faint:#959eae;
+ --accent:#ffa67f;--accent-hover:#ffba9b;--accent-soft:#ffa67f22;--on-accent:#301c15;
+ --success:#8cddba;--warning:#f2c481;--danger:#ff9f9c;--info:#a7c7ff;
+ --safe-bg:#1b342e;--safe-line:#2b5044;--warn-bg:#362c20;--warn-line:#574431;
+ --danger-bg:#392529;--danger-line:#623940;--info-bg:#222f44;
+ --ui:Inter,system-ui,sans-serif;--radius:13px;--space:18px;--inset:clamp(15px,1.6vw,22px);
+}
+body.admin.quiet-admin #main{color:var(--text);min-width:0;scrollbar-color:#57504c transparent}
+body.admin.quiet-admin:not(.admin-logged-out) .topbar{background:var(--bg);border-color:var(--line);gap:12px}
+body.admin.quiet-admin .topbar .crumb{color:var(--muted)}
+body.admin.quiet-admin .topbar .crumb b{color:var(--text)}
+body.admin.quiet-admin .topbar :is(.account-chip,.admin-access-link){background:var(--panel2);color:var(--text-secondary);border-color:var(--line-strong);border-radius:9px}
+body.admin.quiet-admin .topbar .top-right .btn{background:var(--panel2);border:1px solid var(--line-strong);color:var(--text-secondary)}
+body.admin.quiet-admin .topbar .top-right .btn:hover:not(:disabled){background:var(--control-hover);border-color:#6e5548}
+body.admin.quiet-admin #main .page-head{align-items:flex-start;gap:16px;border-color:var(--line);padding-bottom:18px;margin-bottom:22px}
+body.admin.quiet-admin #main .page-head>div{min-width:0}
+body.admin.quiet-admin #main .page-head h1{color:var(--text);line-height:1.24;overflow-wrap:anywhere}
+body.admin.quiet-admin #main .page-head p{color:var(--muted);line-height:1.6}
+body.admin.quiet-admin #main :is(.panel,.kit-section,.planner-panel,.planner-subjects-panel,.stats-section,.stats-modes,.stats-timeline,.about-preview,.mod-panel,.person-card,.request-card,.structure-panel){border-color:var(--edge);background:var(--surface);border-radius:var(--radius);box-shadow:none;min-width:0}
+body.admin.quiet-admin #main :is(.panel,.kit-section,.planner-panel,.stats-section,.mod-panel,.structure-panel) h2{color:var(--text);line-height:1.35;overflow-wrap:anywhere}
+body.admin.quiet-admin #main :is(.muted,.desk-subtitle,.desk-time,.form-field>small,.help-text){color:var(--muted);line-height:1.55}
+body.admin.quiet-admin #main :is(.desk-filters,.people-toolbar,.mod-toolbar){background:var(--surface);border:1px solid var(--line);border-radius:var(--radius);padding:14px;gap:10px;min-width:0}
+body.admin.quiet-admin #main :is(.btn,.filter-trigger){border-radius:9px;border-color:var(--line-strong);color:var(--text);background:var(--control-bg);line-height:1.35;box-shadow:none}
+body.admin.quiet-admin #main .btn.ghost{background:transparent;color:var(--text-secondary);border-color:transparent}
+body.admin.quiet-admin #main .btn.primary:not(:disabled){background:var(--accent);border-color:var(--accent);color:var(--on-accent);font-weight:650}
+body.admin.quiet-admin #main .btn.danger:not(:disabled){background:var(--danger-bg);border-color:var(--danger-line);color:var(--danger)}
+body.admin.quiet-admin #main :is(.btn,.filter-trigger):not(.primary):not(.danger):not(:disabled):hover{background:var(--control-hover);border-color:#62554d;color:var(--text)}
+body.admin.quiet-admin #main .btn.primary:not(:disabled):hover{background:var(--accent-hover);border-color:var(--accent-hover)}
+body.admin.quiet-admin #main .btn.danger:not(:disabled):hover{background:var(--danger-bg);border-color:var(--danger-line)}
+body.admin.quiet-admin #main :is(.btn,.filter-trigger):disabled{background:#272625;border-color:var(--line);color:#8d8884;box-shadow:none}
+body.admin.quiet-admin #main :is(.filter-trigger,.btn,.icon-btn,summary,a,input,textarea,select):focus-visible{outline:2px solid var(--accent-hover);outline-offset:2px}
+body.admin.quiet-admin #main :is(input:not([type=checkbox]):not([type=radio]):not([type=range]):not([type=color]):not([type=file]):not([type=hidden]),select,textarea){border-color:var(--line-strong);background:var(--field);color:var(--text);border-radius:9px;min-width:0;max-width:100%}
+body.admin.quiet-admin #main :is(input,textarea)::placeholder{color:var(--muted);opacity:1}
+body.admin.quiet-admin #main :is(input,textarea,select):focus{border-color:var(--accent-hover);box-shadow:0 0 0 3px var(--accent-soft)}
+body.admin.quiet-admin #main :is(input[type=checkbox],input[type=radio]){accent-color:var(--accent)}
+body.admin.quiet-admin #main :is(.form-field,.prop-item)>label,body.admin.quiet-admin #main :is(.form-field,.prop-label){color:var(--text-secondary)}
+body.admin.quiet-admin #main :is(.filter-menu,.more-menu-popup){background:var(--panel2);border:1px solid var(--line-strong);border-radius:11px;box-shadow:0 12px 30px #0006;padding:5px;max-width:min(340px,calc(100vw - 28px))}
+body.admin.quiet-admin #main :is(.filter-option,.menu-item){color:var(--text-secondary);border-radius:7px;line-height:1.45;white-space:normal;overflow-wrap:anywhere}
+body.admin.quiet-admin #main :is(.filter-option,.menu-item):hover{background:var(--control-hover);color:var(--text)}
+body.admin.quiet-admin #main .filter-option[aria-selected=true]{background:#423028;color:#f5c4b1}
+body.admin.quiet-admin #main :is(.desk-table,.admin-table) th{background:var(--panel2);color:var(--text-secondary);border-color:var(--line);letter-spacing:0;text-transform:none}
+body.admin.quiet-admin #main :is(.desk-table,.admin-table) td{border-color:var(--line-subtle)}
+body.admin.quiet-admin #main :is(.desk-table,.admin-table) tbody tr:hover td{background:var(--panel2)}
+body.admin.quiet-admin #main :is(.desk-pagination,.people-pagination){gap:10px;color:var(--text-secondary);font-variant-numeric:tabular-nums}
+body.admin.quiet-admin #main :is(.badge,.subject-tag){border-color:var(--line-strong);background:var(--panel2);color:var(--text-secondary);border-radius:7px}
+body.admin.quiet-admin #main :is(.desk-title,.structure-item-title,.planner-item-title,.person-name,.bar-title){overflow-wrap:anywhere}
+body.admin.quiet-admin #main :is(.empty-state,.desk-empty,.mod-empty,.schedule-empty-clean){color:var(--muted);line-height:1.6}
+body.admin.quiet-admin :is(.desk-dialog,.reader-confirm,.reader-accounts-dialog,.visitor-dialog,.schedule-dialog,.confirm-dialog,.term-modal){background:var(--surface);color:var(--text);border:1px solid var(--line-strong);border-radius:15px;max-width:calc(100vw - 24px);max-height:calc(100dvh - 30px);overscroll-behavior:contain;box-sizing:border-box;scrollbar-width:thin}
+body.admin.quiet-admin :is(.desk-dialog,.reader-confirm,.reader-accounts-dialog,.visitor-dialog,.schedule-dialog)>header{background:var(--panel2);border-bottom:1px solid var(--line);gap:12px}
+body.admin.quiet-admin :is(.desk-dialog,.reader-confirm,.reader-accounts-dialog,.visitor-dialog,.schedule-dialog)>header h2{color:var(--text);margin:0;min-width:0;overflow-wrap:anywhere}
+body.admin.quiet-admin :is(.desk-dialog,.reader-confirm,.reader-accounts-dialog,.visitor-dialog,.schedule-dialog,.confirm-dialog,.term-modal) .btn{white-space:normal;min-height:44px;text-align:center;line-height:1.35}
+@media(max-width:1000px){body.admin.quiet-admin #main{--space:14px;--inset:17px}}
+@media(max-width:760px){
+ body.admin.quiet-admin #main{--radius:12px;--space:12px;--inset:14px}
+ body.admin.quiet-admin #main .page-head{gap:12px;padding-bottom:15px;margin-bottom:16px}
+ body.admin.quiet-admin #main :is(.desk-filters,.people-toolbar,.mod-toolbar){padding:10px;gap:8px}
+ body.admin.quiet-admin #main :is(.btn,.filter-trigger){min-height:44px;white-space:normal;text-align:center}
+ body.admin.quiet-admin #main :is(input:not([type=checkbox]):not([type=radio]):not([type=range]):not([type=color]):not([type=file]):not([type=hidden]),select,textarea){font-size:16px}
+ body.admin.quiet-admin :is(.desk-dialog,.reader-confirm,.reader-accounts-dialog,.visitor-dialog,.schedule-dialog,.confirm-dialog,.term-modal){max-width:calc(100vw - 20px);max-height:calc(100dvh - 24px)}
+ body.admin.quiet-admin :is(.desk-dialog,.reader-confirm,.reader-accounts-dialog,.visitor-dialog,.schedule-dialog)>header h2{font-size:18px;line-height:1.4}
+}
+@media(prefers-reduced-motion:reduce){body.admin.quiet-admin #main :is(.btn,.filter-trigger,.kit-metric-card,.person-card,.planner-subject-card){transition:none;animation:none}}
