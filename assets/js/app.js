@@ -275,9 +275,9 @@
   const animation=main.animate(frames,options);
   routeMotion=animation;return animation
  }
- function mobileRouteMotion(main,nextPage){
+ function canAnimateRoute(main,nextPage){
   return nextPage!==page&&nextPage!=='vault'&&page!=='vault'&&typeof main.animate==='function'&&
-   !matchMedia('(prefers-reduced-motion: reduce)').matches&&!!$('.mobile-nav')?.getClientRects().length
+   !matchMedia('(prefers-reduced-motion: reduce)').matches
  }
  function warmChats(){
   if(!switches||closed('chats'))return;
@@ -331,6 +331,7 @@
   const target=new URL(href,location.href);
   const request=++navigationId;
   if(target.pathname+target.search===routePath){
+   stopRouteMotion();
    if(target.hash!==location.hash&&!pop)history.pushState(history.state,'',target.href);
    UI.followHash();
    return;
@@ -352,11 +353,11 @@
    if(request!==navigationId||locked)return;
    const lecture=nextPage==='reader'?await loadLecture(resolved.params):null;
    if(request!==navigationId||locked)return;
-   const animate=mobileRouteMotion(main,nextPage),offset=Math.sign(swipe)*9;
+   const animate=canAnimateRoute(main,nextPage),offset=Math.sign(swipe)*9;
    // Fetch first. The outgoing page stays visible while a destination is waiting on the network.
    if(animate&&offset){
-    const currentOpacity=getComputedStyle(main).opacity;
-    outgoing=paintRouteMotion(main,[{opacity:currentOpacity,transform:'translateX(0px)'},{opacity:.38,transform:'translateX('+offset+'px)'}],{duration:86,easing:'ease-in',fill:'forwards'});
+    const current=getComputedStyle(main);
+    outgoing=paintRouteMotion(main,[{opacity:current.opacity,transform:current.transform==='none'?'translateX(0px)':current.transform},{opacity:.58,transform:'translateX('+offset+'px)'}],{duration:86,easing:'cubic-bezier(.42,0,.75,.48)',fill:'forwards'});
     await outgoing.finished.catch(()=>{});
     if(request!==navigationId||locked){if(routeMotion===outgoing)stopRouteMotion();return}
    }else stopRouteMotion();
@@ -398,9 +399,9 @@
    else if(page!=='reader')window.scrollTo({top:0,behavior:'instant'});
    if(animate){
     const frames=offset
-     ?[{opacity:.38,transform:'translateX('+(-offset)+'px)'},{opacity:1,transform:'translateX(0px)'}]
-     :[{opacity:.7},{opacity:1}];
-    const incoming=paintRouteMotion(main,frames,{duration:offset?190:165,easing:'cubic-bezier(.22,.65,.28,1)'});
+     ?[{opacity:.58,transform:'translateX('+(-offset)+'px)'},{opacity:1,transform:'translateX(0px)'}]
+     :[{opacity:.65},{opacity:1}];
+    const incoming=paintRouteMotion(main,frames,{duration:offset?190:220,easing:'cubic-bezier(.2,.72,.25,1)'});
     incoming.finished.then(()=>{if(routeMotion===incoming)routeMotion=null},()=>{});
    }else UI.ready();
   }catch(err){
