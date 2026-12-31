@@ -40,7 +40,8 @@ window.UI=(()=>{
   }
   const previous=new WeakMap();
   for(const group of groups){
-   group.open=!!query||!closed.has(group.dataset.date);
+   const show=!!query||!closed.has(group.dataset.date);
+   if(group.open!==show)group.open=show;
    previous.set(group,group.open);
    group.ontoggle=()=>{
     if(!group.isConnected||previous.get(group)===group.open)return;
@@ -54,7 +55,7 @@ window.UI=(()=>{
    for(const group of groups){
     group.classList.remove('day-expanded');
     previous.set(group,expand);
-    group.open=expand;
+    if(group.open!==expand)group.open=expand;
    }
    remember(groups);
   };
@@ -91,7 +92,7 @@ window.UI=(()=>{
   $('#mobile-contents').innerHTML=headings.length?headings.map((h,i)=>`<button type="button" class="contents-link ${h.tagName==='H3'?'subheading':''}" data-heading="${esc(h.id)}"><span class="contents-label">${esc(h.textContent)}</span></button>`).join(''):'<p class="muted">В этой версии нет разделов.</p>';
   $('#mobile-contents').querySelectorAll('button').forEach(b=>b.onclick=()=>{$('#contents-dialog').close();document.documentElement.classList.remove('contents-open');jumpToHeading(document.getElementById(b.dataset.heading))});
   const saved=readerState();if(first&&!['lecture','full','assignment','extra'].includes(new URLSearchParams(location.search).get('mode'))&&saved.mode&&saved.mode!==mode){const tab=$(`[data-mode="${['lecture','full','assignment','extra'].includes(saved.mode)?saved.mode:'lecture'}"]`);if(tab){tab.click();return}}
-  cancelAnimationFrame(restoreFrame);cancelAnimationFrame(restoreInnerFrame);restoreFrame=requestAnimationFrame(()=>{restoreInnerFrame=requestAnimationFrame(()=>{const y=Number(readerState()[readerMode]);if(Number.isFinite(y))window.scrollTo({top:y,behavior:'instant'});else if(!first)window.scrollTo({top:Math.max(0,$('.reader-controls').getBoundingClientRect().top+scrollY-12),behavior:'instant'});else window.scrollTo({top:0,behavior:'instant'});readingReady=true;if(location.hash&&document.getElementById(location.hash.slice(1)))followHash();else progress()})});
+  cancelAnimationFrame(restoreFrame);cancelAnimationFrame(restoreInnerFrame);restoreFrame=requestAnimationFrame(()=>{restoreInnerFrame=requestAnimationFrame(()=>{if(!text.isConnected)return;const y=Number(readerState()[readerMode]);if(Number.isFinite(y))window.scrollTo({top:y,behavior:'instant'});else if(!first)window.scrollTo({top:Math.max(0,$('.reader-controls').getBoundingClientRect().top+scrollY-12),behavior:'instant'});else window.scrollTo({top:0,behavior:'instant'});readingReady=true;if(location.hash&&document.getElementById(location.hash.slice(1)))followHash();else progress()})});
  }
  function syncFocus(){const active=document.body.classList.contains('reading-focus'),b=$('#focus-reading');if(!b)return;b.setAttribute('aria-pressed',String(active));b.querySelector('span').textContent=active?'Обычный вид':'Режим чтения'}
  function scheduleProgress(){
@@ -105,10 +106,25 @@ window.UI=(()=>{
   const p=Math.max(0,Math.min(100,Math.round((innerHeight-top)/Math.max(1,height)*100)));
   const denom=document.documentElement.scrollHeight-innerHeight;
   if(!layout.positions||!window.ResizeObserver){
-   layout.positions=layout.headings.map(h=>h.getClientRects().length?h.getBoundingClientRect().top-top:Infinity);
+   layout.positions=[];
+   layout.headings.forEach((h,index)=>{
+    const rect=h.getClientRects()[0];
+    if(rect)layout.positions.push({index,y:rect.top-top});
+   });
+   layout.ordered=layout.positions.every((entry,i,arr)=>!i||arr[i-1].y<=entry.y);
   }
-  let active=layout.positions.length-1;
-  while(active>0&&layout.positions[active]>=160-top)active--;
+  const positions=layout.positions,threshold=160-top;
+  let lo=0,hi=positions.length;
+  if(layout.ordered){
+   while(lo<hi){
+    const mid=(lo+hi)>>>1;
+    if(positions[mid].y<threshold)lo=mid+1;else hi=mid;
+   }
+  }else{
+   lo=hi;
+   while(lo&&positions[lo-1].y>=threshold)lo--;
+  }
+  const active=lo?positions[lo-1].index:layout.headings.length?0:-1;
   const bar=$('#reading-progress');
   if(bar)bar.style.transform='scaleX('+(denom>0?Math.max(0,Math.min(1,scrollY/denom)):1)+')';
   if(label.textContent!==p+'%'){

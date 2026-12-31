@@ -7,16 +7,74 @@ window.PrivateCalls=(()=>{
  let binding=null,status={},call=null,pc=null,stream=null,display=null,cam=null,front=true,remote=new MediaStream(),last=0,ice=[],localIce=[],remoteVideo=false,sending=false,polling=false,working=false,offerMade=false,ready=false,connected=false,connectionTimeout=null,overlay=null,notice=null,typingAt=0,timer=null,ringTimer=null,ac=null,muted=false,stopped=false,failures=0,outageAt=0;
  let iceRestartDue=Infinity, iceRestartTried=false, pendingRestartOffer=null, answeredOffer=null, iceGeneration=0;
  const rpc=(action='tick',params={})=>DB.rpc('chat_call_v1',{p_tab:tab,p_action:action,p_peer:binding?.peer||null,p_after:last,p_typing:!!binding&&Date.now()-typingAt<3500&&document.visibilityState==='visible',p_read:readId(),...params});
- function readId(){if(overlay||!binding||!document.hasFocus()||document.visibilityState!=='visible'||!binding.root.isConnected||binding.root.dataset.pane!=='thread'||binding.state.restriction?.mode==='ban')return null;let log=binding.root.querySelector('.chat-log');if(!log)return null;let r=log.getBoundingClientRect();return Math.max(0,...Array.from(log.querySelectorAll('.chat-post:not(.mine)'),p=>{let q=p.getBoundingClientRect();return q.bottom>r.top&&q.top<r.bottom?Number(p.dataset.postId):0}))||null}
+ function readId(){
+  if(overlay||!binding||!document.hasFocus()||document.visibilityState!=='visible'||
+     !binding.root.isConnected||binding.root.dataset.pane!=='thread'||binding.state.restriction?.mode==='ban')return null;
+  const log=binding.root.querySelector('.chat-log');
+  if(!log)return null;
+  const rect=log.getBoundingClientRect();
+  if(!rect.height||!rect.width)return null;
+  // The message column is ordered vertically. Only measure the visible range,
+  // never infer visibility from a previous scroll position.
+  if(!binding.incoming||binding.incomingRevision!==binding.state.drawRevision){
+   binding.incoming=log.querySelectorAll('.chat-post:not(.mine)');
+   binding.incomingRevision=binding.state.drawRevision;
+  }
+  const nodes=binding.incoming;
+  let lo=0,hi=nodes.length,last=0;
+  while(lo<hi){
+   const mid=(lo+hi)>>>1;
+   if(nodes[mid].getBoundingClientRect().bottom<=rect.top)lo=mid+1;else hi=mid;
+  }
+  for(let i=lo;i<nodes.length;i++){
+   const box=nodes[i].getBoundingClientRect();
+   if(box.top>=rect.bottom)break;
+   if(box.bottom>rect.top)last=Math.max(last,Number(nodes[i].dataset.postId));
+  }
+  return last||null;
+ }
  function showNotice(s){if(!notice){notice=document.createElement('div');notice.className='pc-notice';notice.setAttribute('role','status');document.body.append(notice)}notice.textContent=s;notice.hidden=false;
  const r=binding?.root.querySelector('.chat-log')?.getBoundingClientRect();
  const inChat=!overlay&&r?.width>0&&r.height>100;
  notice.style.left=inChat?(r.left+r.width/2)+'px':'50%';
  notice.style.top=inChat?(r.top+12)+'px':'max(20px,env(safe-area-inset-top))';
  clearTimeout(timer);timer=setTimeout(()=>notice.hidden=true,2400)}
- function paintStatus(){if(!binding||!binding.root.isConnected)return;const {root,state}=binding;let label=root.querySelector('.pc-status');if(label){label.textContent=status.typing?'печатает…':status.online?'В сети':status.last_seen?'Был(а) в сети '+new Date(status.last_seen).toLocaleString('ru-RU',{day:'numeric',month:'short',hour:'2-digit',minute:'2-digit'}):'Не в сети';label.classList.toggle('online',!!status.online)}
- root.querySelectorAll('.pc-start').forEach(b=>{b.disabled=!status.online||!!call||working||!!state.restriction||state.checking;b.title=status.online?b.getAttribute('aria-label'):'Собеседник не в сети'});
- root.querySelectorAll('.chat-post.mine').forEach(p=>{let foot=p.querySelector('.chat-post-foot');if(!foot)return;let el=foot.querySelector('.pc-receipt');if(!el){el=document.createElement('span');el.className='pc-receipt';foot.append(el)}let read=Number(p.dataset.postId)<=Number(status.read_id||0);el.textContent=read?'Прочитано'+(Number(p.dataset.postId)===Number(status.read_id)&&status.read_at?' '+new Date(status.read_at).toLocaleTimeString('ru-RU',{hour:'2-digit',minute:'2-digit'}):''):'Отправлено';el.title=read&&Number(p.dataset.postId)===Number(status.read_id)&&status.read_at?'Прочитано '+new Date(status.read_at).toLocaleString('ru-RU'):'';el.classList.toggle('read',read)})}
+ const lastSeenFormat=new Intl.DateTimeFormat('ru-RU',{day:'numeric',month:'short',hour:'2-digit',minute:'2-digit'});
+ const receiptFormat=new Intl.DateTimeFormat('ru-RU',{hour:'2-digit',minute:'2-digit'});
+ function paintStatus(){
+  if(!binding||!binding.root.isConnected)return;
+  const {root,state}=binding;
+  const label=root.querySelector('.pc-status');
+  if(label){
+   const text=status.typing?'печатает…':status.online?'В сети':status.last_seen?'Был(а) в сети '+lastSeenFormat.format(new Date(status.last_seen)):'Не в сети';
+   if(label.textContent!==text)label.textContent=text;
+   label.classList.toggle('online',!!status.online);
+  }
+  root.querySelectorAll('.pc-start').forEach(b=>{
+   const disabled=!!(!status.online||call||working||state.restriction||state.checking);
+   const title=status.online?b.getAttribute('aria-label'):'Собеседник не в сети';
+   if(b.disabled!==disabled)b.disabled=disabled;
+   if(b.title!==title)b.title=title;
+  });
+  // A presence update alone never changes read receipts. Also invalidate on
+  // older-history loads and on timeline replacements of the same length.
+  const id=Number(status.read_id||0),at=status.read_at;
+  if(binding.receipts && binding.receipts.id===id && binding.receipts.at===at &&
+     binding.receipts.revision===state.drawRevision)return;
+  binding.receipts={id,at,revision:state.drawRevision};
+  root.querySelectorAll('.chat-post.mine').forEach(p=>{
+   const foot=p.querySelector('.chat-post-foot');if(!foot)return;
+   let el=foot.querySelector('.pc-receipt');
+   if(!el){el=document.createElement('span');el.className='pc-receipt';foot.append(el)}
+   const post=Number(p.dataset.postId),read=post<=id;
+   const stamp=post===id&&at?new Date(at):null;
+   const text=read?'Прочитано'+(stamp?' '+receiptFormat.format(stamp):''):'Отправлено';
+   const title=stamp?'Прочитано '+stamp.toLocaleString('ru-RU'):'';
+   if(el.textContent!==text)el.textContent=text;
+   if(el.title!==title)el.title=title;
+   el.classList.toggle('read',read);
+  });
+ }
  function bind(peer,state,root){binding=null;status={};typingAt=0;if(!peer||peer.startsWith('~'))return;binding={peer,state,root};let head=root.querySelector('.chat-threadhead'),small=head?.querySelector('h2+small');if(!head||!small)return;small.className='pc-status';small.textContent='Проверяем статус…';let btns=document.createElement('div');btns.className='pc-starts';for(let [video,name] of [[false,'Голосовой звонок'],[true,'Видеозвонок']]){let b=document.createElement('button');b.type='button';b.className='pc-start';b.disabled=true;b.setAttribute('aria-label',name);b.innerHTML=icon(video?'video':'phone');b.onclick=()=>start(video);btns.append(b)}const sound=document.createElement('button');sound.type='button';sound.className='vl-open';sound.title='Микрофон и запись';sound.setAttribute('aria-label',sound.title);sound.innerHTML='<svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"><path d="M3 10v4m4-8v12m5-15v18m5-14v10m4-7v4"/></svg>';sound.onclick=()=>VoiceLab.open();btns.prepend(sound);head.append(btns);root.querySelector('textarea')?.addEventListener('input',e=>{typingAt=e.target.value.trim()?Date.now():0;schedule(100)});schedule(0)}
  function unbind(){binding=null;status={}}
  function unlock(){try{ac||=new (window.AudioContext||window.webkitAudioContext)({latencyHint:'interactive',sampleRate:48000});if(ac.state==='suspended'||ac.state==='interrupted')ac.resume().catch(()=>{})}catch{}}

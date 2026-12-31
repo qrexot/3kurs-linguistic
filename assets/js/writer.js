@@ -148,7 +148,8 @@ async function home(){
  };
  function draw(){
  trashTools.hidden=filter!=='Корзина'||!trashDocs.length;
- const list=files.filter(d=>d.trashed===(filter==='Корзина')&&(filter!=='Избранное'||d.starred)&&(filter!=='По ссылке'||d.shared)&&(!folder||folder===d.folder)&&SiteSearch.compile(query)(d.title));
+ const matchTitle=SiteSearch.compile(query);
+ const list=files.filter(d=>d.trashed===(filter==='Корзина')&&(filter!=='Избранное'||d.starred)&&(filter!=='По ссылке'||d.shared)&&(!folder||folder===d.folder)&&matchTitle(d.title));
  if(order==='По имени')list.sort((a,b)=>a.title.localeCompare(b.title,'ru'));
  if(order==='По размеру')list.sort((a,b)=>b.bytes-a.bytes);
  $('#files').innerHTML=list.length?'':'<div class="empty">'+ico(files.length?'search':'file')+(filter==='Корзина'&&!trashDocs.length?'Корзина пуста':files.length?'Здесь пока нет документов':'Создайте документ Word или импортируйте DOCX или TXT')+'</div>';
@@ -618,7 +619,7 @@ function pages(){
  nav.className='sheets';nav.innerHTML='<button aria-label="Предыдущий лист">‹</button><button class="number" title="Перейти к странице"></button><button aria-label="Следующий лист">›</button>';
  $('footer').prepend(nav);
  const pitch=818,step=1165,mirrors=new Map();
- let total=1,current=0,active=0,z=1,layout,stamp=0,frame=0;
+ let total=1,current=0,active=0,z=1,layout,stamp=0,frame=0,followFrame=0;
  const ac=new AbortController(),opts={signal:ac.signal};
  const printStyle=document.createElement('style');printStyle.media='print';document.head.append(printStyle);
  window.addEventListener('beforeprint',()=>{printStyle.textContent=printPageCss(wordLayout(page))},opts);
@@ -633,6 +634,10 @@ function pages(){
  stack.style.setProperty('--page-l',layout.left+'px')
  }
  function position(box,n){
+ // Keep stable headers, footers and page counters during ordinary typing.
+ const key=JSON.stringify([n,total,layout]);
+ if(box.layoutKey===key&&box.querySelector(':scope > .sheet-tag'))return;
+ box.layoutKey=key;
  box.style.top=n*step+'px';box.style.setProperty('--offset',n*pitch+'px');
  box.querySelectorAll(':scope > .sheet-tag,:scope > .running').forEach(e=>e.remove());
  const tag=document.createElement('div');tag.className='sheet-tag';tag.textContent='Страница '+(n+1)+' из '+total;box.append(tag);
@@ -670,9 +675,12 @@ function pages(){
  function locate(){
  const top=desk.scrollTop,mid=top+Math.min(desk.clientHeight/2,step*z*.48);
  current=Math.max(0,Math.min(total-1,Math.floor(mid/(step*z))));
- nav.children[1].textContent='А4 · '+(current+1)+' / '+total;
- label.textContent='Стр. '+(current+1)+' из '+total;
- nav.firstChild.disabled=current===0;nav.lastChild.disabled=current===total-1;
+ const counter='А4 · '+(current+1)+' / '+total;
+ if(nav.children[1].textContent!==counter){
+  nav.children[1].textContent=counter;
+  label.textContent='Стр. '+(current+1)+' из '+total;
+  nav.firstChild.disabled=current===0;nav.lastChild.disabled=current===total-1;
+ }
  renderVisible()
  }
  function move(index){
@@ -721,13 +729,16 @@ function pages(){
  stack.addEventListener('pointerdown',e=>{if(e.pointerType==='mouse')hit(e)},opts);
  stack.addEventListener('click',hit,opts);
  page.addEventListener('load',schedulePages,{...opts,capture:true});
- page.addEventListener('input',()=>{schedulePages();requestAnimationFrame(follow)},opts);
- document.addEventListener('selectionchange',()=>requestAnimationFrame(follow),opts);
+ function scheduleFollow(){
+  if(!followFrame)followFrame=requestAnimationFrame(()=>{followFrame=0;follow()})
+ }
+ page.addEventListener('input',()=>{schedulePages();scheduleFollow()},opts);
+ document.addEventListener('selectionchange',scheduleFollow,opts);
  document.fonts.addEventListener('loadingdone',schedulePages,opts);
- desk.addEventListener('scroll',()=>{cancelAnimationFrame(frame);frame=requestAnimationFrame(locate)},{...opts,passive:true});
+ desk.addEventListener('scroll',()=>{if(!frame)frame=requestAnimationFrame(()=>{frame=0;locate()})},{...opts,passive:true});
  let width=desk.clientWidth;
  const observer=new ResizeObserver(()=>{if(desk.clientWidth!==width){width=desk.clientWidth;scale()}else locate()});observer.observe(desk);scale();
- return ()=>{ac.abort();observer.disconnect();printStyle.remove();cancelAnimationFrame(frame);mirrors.clear()}
+ return ()=>{ac.abort();observer.disconnect();printStyle.remove();cancelAnimationFrame(frame);cancelAnimationFrame(followFrame);mirrors.clear()}
 }
 function startSession(){
  baseline=snap();collision=null;composing=lockedOut=false;window.writerDirty=false;

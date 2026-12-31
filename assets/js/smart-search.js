@@ -1,10 +1,10 @@
 window.SiteSearch=(()=>{
  const fold=s=>String(s??'').toLowerCase().replaceAll('ё','е');
- function compile(query){
+ function compile(query,normalized=false){
   const raw=fold(query).trim();
   const words=[...new Set(raw.match(/[\p{L}\p{N}]+/gu)||[])];
   return value=>{
-   const text=fold(value);
+   const text=normalized?value:fold(value);
    if(!words.length)return text.includes(raw);
    let missing=0,strong=0;
    for(const word of words){
@@ -25,5 +25,5 @@ window.SiteSearch=(()=>{
   }
   return out+escape(text.slice(last));
  }
- return {compile,highlight};
+ return {compile,highlight,fold};
 })();

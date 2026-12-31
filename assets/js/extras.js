@@ -47,12 +47,28 @@ window.Extras=(()=>{
   d.addEventListener('click',e=>{if(e.target===d||e.target.classList.contains('photo-viewport'))d.close()});
   d.addEventListener('close',()=>{d.remove();old?.isConnected&&old.focus({preventScroll:true})});d.showModal();
  }
+ // Sign large reader photos shortly before they enter view. This also keeps
+ // short-lived URLs fresh when the reader takes several minutes to reach them.
+ let readerPhotos;
+ function stopGallery(){readerPhotos?.disconnect();readerPhotos=null}
  function gallery(host,items){
   if(!host)return;const token={};runs.set(host,token);const photos=normalize(items);host.className='extra-gallery';host.innerHTML='';
+  let observer;const waiting=new WeakMap();
+  if(host.closest('#reading-text')&&photos.length&&window.IntersectionObserver){
+   stopGallery();
+   observer=readerPhotos=new IntersectionObserver(entries=>{
+    for(const {target,isIntersecting} of entries){
+     if(!isIntersecting||!target.isConnected||readerPhotos!==observer)continue;
+     observer.unobserve(target);
+     waiting.get(target)?.();
+    }
+   },{rootMargin:'700px 0px'});
+  }
   photos.forEach((photo,i)=>{
    const figure=document.createElement('figure');figure.innerHTML='<button type="button" class="photo-open" aria-label="Открыть фотографию '+(i+1)+'"><span class="photo-placeholder">Загрузка фото…</span></button><figcaption></figcaption>';
    figure.querySelector('figcaption').textContent=photo.caption;host.append(figure);const button=figure.querySelector('button');
-   const load=async()=>{button.disabled=true;try{const url=await signed(photo.path);if(runs.get(host)!==token||!host.isConnected)return;const img=document.createElement('img');img.alt=photo.caption||'Фото '+(i+1);img.loading='lazy';img.decoding='async';img.src=url;img.onerror=()=>{if(!img.isConnected)return;button.textContent='Фото не загрузилось. Повторить';cache.delete((DB.session?.user?.id||'')+':'+photo.path);button.onclick=load};button.replaceChildren(img);button.onclick=async()=>{try{openImage(await signed(photo.path),photo,i+1)}catch(e){App.toast(App.errorText(e))}}}catch{if(runs.get(host)!==token)return;button.textContent='Не удалось загрузить. Повторить';button.onclick=load}finally{button.disabled=false}};load();
+   const load=async()=>{if(button.disabled)return;waiting.delete(button);observer?.unobserve(button);button.disabled=true;try{const url=await signed(photo.path);if(runs.get(host)!==token||!host.isConnected)return;const img=document.createElement('img');img.alt=photo.caption||'Фото '+(i+1);img.loading='lazy';img.decoding='async';img.src=url;img.onerror=()=>{if(!img.isConnected)return;button.textContent='Фото не загрузилось. Повторить';cache.delete((DB.session?.user?.id||'')+':'+photo.path);button.onclick=load};button.replaceChildren(img);button.onclick=async()=>{try{openImage(await signed(photo.path),photo,i+1)}catch(e){App.toast(App.errorText(e))}}}catch{if(runs.get(host)!==token)return;button.textContent='Не удалось загрузить. Повторить';button.onclick=load}finally{button.disabled=false}};
+   if(observer){waiting.set(button,load);button.onclick=load;observer.observe(button)}else load();
   });
  }
  function editor(host,initial,onChange){
@@ -83,5 +99,5 @@ window.Extras=(()=>{
   };
   draw();return {get:()=>items.map(x=>({...x})),set:value=>{if(busy)return;items=normalize(value);draw()},get busy(){return busy}};
  }
- return {gallery,editor,normalize,readBackup:async path=>{const r=await fetch(await signed(path),{credentials:'omit',signal:AbortSignal.timeout(120000)});if(!r.ok)throw new Error('Не удалось скачать фото для архива');return r.blob()}};
+ return {gallery,stopGallery,editor,normalize,readBackup:async path=>{const r=await fetch(await signed(path),{credentials:'omit',signal:AbortSignal.timeout(120000)});if(!r.ok)throw new Error('Не удалось скачать фото для архива');return r.blob()}};
 })();

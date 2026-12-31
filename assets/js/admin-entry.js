@@ -100,8 +100,9 @@
  }
 
  mount();
- window.addEventListener('resize',mount);
- new MutationObserver(mount).observe(document.body,{childList:true,subtree:true,attributes:true,attributeFilter:['hidden']});
+ // The app shell owns the entry. Message and lecture updates live below it.
+ const appRoot=document.getElementById('app');
+ if(appRoot)new MutationObserver(mount).observe(appRoot,{childList:true,attributes:true,attributeFilter:['hidden']});
 
  function resetPassword(){
   password.value='';

@@ -109,8 +109,15 @@ window.Chats = (() => {
     }
     async function fetchAvatars(state) {
       const now=Date.now();
+      if(now<state.nextAvatarCheck)return;
+      let next=now+60000;
       const names=[...new Set([...root.querySelectorAll('.chat-avatar[data-handle]')].map(el=>el.dataset.handle))]
-        .filter(name=>!avatarFetchedAt.has(name)||now-avatarFetchedAt.get(name)>=60000);
+        .filter(name=>{
+          const until=(avatarFetchedAt.get(name)||0)+60000;
+          if(until<=now)return true;
+          next=Math.min(next,until);return false;
+        });
+      state.nextAvatarCheck=next;
       if(!names.length)return;
       for(let i=0;i<names.length;i+=500) {
         const revision=avatarRevision;
@@ -151,7 +158,8 @@ window.Chats = (() => {
       query.value='';
       const drawPeers=()=>{
         const q=fold(query.value.trim().replace(/^@/,''));
-        rows.innerHTML=peers.map(([p,n],i)=>SiteSearch.compile(q)(n)?'<button type="button" data-dest="'+i+'">'+esc(n)+(drafts.has(p)?' · черновик':'')+'</button>':'').join('')||'<p>Нет подходящих переписок</p>'
+        const match=SiteSearch.compile(q);
+        rows.innerHTML=peers.map(([p,n],i)=>match(n)?'<button type="button" data-dest="'+i+'">'+esc(n)+(drafts.has(p)?' · черновик':'')+'</button>':'').join('')||'<p>Нет подходящих переписок</p>'
       };
       rows.onclick=e=>{
         const b=e.target.closest('[data-dest]');if(!b||room!==s||!s.loaded)return;
@@ -171,6 +179,10 @@ window.Chats = (() => {
     const viewport = window.visualViewport;
     const host = main.closest('#app');
     const chatRoute = location.pathname + location.search;
+    let viewportFrame=0;
+    function scheduleViewport(){
+      if(!viewportFrame)viewportFrame=requestAnimationFrame(()=>{viewportFrame=0;fitViewport()});
+    }
     function fitViewport() {
       if (phone.matches && viewport && viewport.scale === 1) {
         host.style.setProperty('--chat-visible-height', viewport.height + 'px');
@@ -205,8 +217,9 @@ window.Chats = (() => {
       document.removeEventListener('visibilitychange', visible);
       window.removeEventListener('online', visible);
       window.removeEventListener('popstate', restorePane);
-      viewport?.removeEventListener('resize', fitViewport);
-      viewport?.removeEventListener('scroll', fitViewport);
+      cancelAnimationFrame(viewportFrame);
+      viewport?.removeEventListener('resize', scheduleViewport);
+      viewport?.removeEventListener('scroll', scheduleViewport);
       phone.removeEventListener('change', fitViewport);
       host.style.removeProperty('--chat-visible-height');
       host.style.removeProperty('--chat-visible-top');
@@ -287,14 +300,17 @@ window.Chats = (() => {
         if (button) select(button.dataset.room || null);
       };
       fitViewport();
-      viewport?.addEventListener('resize', fitViewport);
-      viewport?.addEventListener('scroll', fitViewport);
+      viewport?.addEventListener('resize', scheduleViewport);
+      viewport?.addEventListener('scroll', scheduleViewport,{passive:true});
       phone.addEventListener('change', fitViewport);
       window.addEventListener('popstate', restorePane);
       const initialPeer = phone.matches ? history.state?.chatPeer : null;
       const peer=initialPeer||null;
       const ready=initial?.peer===peer;
-      if(ready){threads=initial.threads;groups=initial.groups;}
+      if(ready){
+        threads=initial.threads;groups=initial.groups;
+        threadsCheckedAt=groupsCheckedAt=Date.now();
+      }
       select(peer,ready?initial.posts:null,false);
       if (phone.matches && typeof initialPeer !== 'string') root.dataset.pane = 'list';
       timer = setInterval(() => { if (!document.hidden && room) sync(room); }, 4000);
@@ -325,6 +341,7 @@ window.Chats = (() => {
       if (room.peer && !isGroup(room.peer) && !rows.some(t => t.peer === room.peer)) rows = [{peer:room.peer,preview:'Новая переписка'}, ...rows];
       const html = item(null) + `<div class="chat-group-label"><h3>Группы</h3><button type="button" data-new-group aria-label="Создать группу" title="Создать группу">${icon('plus')} Создать</button></div>` + groups.map(g=>item(g.key,g.restricted ? 'Доступ ограничен' : g.preview||rolesLabel(g.role))).join('') + '<h3>Личные сообщения</h3>' + (rows.length ? rows.map(t => item(t.peer,t.preview,t.sent_at)).join('') : `<div class="chat-note"><span class="chat-note-icon" aria-hidden="true">${icon('chat')}</span><p>Введите @юзернейм в поиске, чтобы начать переписку.</p></div>`);
       if (lastList !== html) {
+        room.nextAvatarCheck=0;
         $('.chat-rooms').innerHTML = html;
         lastList = html;
       }
@@ -557,7 +574,8 @@ window.Chats = (() => {
       };
       list();
       if (initial) receive(state,initial,true);
-      sync(state,true);
+      // Always check permissions and deltas, but reuse the just-loaded room summaries.
+      sync(state,!initial);
     }
 
     function wireReplies(state, chooseReply) {
@@ -614,6 +632,8 @@ window.Chats = (() => {
     }
 
     function draw(state, start = 0) {
+      state.nextAvatarCheck=0;
+      state.drawRevision=(state.drawRevision||0)+1;
       const posts = $('.chat-posts');
       let day = start ? calendar.format(new Date(state.posts[start-1].sent_at)) : '';
       const html = state.posts.slice(start).map((p,index) => {
@@ -677,6 +697,7 @@ window.Chats = (() => {
       const activeRestriction = status.mode ? status : null;
       const card = $('.chat-restriction'), entry = $('.chat-inputrow'), field = $('textarea');
       const changed = JSON.stringify(activeRestriction) !== JSON.stringify(state.restriction);
+      if(!changed&&!state.checking&&status.mode!=='ban')return;
       state.checking = false;
       state.restriction = activeRestriction;
       entry.hidden = field.disabled = Boolean(activeRestriction);
@@ -718,7 +739,7 @@ window.Chats = (() => {
         const status = access.value;
         if (getThreads && nextThreads.status === 'fulfilled') {threads=nextThreads.value;threadsCheckedAt=now;}
         if (getGroups && nextGroups.status === 'fulfilled') {groups=nextGroups.value;groupsCheckedAt=now;}
-        list();
+        if(getThreads||getGroups)list();
         applyRestriction(state,status);
         if (status.mode === 'ban') return;
         if (feed.status === 'rejected') throw feed.reason;
@@ -730,7 +751,7 @@ window.Chats = (() => {
         receive(state,rows,replaced || !state.loaded);
         if(state.syncError && $('.chat-feedback').textContent===state.syncError) $('.chat-feedback').textContent='';
         state.syncError=null;
-        await fetchAvatars(state);
+        try{await fetchAvatars(state)}catch(error){state.nextAvatarCheck=0;throw error}
       } catch (e) {
         if (!active || state !== room) return;
         if (e.message === 'group_unavailable') { removeGroup(state.peer); return; }

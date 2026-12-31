@@ -13,7 +13,8 @@ const {chromium}=require('playwright'),assert=require('node:assert/strict'),path
    await r.fulfill({contentType:'text/html; charset=utf-8',body:`<!doctype html><html lang="ru"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><link rel="stylesheet" href="/assets/css/site.css"><link rel="stylesheet" href="/assets/css/responsive.css"><link rel="stylesheet" href="/assets/css/chats.css"><link rel="stylesheet" href="/assets/css/vault-shell.css"><body class="awaiting-access"><div id="app"></div>
    <script src="/assets/js/core.js"></script><script>
    window.SiteAvailability={start:async()=>{}};
-   window.DB={session:{user:{id:'fixture'}},ensureVisitor:async()=>{},profile:async()=>({}),rpc:async n=>n==='upsert_device'?{device_id:'test'}:{},select:async table=>table==='site_about'?[{title:'О сайте',body:'Тест'}]:[]};
+   const sections=Object.fromEntries('library subjects archive chats saved vault docs transfer together privacy'.split(' ').map(name=>[name,{reason:'',rev:1}]));
+   window.DB={session:{user:{id:'fixture'}},ensureVisitor:async()=>{},profile:async()=>({}),rpc:async n=>n==='section_status'?sections:n==='upsert_device'?{device_id:'test'}:{},select:async table=>table==='site_about'?[{title:'О сайте',body:'Тест'}]:[]};
    window.NameGate={ensure:async()=>{}};window.VisitorAccess={ensure:async()=>({admin:true}),status:async()=>({allowed:true})};
    window.UI=new Proxy({beginList:()=>({}),skeleton:()=>''},{get:(o,k)=>o[k]||(()=>{})});
    window.SearchUI={sync(){},init(){}};window.Markdown={render:()=>''};
@@ -28,8 +29,12 @@ const {chromium}=require('playwright'),assert=require('node:assert/strict'),path
   await p.locator('body:not(.awaiting-access)').waitFor();
   const dock=p.locator('.mobile-nav'),more=dock.getByRole('button',{name:'Ещё',exact:true}),d=p.getByRole('dialog',{name:'Ещё разделы'});
   if(!mobile){
-   assert(!(await dock.isVisible()));assert.equal(await p.locator('.side-nav a').count(),6);
+   assert(!(await dock.isVisible()));assert.equal(await p.locator('.side-nav a').count(),9);
    assert(await p.locator('.side-bottom a[href="privacy.html"]').isVisible());
+   await p.emulateMedia({reducedMotion:'no-preference'});
+   await p.locator('.side-nav a[href="chats.html"]').click();
+   await p.waitForFunction(()=>navMotion.length===1);
+   assert.equal(await p.evaluate(()=>navMotion[0].duration),220);
   }else{
    assert.equal(await dock.locator(':scope > a').count(),3);
    assert.equal(await dock.locator(':scope > *').count(),4);
@@ -46,7 +51,7 @@ const {chromium}=require('playwright'),assert=require('node:assert/strict'),path
    assert.equal(await more.textContent(),'');
    await more.tap();await d.waitFor();
    if(process.env.NAV_SHOTS)await d.screenshot({path:'/tmp/mobile-more-'+width+'.png'});
-   assert.deepEqual(await d.getByRole('link').allTextContents(),['Архив','Избранное','О сайте','Пароли и ключи']);
+   assert.deepEqual(await d.getByRole('link').allTextContents(),['Документы','Передача','Вместе','Архив','Избранное','О сайте','Пароли и ключи']);
    assert.equal(await more.getAttribute('aria-expanded'),'true');
    await p.keyboard.press('Escape');await d.waitFor({state:'hidden'});assert(await more.evaluate(e=>document.activeElement===e));
    await more.tap();await p.touchscreen.tap(5,20);await d.waitFor({state:'hidden'});

@@ -4,7 +4,18 @@ window.SearchUI=(()=>{
  function responsive(){close();for(const c of controls){c.select.hidden=true;c.button.hidden=false;c.wrap.classList.remove('native-filter')}}
  compact.addEventListener('change',responsive);
  function close(restore=false){if(!opened)return;const c=opened;opened=null;c.menu.hidden=true;c.button.setAttribute('aria-expanded','false');c.wrap.classList.remove('menu-open');if(restore)c.button.focus()}
- function sync(){for(const c of controls){c.label.textContent=c.select.selectedOptions[0]?.textContent||'';c.button.setAttribute('aria-label',c.name+': '+c.label.textContent);c.options.forEach((b,i)=>{const chosen=i===c.select.selectedIndex;b.setAttribute('aria-selected',String(chosen));b.classList.toggle('selected',chosen)})}}
+ function sync(){
+  for(const c of controls){
+   const index=c.select.selectedIndex,label=c.select.selectedOptions[0]?.textContent||'';
+   if(c.index===index&&c.label.textContent===label)continue;
+   if(c.label.textContent!==label)c.label.textContent=label;
+   c.button.setAttribute('aria-label',c.name+': '+label);
+   const mark=(b,i)=>{if(!b)return;const chosen=i===index;b.setAttribute('aria-selected',String(chosen));b.classList.toggle('selected',chosen)};
+   if(c.index===undefined)c.options.forEach(mark);
+   else{mark(c.options[c.index],c.index);mark(c.options[index],index)}
+   c.index=index;
+  }
+ }
  function open(c,index){close();sync();opened=c;c.menu.hidden=false;c.button.setAttribute('aria-expanded','true');c.wrap.classList.add('menu-open');const at=index??Math.max(0,c.select.selectedIndex);c.options[at]?.focus({preventScroll:true});c.options[at]?.scrollIntoView({block:'nearest'})}
  function init(ids=['sort']){
   for(let i=controls.length-1;i>=0;i--){if(!document.contains(controls[i].select))controls.splice(i,1)}

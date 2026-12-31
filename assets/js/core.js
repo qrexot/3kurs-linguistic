@@ -29,7 +29,13 @@ window.App = (() => {
  const icon=(name,cls='')=>`<svg class="icon ${cls}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${icons[name]||icons.file}</svg>`;
  const storage={get:(key,fallback=null)=>{try{return JSON.parse(localStorage.getItem(key))??fallback}catch{return fallback}},set:(key,v)=>{try{localStorage.setItem(key,JSON.stringify(v))}catch{}},del:key=>{try{localStorage.removeItem(key)}catch{}}};
  function toast(message){let el=$('#toast');if(!el){el=document.createElement('div');el.id='toast';el.role='status';document.body.append(el)}el.textContent=message;el.classList.add('show');clearTimeout(el.timer);el.timer=setTimeout(()=>el.classList.remove('show'),3200)}
- function date(v,year=false){if(!v)return 'Без даты';return new Date(v.length===10?v+'T12:00:00':v).toLocaleDateString('ru-RU',{day:'numeric',month:'short',...(year?{year:'numeric'}:{})})}
+ const dayFormat=new Intl.DateTimeFormat('ru-RU',{day:'numeric',month:'short'});
+ const yearFormat=new Intl.DateTimeFormat('ru-RU',{day:'numeric',month:'short',year:'numeric'});
+ function date(v,year=false){
+  if(!v)return 'Без даты';
+  const d=new Date(v.length===10?v+'T12:00:00':v);
+  return Number.isNaN(d.getTime())?'Invalid Date':(year?yearFormat:dayFormat).format(d)
+ }
  function number(n,forms){n=Number(n)||0;const a=n%100,b=n%10;return `${n} ${forms[a>10&&a<20?2:b===1?0:b>=2&&b<=4?1:2]}`}
  function errorText(e){const t=e?.message||'Неизвестная ошибка';if(/Failed to fetch|NetworkError|fetch failed|timeout|aborted/i.test(t))return 'Нет связи с сервером. Проверьте интернет и попробуйте ещё раз.';if(/anonymous.*disabled/i.test(t))return 'Доступ ещё не настроен. Обратитесь к владельцу.';if(/extra_text|extra_images|lecture-extras/.test(t))return 'Для дополнительных материалов примените SQL 07 из EXTRAS_UPDATE.html.';if(/assignment_text/.test(t))return 'Для вкладки «Задание» владелец должен выполнить SQL 06 из TASKS_UPDATE.html.';if(/PGRST|relation .*does not exist|schema cache/.test(t))return 'Структура базы не совпадает с версией сайта. Владельцу нужно применить обновление из UPDATE.html.';if(/Invalid login credentials/.test(t))return 'Неверная почта или пароль.';if(/blocked|access_denied/.test(t))return 'Доступ для этого посетителя ограничен.';if(/rate limit|too many/i.test(t))return 'Слишком много запросов. Попробуйте немного позже.';if(/Refresh Token|invalid.*token|JWT expired|session_expired/.test(t))return 'Сессия завершена. Обновите страницу и войдите снова.';return t}
  function empty(title,detail='',action=''){return `<div class="empty">${icon('claude')}<h2 style="font-family:var(--font-display)">${esc(title)}</h2><p>${esc(detail)}</p>${action}</div>`}

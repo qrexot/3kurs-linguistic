@@ -18,7 +18,7 @@ window.VaultPage=(()=>{
    const css=scope.querySelector('link');
    const ready=new Promise((resolve,reject)=>{css.onload=resolve;css.onerror=reject});
    main.replaceChildren(host);
-   Promise.all([ready,import('./vault.js?v=search27')]).then(([,module])=>{
+   Promise.all([ready,import('./vault.js?v=20261231-perf1')]).then(([,module])=>{
      if(view!==current||!host.isConnected)return;
      scope.querySelector('.loading').remove();
      current.lock=module.mount(scope,abort.signal)

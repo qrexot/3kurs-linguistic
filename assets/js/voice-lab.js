@@ -133,9 +133,9 @@ window.VoiceLab=(()=>{
     const row=document.createElement('div');row.innerHTML='<strong>'+title+'</strong><audio controls></audio><a download>Скачать</a>';
     const audio=row.querySelector('audio');audio.src=link;audio.onplay=()=>results.querySelectorAll('audio').forEach(a=>{if(a!==audio)a.pause()});
     row.querySelector('a').href=link;row.querySelector('a').download=file.name;
-    if(mode&&window.TransferPage?.voice&&!document.querySelector('[data-section-url*="transfer"]')){
+    if(mode&&(window.ensureTransferPage||window.TransferPage?.voice)&&!document.querySelector('[data-section-url*="transfer"]')){
      const send=document.createElement('button');send.textContent='Передать по коду';row.append(send);
-     send.onclick=async()=>{send.disabled=true;try{const code=await TransferPage.voice(file);note.textContent='Код передачи · '+code+' · Оставьте сайт открытым. Получатель вводит код в «Передаче».'}catch{send.disabled=false;note.textContent='Передача занята или недоступна. Скачайте запись.'}}
+     send.onclick=async()=>{send.disabled=true;try{const sender=window.ensureTransferPage?await window.ensureTransferPage():window.TransferPage;const code=await sender.voice(file);note.textContent='Код передачи · '+code+' · Оставьте сайт открытым. Получатель вводит код в «Передаче».'}catch{send.disabled=false;note.textContent='Передача занята или недоступна. Скачайте запись.'}}
     }
     results.append(row)
    };

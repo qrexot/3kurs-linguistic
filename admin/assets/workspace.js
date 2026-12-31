@@ -34,8 +34,20 @@ window.AdminDesk=(()=>{
   const names=new Map(ctx.subjects.map(x=>[x.id,x.name]));
   const subject=id=>names.get(id)||'Без предмета';
   let duplicateIds;
+  // Index text on demand and only in memory. A reload creates new row objects.
+  const searchIndex=new WeakMap(),byId=new Map();
+  let indexedLength=0,previousFilter=null;
+  function searchable(row){
+    if(searchIndex.has(row))return searchIndex.get(row);
+    const value=SiteSearch.fold([row.title,subject(row.subject_id),row.summary,row.lecture_text,row.full_text,row.assignment_text].join(' '));
+    if(indexedLength+value.length<=6000000){
+      searchIndex.set(row,value);indexedLength+=value.length;
+    }
+    return value;
+  }
   function updateTotals(){
-    duplicateIds=null;
+    duplicateIds=null;previousFilter=null;indexedLength=0;
+    byId.clear();for(const row of data)byId.set(row.id,row);
     const live=data.filter(l=>!l.deleted_at),published=live.filter(l=>l.published).length;
     $('#desk-meta-summary').textContent=trash
       ?'В корзине: '+(data.length-live.length)+' · Доступно восстановление'
@@ -175,26 +187,29 @@ window.AdminDesk=(()=>{
     const total=Number(!!$('#desk-subject').value)+Number($('#pub-filter').value!=='all')+Number($('#desk-sort').value!=='date');
     $('#desk-filter-total').hidden=!total;$('#desk-filter-total').textContent=total;
     const query=$('#admin-search').value.trim().replace(/\s+/g,' ');
-    const match=query?SiteSearch.compile(query):null;
-    const status=$('#pub-filter').value,subjectId=$('#desk-subject').value;
-    if(status==='issues'||status==='duplicates')duplicateIds??=AdminKit.duplicates(data);
-    const rows=data.filter(l=>{
-      if(!!l.deleted_at!==trash||subjectId&&l.subject_id!==subjectId)return false;
-      if(status==='published'&&!l.published||status==='draft'&&l.published)return false;
-      if(status==='assignment'&&!l.assignment_text?.trim()||status==='no-assignment'&&l.assignment_text?.trim())return false;
-      if(status==='no-lecture'&&l.lecture_text?.trim()||status==='no-full'&&l.full_text?.trim())return false;
-      if(status==='duplicates'&&!duplicateIds.has(l.id))return false;
-      if(status==='issues'&&!AdminKit.issues(l,ctx.subjects,ctx.weeks,duplicateIds).length)return false;
-      return !match||match([l.title,subject(l.subject_id),l.summary,l.lecture_text,l.full_text,l.assignment_text].join(' '));
-    });
-
-    const sort=$('#desk-sort').value;
-    rows.sort((a,b)=>sort==='title'?a.title.localeCompare(b.title,'ru'):sort==='old'?String(a.lecture_date).localeCompare(String(b.lecture_date)):String(sort==='updated'?b.updated_at:b.lecture_date).localeCompare(String(sort==='updated'?a.updated_at:a.lecture_date)));
-
-    filtered=rows;
+    const status=$('#pub-filter').value,subjectId=$('#desk-subject').value,sort=$('#desk-sort').value;
+    const key=JSON.stringify([status,subjectId,query,sort]);
+    // Pagination does not change the query or the order of its matches.
+    if(key!==previousFilter){
+      const match=query?SiteSearch.compile(query,true):null;
+      if(status==='issues'||status==='duplicates')duplicateIds??=AdminKit.duplicates(data);
+      filtered=data.filter(l=>{
+        if(!!l.deleted_at!==trash||subjectId&&l.subject_id!==subjectId)return false;
+        if(status==='published'&&!l.published||status==='draft'&&l.published)return false;
+        if(status==='assignment'&&!l.assignment_text?.trim()||status==='no-assignment'&&l.assignment_text?.trim())return false;
+        if(status==='no-lecture'&&!l.lecture_text?.trim()||status==='no-full'&&l.full_text?.trim())return false;
+        if(status==='duplicates'&&!duplicateIds.has(l.id))return false;
+        if(status==='issues'&&!AdminKit.issues(l,ctx.subjects,ctx.weeks,duplicateIds).length)return false;
+        return !match||match(searchable(l));
+      });
+      filtered.sort((a,b)=>sort==='title'?a.title.localeCompare(b.title,'ru'):sort==='old'?String(a.lecture_date).localeCompare(String(b.lecture_date)):String(sort==='updated'?b.updated_at:b.lecture_date).localeCompare(String(sort==='updated'?a.updated_at:a.lecture_date)));
+      previousFilter=key;
+    }
+    const rows=filtered;
     const pageSize=50;
     const pages=Math.max(1,Math.ceil(rows.length/pageSize));
     index=Math.min(index,pages-1);
+    const previous=shown;
     shown=rows.slice(index*pageSize,index*pageSize+pageSize);
     remember();
 
@@ -203,6 +218,9 @@ window.AdminDesk=(()=>{
     $('#desk-prev').disabled=index===0;
     $('#desk-next').disabled=index===pages-1;
 
+    if(shown.length&&previous.length===shown.length&&shown.every((item,i)=>item===previous[i])){
+      syncSelection();return;
+    }
     $('#materials-list').innerHTML=shown.length?`<div class="desk-table modern-materials-table">
       <table>
         <thead>
@@ -254,7 +272,7 @@ window.AdminDesk=(()=>{
       </table>
     </div>`:App.empty(trash?'Корзина пуста':'Материалы не найдены','Измените фильтры или добавьте новую лекцию.');
 
-    document.querySelectorAll('[data-preview]').forEach(b=>b.onclick=()=>AdminKit.preview(data.find(l=>l.id===b.dataset.preview),ctx.subjects));
+    document.querySelectorAll('[data-preview]').forEach(b=>b.onclick=()=>AdminKit.preview(byId.get(b.dataset.preview),ctx.subjects));
     $('#desk-all')?.addEventListener('change',e=>{shown.forEach(l=>e.target.checked?selected.add(l.id):selected.delete(l.id));syncSelection();});
     document.querySelectorAll('[data-pick]').forEach(b=>b.onchange=()=>{b.checked?selected.add(b.dataset.pick):selected.delete(b.dataset.pick);selection();});
     document.querySelectorAll('[data-duplicate]').forEach(b=>b.onclick=async()=>{if(working)return;working=true;App.busy(b,true);try{const id=await DB.rpc('admin_duplicate_lecture',{p_id:b.dataset.duplicate});const route='editor.html?id='+encodeURIComponent(id);location.href=window.AdminRelease?.url(route)||route;}catch(e){toast(message(e));}finally{working=false;App.busy(b,false);}});
@@ -276,7 +294,7 @@ window.AdminDesk=(()=>{
     body.querySelector('[data-confirm]').onclick=async e=>{
       if(working)return;working=true;App.busy(e.target,true);
       try{
-        const p_items=ids.map(id=>({id,updated_at:data.find(l=>l.id===id).updated_at}));
+        const p_items=ids.map(id=>({id,updated_at:byId.get(id).updated_at}));
         const count=await DB.rpc('admin_material_action',{p_items,p_action:kind,p_target:body.querySelector('select')?.value||null});
         d.close();await refresh();toast(kind==='purge'?`Удалено материалов: ${count}`:`Обновлено материалов: ${count}`);
       }catch(err){

@@ -82,7 +82,8 @@
   function render() {
     const count = Math.max(0, Number(data?.unread) || 0);
     const badge = bell?.querySelector('.notifications-count');
-    if (badge) {
+    if (badge && badge.dataset.count!==String(count)) {
+      badge.dataset.count=String(count);
       badge.hidden = !count; badge.textContent = count > 99 ? '99+' : String(count);
       bell.setAttribute('aria-label', count ? `Уведомления: непрочитанных ${count}` : 'Уведомления');
     }
@@ -161,7 +162,8 @@
     mount();
     try { await DB.ensureVisitor(); await refresh(); poll = setInterval(() => { if (!document.hidden && !busy) refresh(); }, 20000); } catch {}
   }
-  new MutationObserver(mount).observe(document.body, { childList:true, subtree:true });
+  const appRoot=document.getElementById('app');
+  if(appRoot)new MutationObserver(mount).observe(appRoot,{childList:true});
   document.addEventListener('visibilitychange', () => { if (!document.hidden && poll && !busy) refresh(); });
   start();
 })();
